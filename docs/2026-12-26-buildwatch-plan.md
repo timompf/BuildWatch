@@ -25,6 +25,7 @@
 | Karte | Adresssuche, OpenStreetMap, basemap.de, amtliche Luftbilder aller Bundesländer, Maßstab direkt aus der Karte, Gebäudeumrisse übernehmen |
 | Maßstab | Erkennung aus Kartenmaßstab, Maßketten, PDF-Maßstab; Maps-Link; Referenzstrecke von Hand |
 | Kamera | Auflösung, Sensor, Brennweite ↔ Öffnungswinkel, Ausrichtung, Neigung (auch automatisch), Montagehöhe, IR-Reichweite, Schwenkbereich |
+| Produkte | Axis-Katalog mit Suche; Modell setzt Auflösung, Brennweite, Winkel, Leistung; weitere Hersteller als Datei |
 | Sichtbereich | Qualitätsstufen, toter Winkel unter der Kamera, Verdeckung mit Höhen, Tag/Nacht |
 | Umgebung | Wände, Glas, Hecken/Zäune; Wände aus dem Grundriss übernehmen |
 | Zonen | Überwachungszonen mit Mindeststufe und Deckungsgrad; Privatbereiche mit Warnung oder Maskierung |

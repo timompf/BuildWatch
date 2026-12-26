@@ -1,0 +1,28 @@
+# BuildWatch
+
+Planung von Videoanlagen und weiterer Sicherheitstechnik auf Grundrissen, Luftbildern und Karten.
+
+## Installieren
+
+```
+flatpak install --user BuildWatch.flatpak
+flatpak run io.github.timompf.BuildWatch
+```
+
+Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
+
+## Ablauf
+
+1. Bild oder PDF öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
+2. Erkannten Maßstab prüfen und übernehmen, sonst eine bekannte Strecke anlegen.
+3. Kamera aus der Palette setzen oder ein Axis-Modell wählen, am Griff drehen.
+4. Wände, Hecken und Zonen einzeichnen, Kabel ziehen.
+5. Als PDF, PNG oder CSV ausgeben.
+
+## Entwickeln
+
+- Start: `python -m buildwatch` (Pakete aus `flatpak/requirements.txt`)
+- Tests: `pytest -n4 -q` (zusätzlich `pytest-qt`, `pytest-xdist`, `pytest-timeout`)
+- Paket: `PYTHON=python3.13 flatpak/build.sh`
+- Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
+- Weitere Hersteller: Datei im selben Format ablegen und in `products.py` unter `FILES` eintragen.
