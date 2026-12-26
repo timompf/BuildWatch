@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.timompf.BuildWatch</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>BuildWatch</name>
+  <summary>Videoanlagen maßstäblich planen</summary>
+  <description>
+    <p>BuildWatch plant Kameras und weitere Sicherheitstechnik auf Grundrissen, Luftbildern und Karten. Reichweite, Bildqualität und verdeckte Bereiche erscheinen maßstäblich im Plan.</p>
+  </description>
+  <launchable type="desktop-id">io.github.timompf.BuildWatch.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.1.0" date="2026-12-26"/></releases>
+</component>

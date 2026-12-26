@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=BuildWatch
+GenericName=Planung von Videoanlagen
+Comment=Kameras und Sicherheitstechnik maßstäblich auf Plänen und Karten planen
+Exec=buildwatch %f
+Icon=io.github.timompf.BuildWatch
+Terminal=false
+Categories=Graphics;Engineering;
+Keywords=Kamera;Video;Überwachung;Grundriss;Sicherheit;Alarm;
+MimeType=application/x-buildwatch;
+StartupWMClass=io.github.timompf.BuildWatch

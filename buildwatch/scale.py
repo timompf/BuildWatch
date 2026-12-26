@@ -27,6 +27,8 @@ def parse_maps_url(text: str, image_height: int = 0) -> float | None:
 
 def parse_ratio(text: str) -> int | None:
     """Maßstab wie `1:100`. Mehrere verschiedene Angaben gelten als mehrdeutig."""
+    # Manche Schriften (Inter, Barlow) legen den Doppelpunkt zwischen Ziffern als Sonderzeichen ab
+    text = re.sub(r"(?<=\d)[\ue000-\uf8ff](?=\d)", ":", text)
     found = {int(n) for n in re.findall(r"(?<![\d:])1\s?:\s?(\d{1,5})(?![\d:])", text)} & RATIOS
     return found.pop() if len(found) == 1 else None
 

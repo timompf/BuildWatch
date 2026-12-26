@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-buildwatch">
+    <comment>BuildWatch-Projekt</comment>
+    <sub-class-of type="application/zip"/>
+    <icon name="io.github.timompf.BuildWatch"/>
+    <glob pattern="*.buildwatch"/>
+  </mime-type>
+</mime-info>

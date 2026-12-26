@@ -1,0 +1,8 @@
+PySide6_Essentials==6.12.1
+shiboken6==6.12.1
+shapely==2.2.0
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+tesserocr==2.13.0
+pypdfium2==5.16.1
+pillow==13.0.0
