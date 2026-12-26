@@ -99,6 +99,13 @@ QDockWidget { titlebar-close-icon: none; }
 #fold:hover { color: %(accent)s; background: transparent; } #fold:focus { color: %(accent)s; border: none; border-top: 1px solid %(accent)s; }
 #banner { background: %(panel)s; border: 1px solid %(accent)s; border-radius: 8px; }
 #popup { background: %(panel)s; border: 1px solid %(line)s; }
+#docs { background: %(bg)s; } #docbar { background: %(bg)s; border-bottom: 1px solid %(line)s; }
+#doclist { background: %(panel)s; border: none; border-right: 1px solid %(line)s; padding: 6px; }
+#doclist::item { border-radius: 5px; padding: 0 8px; color: %(text)s; } #doclist::item:hover { background: %(hover)s; }
+#doclist::item:selected { background: %(soft)s; color: %(accent)s; } #doclist::item:disabled { color: %(muted)s; background: transparent; }
+#preview, #preview > QWidget > QWidget { background: %(desk)s; }
+QDateEdit { background: %(field)s; border: 1px solid %(line)s; border-radius: 5px; padding: 4px 7px; min-height: 19px; }
+QToolButton[plain="true"]::menu-indicator { image: none; }
 #empty { background: %(panel)s; border: 1px solid %(line)s; border-radius: 8px; }
 
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit { background: %(field)s; border: 1px solid %(line)s;

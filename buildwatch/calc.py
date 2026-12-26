@@ -144,15 +144,21 @@ def ups_minutes(p: Project, u: Device) -> float | None:
 
 
 # --- Standort ---
-def compass(d: Device, sheet: Sheet) -> float:
-    return (d.bearing - sheet.north) % 360
+def compass(d: Device, sheet: Sheet) -> float | None:
+    """Himmelsrichtung der Blickachse. None, solange die Nordrichtung des Plans unbekannt ist."""
+    north = 0.0 if sheet.north is None and sheet.geo else sheet.north
+    return None if north is None else (d.bearing - north) % 360
+
+
+def compass_text(a: float) -> str:
+    return ("Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest")[round(a / 45) % 8]
 
 
 def sun_hint(d: Device, sheet: Sheet) -> str:
     """Tiefstehende Sonne in Deutschland: Aufgang 50 bis 130°, Untergang 230 bis 310°, winters mittags im Süden."""
-    if d.hfov >= 180 or not catalog.is_camera(d):
-        return ""
     a, half = compass(d, sheet), d.hfov / 2
+    if a is None or d.hfov >= 180 or not catalog.is_camera(d):
+        return ""
 
     def sees(lo, hi):
         mid, w = (lo + hi) / 2, (hi - lo) / 2
@@ -355,3 +361,9 @@ def check(p: Project) -> list[Issue]:
             elif d.ups_min and m < d.ups_min:
                 add(f"{d.name}: hält {m:.0f} min, gefordert sind {d.ups_min:.0f} min", d, True)
     return sorted(out, key=lambda i: not i.must)
+
+
+def days_text(days: float) -> str:
+    if days <= 0:
+        return "keine Speicherung"
+    return f"{days * 24:.0f} Stunden" if days <= 3 else f"{_num(days)} Tage"

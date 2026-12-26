@@ -4,7 +4,7 @@ from shapely.geometry import Point
 from buildwatch import catalog, coverage as c
 from buildwatch.model import Obstacle, Settings, Sheet, Zone
 
-S = Settings()
+S = Settings(norm="en")
 
 
 def setup(mpp=0.1, **kw):
@@ -92,15 +92,15 @@ def test_glass_is_clear_by_day_and_blocks_at_night():
     s, d = setup()
     wall(s, 5, 3, "glass")
     assert sees(c.compute(s, d, S), 8)
-    assert not sees(c.compute(s, d, Settings(night=True)), 8)
+    assert not sees(c.compute(s, d, Settings(norm="en", night=True)), 8)
 
 
 def test_night_limits_to_ir():
     s, d = setup(ir_m=10)
     assert sees(c.compute(s, d, S), 15)
-    assert not sees(c.compute(s, d, Settings(night=True)), 11)
+    assert not sees(c.compute(s, d, Settings(norm="en", night=True)), 11)
     d.ir_m = 0
-    assert c.compute(s, d, Settings(night=True)).visible.is_empty
+    assert c.compute(s, d, Settings(norm="en", night=True)).visible.is_empty
 
 
 def test_bands_match_density():

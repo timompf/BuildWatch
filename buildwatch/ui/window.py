@@ -116,6 +116,7 @@ class MainWindow(QMainWindow):
         self._suggestions: dict = {}  # Plan-ID: gefundene Maßstäbe, die noch niemand gesehen hat
         self._shown_sheet = None
         self._report_html = ""
+        self.docs = None  # Fenster für Dokumente, entsteht beim ersten Öffnen
         self.data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.autosave_path = self.data_dir / f"sicherung-{new_id()}.buildwatch"  # je Fenster eine
@@ -313,6 +314,7 @@ class MainWindow(QMainWindow):
         a_plan = self._act("Plan laden …", self.import_dialog, "Ctrl+I", "image", menu=m)
         m.addSeparator()
         a_pdf = self._act("Als PDF ausgeben …", self.export_pdf, "Ctrl+P", "pdf", menu=m)
+        a_docs = self._act("Dokumente und Protokolle …", self.open_docs, "Ctrl+D", "docs", menu=m)
         self._act("Plan als Bild ausgeben …", self.export_png, menu=m)
         self._act("Gerätelisten als CSV ausgeben …", self.export_csv, menu=m)
         m.addSeparator()
@@ -323,7 +325,7 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         self._act("Kopieren", self.copy, S.Copy, menu=m)
         self._act("Einfügen", self.paste, S.Paste, menu=m)
-        self._act("Duplizieren", lambda: self.doc.selection and self.doc.duplicate(self.doc.selected(), 24), "Ctrl+D", menu=m)
+        self._act("Duplizieren", lambda: self.doc.selection and self.doc.duplicate(self.doc.selected(), 24), "Ctrl+Shift+D", menu=m)
         self._act("Löschen", self.delete, S.Delete, menu=m)
         self._act("Alles auswählen", lambda: self.doc.sheet and self.doc.select(e.id for e in self.doc.sheet.elements()), S.SelectAll, menu=m)
         m = mb.addMenu("Plan")
@@ -383,6 +385,8 @@ class MainWindow(QMainWindow):
         space = QWidget()
         space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(space)
+        a_docs.setIconText(" Dokumente")
+        bar.addAction(a_docs)
         a_pdf.setIconText(" PDF ausgeben")
         a_pdf.on_accent = True
         bar.addAction(a_pdf)
@@ -992,6 +996,8 @@ class MainWindow(QMainWindow):
         if self._backup_lock:
             self._backup_lock.close()
             Path(self._backup_lock.name).unlink(missing_ok=True)
+        if self.docs:
+            self.docs.close()
         self.settings.setValue("fenster/lage", self.saveGeometry())
         self.pool.waitForDone(3000)
         e.accept()
@@ -1036,6 +1042,30 @@ class MainWindow(QMainWindow):
 
     def export_pdf(self):
         self._export("Als PDF ausgeben", ".pdf", "PDF (*.pdf)", lambda f: report.write_pdf(self.doc, f, self.canvas.opt, QPageSize.PageSizeId.A3))
+
+    def open_docs(self, key: str = ""):
+        from .docwindow import DocWindow
+        commit_input()
+        if self.docs is None:
+            self.docs = DocWindow(self.doc, self, self.save)
+            self.docs.show_device.connect(self.show_device)
+        self.docs.show()
+        self.docs.raise_()
+        self.docs.activateWindow()
+        if key:
+            self.docs.open(key)
+
+    def show_device(self, id_: str):
+        """Springt zu einem Gerät, dem eine Angabe fehlt."""
+        i = next((i for i, s in enumerate(self.doc.project.sheets) if any(d.id == id_ for d in s.devices)), None)
+        if i is None:
+            return
+        self.doc.set_index(i)
+        self.tabs.setCurrentIndex(i)
+        self.doc.select([id_])
+        self.side.setCurrentIndex(0)
+        self.raise_()
+        self.activateWindow()
 
     def export_png(self):
         def write(f):

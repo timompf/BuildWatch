@@ -236,7 +236,7 @@ class Sheet(_Base):
     geo: list | None = None  # [x, y, Mercator-Meter je Pixel] bei Karten
     dim: float = 0.0  # Plan abblenden, 0..0.9
     gray: bool = False
-    north: float = 0.0  # Richtung von Norden im Plan, Grad im Uhrzeigersinn von oben
+    north: float | None = None  # Richtung von Norden im Plan, Grad im Uhrzeigersinn von oben. Karten sind genordet
     devices: list[Device] = field(default_factory=list)
     obstacles: list[Obstacle] = field(default_factory=list)
     zones: list[Zone] = field(default_factory=list)

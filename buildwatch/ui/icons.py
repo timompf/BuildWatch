@@ -114,6 +114,23 @@ def _glyph(p: QPainter, icon: str, bearing: float) -> None:
         for x in (-5, 0, 5):
             for y in (-5, 0, 5):
                 p.drawPoint(QPointF(x, y))
+    elif icon == "ups":
+        p.drawRoundedRect(R(-8, -5, 14, 10), 1.5, 1.5)
+        p.drawLine(QPointF(8.5, -1.5), QPointF(8.5, 1.5))
+        p.drawPolyline(_poly((0, -3), (-2.5, 0.5), (0.5, 0.5), (-2, 3.5)))
+    elif icon == "rack":
+        p.drawRect(R(-6, -8, 12, 16))
+        for y in (-4, 0, 4):
+            p.drawLine(QPointF(-3, y), QPointF(3, y))
+    elif icon == "patch":
+        p.drawRoundedRect(R(-8.5, -4.5, 17, 9), 1, 1)
+        for x in (-4.5, 0, 4.5):
+            p.drawRect(R(x - 1, -1, 2, 2))
+    elif icon == "lamp":
+        p.drawEllipse(QPointF(0, 0), 3.5, 3.5)
+        for a in range(8):
+            p.drawLine(QPointF(0, -6), QPointF(0, -8.5))
+            p.rotate(45)
     elif icon in ("smoke", "callpoint", "reader", "lock", "unknown"):
         p.setFont(font(13, QFont.Weight.DemiBold))
         p.drawText(R(-12, -11, 24, 22), Qt.AlignmentFlag.AlignCenter,
@@ -204,6 +221,9 @@ def _tool(p: QPainter, name: str, c: QColor) -> None:
     elif name == "pdf":
         p.drawPolygon(_poly((5, 3), (14, 3), (19, 8), (19, 21), (5, 21)))
         L(12, 10, 12, 17), L(9, 14, 12, 17), L(15, 14, 12, 17)
+    elif name == "docs":
+        p.drawPolygon(_poly((8, 3), (16, 3), (20, 7), (20, 17), (8, 17)))
+        p.drawPolyline(_poly((4, 7), (4, 21), (16, 21))), L(11, 9, 17, 9), L(11, 13, 17, 13)
     elif name in ("undo", "redo"):
         if name == "redo":
             p.translate(24, 0), p.scale(-1, 1)

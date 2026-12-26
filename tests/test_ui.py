@@ -417,7 +417,7 @@ def test_unselected_cameras_step_back(win):
     a = win.canvas.place_device("cam_bullet", 100, 100)
     win.canvas.place_device("cam_bullet", 700, 100)
     win.doc.select([])
-    q = win.doc.coverages()[a.id].bands[-1].representative_point()
+    q = next(b for b in reversed(win.doc.coverages()[a.id].bands) if not b.is_empty).representative_point()
     p = win.canvas.to_win(q.x / s.m_per_px, q.y / s.m_per_px).toPoint()
     free = win.canvas.grab().toImage().pixelColor(p).name()
     win.doc.select([s.devices[1].id])

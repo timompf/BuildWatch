@@ -93,29 +93,11 @@ def sheet_image(doc: Doc, sheet, opt, width: int | None = None) -> QImage:
     return img
 
 
-class _Pdf:
-    """Seiten in Punkten (1/72 Zoll) mit Plankopf."""
+class Page:
+    """Eine Seite in Punkten (1/72 Zoll) auf einem beliebigen Painter."""
 
-    def __init__(self, doc: Doc, path: str, size):
-        self.doc = doc
-        self.w = QPdfWriter(path)
-        self.w.setPageSize(QPageSize(size))
-        self.w.setPageOrientation(QPageLayout.Orientation.Landscape)
-        self.w.setPageMargins(QMarginsF(0, 0, 0, 0))
-        self.w.setResolution(300)
-        self.w.setTitle(doc.project.name)
-        self.w.setCreator(f"{APP_NAME} {__version__}")
-        self.p = QPainter()
-        if not self.p.begin(self.w):
-            raise OSError("Die PDF lässt sich an dieser Stelle nicht speichern.")
-        self.k = 300 / 72
-        self.p.scale(self.k, self.k)
-        self.W, self.H = self.w.width() / self.k, self.w.height() / self.k
-        self.page = 1
-
-    def new_page(self):
-        self.w.newPage()
-        self.page += 1
+    def __init__(self, doc: Doc, p: QPainter, w: float, h: float, page: str = "1"):
+        self.doc, self.p, self.W, self.H, self.page = doc, p, w, h, page
 
     def text(self, r: QRectF, t: str, px=9.0, color=INK, weight=QFont.Weight.Medium, flags=Qt.AlignmentFlag.AlignLeft):
         self.p.save()
@@ -145,7 +127,7 @@ class _Pdf:
         self.line(x, y + 52, x + w, y + 52, INK)
         self.line(x + w * 0.62, y + 52, x + w * 0.62, y + h, INK)
         self.line(x, y + 78, x + w, y + 78, INK)
-        for cx, cy, cw, t, v in ((0, 52, 0.62, "Plan", sheet_name), (0.62, 52, 0.38, "Datum", date.today().strftime("%d.%m.%Y")),
+        for cx, cy, cw, t, v in ((0, 52, 0.62, "Plan" + (f", Stand {pr.revisions[-1].index}" if pr.revisions else ""), sheet_name), (0.62, 52, 0.38, "Datum", date.today().strftime("%d.%m.%Y")),
                                  (0, 78, 0.62, "Bearbeitet von", pr.author or "–"), (0.62, 78, 0.38, "Blatt / Maßstab", f"{self.page}{', ' + extra if extra else ''}")):
             self.text(QRectF(x + w * cx + 8, y + cy + 3, w * cw - 12, 9), t, 6.5, MUTED)
             self.text(QRectF(x + w * cx + 8, y + cy + 11, w * cw - 12, 13), v, 9.5)
@@ -224,6 +206,29 @@ class _Pdf:
                 self.text(QRectF(lx, ly, side, 11), z.name, 8.2, weight=QFont.Weight.DemiBold)
                 used = self.text(QRectF(lx, ly + 10, side, 40), zone_text(self.doc, z, r, sheet), 7.4, MUTED if r.ok else QColor("#B3261E"))
                 ly += 14 + used
+
+
+class _Pdf(Page):
+    """PDF-Datei im Querformat mit Plankopf."""
+
+    def __init__(self, doc: Doc, path: str, size):
+        self.w = QPdfWriter(path)
+        self.w.setPageSize(QPageSize(size))
+        self.w.setPageOrientation(QPageLayout.Orientation.Landscape)
+        self.w.setPageMargins(QMarginsF(0, 0, 0, 0))
+        self.w.setResolution(300)
+        self.w.setTitle(doc.project.name)
+        self.w.setCreator(f"{APP_NAME} {__version__}")
+        p = QPainter()
+        if not p.begin(self.w):
+            raise OSError("Die PDF lässt sich an dieser Stelle nicht speichern.")
+        self.k = 300 / 72
+        p.scale(self.k, self.k)
+        super().__init__(doc, p, self.w.width() / self.k, self.w.height() / self.k, 1)
+
+    def new_page(self):
+        self.w.newPage()
+        self.page += 1
 
     def table(self, title: str, head: list[str], rows: list[list[str]], widths: list[float], y: float) -> float:
         total = self.W - 48
