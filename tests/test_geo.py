@@ -1,6 +1,6 @@
 import math
 import pytest
-from planwacht import geo
+from buildwatch import geo
 
 
 def test_projection_roundtrip():

@@ -1,0 +1,217 @@
+"""Gezeichnete Symbole: Geräte auf dem Plan, in der Liste und in der Legende, dazu Werkzeuge."""
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+
+from .. import catalog
+from .theme import GROUP_COLORS, font
+
+DIRECTED = {"bullet", "dome", "ptz", "pano", "door", "pir"}
+
+
+def _poly(*pts):
+    return QPolygonF([QPointF(x, y) for x, y in pts])
+
+
+def draw_device(p: QPainter, type_key: str, size: float, bearing: float = 90.0, selected: str | None = None) -> None:
+    """Symbol um den Ursprung, Durchmesser `size`. Kameras zeigen in Blickrichtung."""
+    t = catalog.get(type_key)
+    color = QColor(GROUP_COLORS.get(t.group, "#4E5D68"))
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.scale(size / 32, size / 32)
+    if t.icon in DIRECTED:  # Nase in Blickrichtung
+        p.save()
+        p.rotate(bearing)
+        p.setPen(QPen(QColor("white"), 3, join=Qt.PenJoinStyle.RoundJoin))
+        p.setBrush(color)
+        nose = _poly((-7, -11), (0, -21), (7, -11))
+        p.drawPolygon(nose)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawPolygon(nose)
+        p.restore()
+    p.setPen(QPen(QColor(selected) if selected else QColor("white"), 3.4 if selected else 2.2))
+    p.setBrush(color)
+    p.drawEllipse(QPointF(0, 0), 14.5, 14.5)
+    p.setPen(QPen(QColor("white"), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    _glyph(p, t.icon, bearing)
+    p.restore()
+
+
+def _glyph(p: QPainter, icon: str, bearing: float) -> None:
+    R = QRectF
+    white = QColor("white")
+    if icon == "bullet":
+        p.rotate(bearing)
+        p.setBrush(white)
+        p.drawRoundedRect(R(-3.5, -7.5, 7, 12), 1.5, 1.5)
+        p.drawLine(QPointF(0, 5), QPointF(0, 8))
+        p.drawLine(QPointF(-5, 8.5), QPointF(5, 8.5))
+    elif icon == "dome":
+        p.drawEllipse(QPointF(0, 0), 7, 7)
+        p.setBrush(white)
+        p.rotate(bearing)
+        p.drawEllipse(QPointF(0, -2.5), 2.4, 2.4)
+    elif icon == "ptz":
+        p.setBrush(white)
+        p.drawEllipse(QPointF(0, 0), 3, 3)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawArc(R(-7.5, -7.5, 15, 15), 30 * 16, 120 * 16)
+        p.drawArc(R(-7.5, -7.5, 15, 15), 210 * 16, 120 * 16)
+    elif icon == "fisheye":
+        p.drawEllipse(QPointF(0, 0), 7.5, 7.5)
+        p.drawEllipse(QPointF(0, 0), 3.5, 3.5)
+    elif icon == "pano":
+        p.rotate(bearing)
+        p.drawChord(R(-8, -8, 16, 16), 0, 180 * 16)
+    elif icon == "door":
+        p.drawRoundedRect(R(-4.5, -8, 9, 16), 1.5, 1.5)
+        p.drawEllipse(QPointF(0, -3), 1.8, 1.8)
+        p.drawPoint(QPointF(0, 4))
+    elif icon == "nvr":
+        for y in (-6, 1):
+            p.drawRoundedRect(R(-8, y, 16, 5), 1, 1)
+        p.drawPoint(QPointF(5, -3.5))
+        p.drawPoint(QPointF(5, 3.5))
+    elif icon == "switch":
+        p.drawRoundedRect(R(-8.5, -4, 17, 8), 1, 1)
+        for x in (-5, -1.7, 1.7, 5):
+            p.drawPoint(QPointF(x, 0.5))
+    elif icon == "monitor":
+        p.drawRoundedRect(R(-8, -7, 16, 10.5), 1, 1)
+        p.drawLine(QPointF(-4, 7), QPointF(4, 7))
+        p.drawLine(QPointF(0, 4), QPointF(0, 7))
+    elif icon == "ap":
+        for r in (4, 8):
+            p.drawArc(R(-r, 4 - r, 2 * r, 2 * r), 45 * 16, 90 * 16)
+        p.drawPoint(QPointF(0, 5))
+    elif icon == "panel":
+        p.drawPolygon(_poly((0, -8), (7, -5), (6, 3), (0, 8), (-6, 3), (-7, -5)))
+    elif icon == "pir":
+        p.rotate(bearing)
+        for dx in (-5, 0, 5):
+            p.drawLine(QPointF(0, 6), QPointF(dx, -6))
+    elif icon == "contact":
+        p.drawRect(R(-7, -5, 5, 10))
+        p.drawRect(R(2.5, -5, 5, 10))
+    elif icon == "glassbreak":
+        p.drawPolyline(_poly((-2, -8), (1, -2), (-3, 1), (2, 8)))
+        p.drawLine(QPointF(1, -2), QPointF(7, -4))
+        p.drawLine(QPointF(-3, 1), QPointF(-8, 3))
+    elif icon == "siren":
+        p.drawPolygon(_poly((-7, -3), (-3, -3), (2, -7), (2, 7), (-3, 3), (-7, 3)))
+        p.drawArc(R(-1, -5, 9, 10), -60 * 16, 120 * 16)
+    elif icon == "keypad":
+        for x in (-5, 0, 5):
+            for y in (-5, 0, 5):
+                p.drawPoint(QPointF(x, y))
+    elif icon in ("smoke", "callpoint", "reader", "lock", "unknown"):
+        p.setFont(font(13, QFont.Weight.DemiBold))
+        p.drawText(R(-12, -11, 24, 22), Qt.AlignmentFlag.AlignCenter,
+                   {"smoke": "RM", "callpoint": "HM", "reader": "ZK", "lock": "TO"}.get(icon, "?"))
+
+
+def device_icon(type_key: str, size: int = 26) -> QIcon:
+    pm = QPixmap(size * 3, size * 3)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.translate(size * 1.5, size * 1.5)
+    draw_device(p, type_key, size * 2.0, 45)
+    p.end()
+    return QIcon(pm)
+
+
+def tool_icon(name: str, color: str, active: str) -> QIcon:
+    ic = QIcon()
+    for state, c in ((QIcon.State.Off, color), (QIcon.State.On, active)):
+        pm = QPixmap(48, 48)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.scale(2, 2)
+        p.setPen(QPen(QColor(c), 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        _tool(p, name, QColor(c))
+        p.end()
+        ic.addPixmap(pm, QIcon.Mode.Normal, state)
+    return ic
+
+
+def _tool(p: QPainter, name: str, c: QColor) -> None:
+    L = lambda *v: p.drawLine(QPointF(v[0], v[1]), QPointF(v[2], v[3]))
+    R = QRectF
+    if name == "select":
+        p.drawPolygon(_poly((6, 3), (6, 19), (10, 15), (13, 21), (15.5, 20), (12.8, 14), (18, 14)))
+    elif name == "scale":
+        L(3, 17, 21, 17), L(3, 13, 3, 21), L(21, 13, 21, 21), L(12, 15, 12, 19)
+        p.setFont(font(9, QFont.Weight.DemiBold))
+        p.drawText(R(0, 1, 24, 11), Qt.AlignmentFlag.AlignCenter, "1:x")
+    elif name == "measure":
+        p.save(), p.translate(12, 12), p.rotate(-40)
+        p.drawRect(R(-10, -3.5, 20, 7))
+        for x in (-6, -2, 2, 6):
+            L(x, -3.5, x, -0.5)
+        p.restore()
+    elif name == "wall":
+        p.drawRect(R(3, 6, 18, 12)), L(3, 12, 21, 12), L(9, 6, 9, 12), L(15, 12, 15, 18)
+    elif name == "glass":
+        p.drawRect(R(4, 4, 16, 16)), L(8, 13, 13, 8), L(11, 16, 16, 11)
+    elif name == "hedge":
+        for x in (5, 10, 15, 20):
+            L(x - 1, 20, x - 1, 7)
+            L(x - 1, 7, x - 2.5, 9.5), L(x - 1, 7, x + 0.5, 9.5)
+        L(3, 14, 21, 14)
+    elif name == "building":
+        p.drawPolygon(_poly((4, 11), (12, 4), (20, 11), (20, 20), (4, 20))), L(10, 20, 10, 14), L(14, 20, 14, 14), L(10, 14, 14, 14)
+    elif name in ("watch", "private"):
+        p.drawPolygon(_poly((4, 7), (17, 4), (21, 15), (9, 20)))
+        if name == "watch":
+            L(9, 12, 12, 15), L(12, 15, 16, 9)
+        else:
+            L(9, 9, 16, 15), L(16, 9, 9, 15)
+    elif name == "cable":
+        path = QPainterPath(QPointF(4, 19))
+        path.cubicTo(4, 8, 20, 16, 20, 5)
+        p.drawPath(path)
+        p.setBrush(c)
+        p.drawEllipse(QPointF(4, 19), 2, 2), p.drawEllipse(QPointF(20, 5), 2, 2)
+    elif name == "note":
+        p.drawPolygon(_poly((4, 4), (20, 4), (20, 16), (12, 16), (8, 20), (8, 16), (4, 16))), L(8, 8, 16, 8), L(8, 12, 13, 12)
+    elif name == "night":
+        path = QPainterPath()
+        path.addEllipse(QPointF(12, 12), 8.5, 8.5)
+        cut = QPainterPath()
+        cut.addEllipse(QPointF(16, 9), 7.5, 7.5)
+        p.drawPath(path.subtracted(cut))
+    elif name == "map":
+        p.drawPolygon(_poly((3, 6), (9, 4), (15, 6), (21, 4), (21, 18), (15, 20), (9, 18), (3, 20))), L(9, 4, 9, 18), L(15, 6, 15, 20)
+    elif name == "open":
+        p.drawPolygon(_poly((3, 19), (3, 5), (9, 5), (11, 8), (20, 8), (20, 19)))
+    elif name == "save":
+        p.drawPolygon(_poly((4, 4), (17, 4), (20, 7), (20, 20), (4, 20))), p.drawRect(R(8, 13, 8, 7)), L(8, 4, 8, 8), L(8, 8, 15, 8), L(15, 8, 15, 4)
+    elif name == "image":
+        p.drawRect(R(3, 5, 18, 14)), p.drawPolyline(_poly((3, 17), (9, 11), (13, 15), (16, 12), (21, 17)))
+        p.drawEllipse(QPointF(16, 8.5), 1.3, 1.3)
+    elif name == "pdf":
+        p.drawPolygon(_poly((5, 3), (14, 3), (19, 8), (19, 21), (5, 21)))
+        L(12, 10, 12, 17), L(9, 14, 12, 17), L(15, 14, 12, 17)
+    elif name in ("undo", "redo"):
+        if name == "redo":
+            p.translate(24, 0), p.scale(-1, 1)
+        path = QPainterPath(QPointF(5, 9))
+        path.lineTo(14, 9)
+        path.arcTo(R(9, 9, 10, 10), 90, -180)
+        path.lineTo(9, 19)
+        p.drawPath(path), L(5, 9, 9, 5), L(5, 9, 9, 13)
+    elif name == "fit":
+        for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+            x, y = 12 - 8 * sx, 12 - 8 * sy
+            L(x, y, x + 5 * sx, y), L(x, y, x, y + 5 * sy)
+
+
+def app_icon() -> QIcon:
+    from ..ui.theme import DATA
+    return QIcon(str(DATA / "icon.svg"))

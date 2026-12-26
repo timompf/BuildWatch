@@ -1,6 +1,6 @@
 import pytest
-from planwacht import calc, catalog
-from planwacht.model import Cable, Project, Sheet
+from buildwatch import calc, catalog
+from buildwatch.model import Cable, Project, Sheet
 
 
 def test_cable_length_with_reserve():

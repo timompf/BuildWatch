@@ -1,7 +1,7 @@
 import zipfile
 import pytest
-from planwacht import catalog, store
-from planwacht.model import Cable, Obstacle, Project, Sheet, Zone
+from buildwatch import catalog, store
+from buildwatch.model import Cable, Obstacle, Project, Sheet, Zone
 
 
 def sample():
@@ -17,7 +17,7 @@ def sample():
 
 def test_roundtrip_keeps_everything(tmp_path):
     p = sample()
-    f = tmp_path / "a.planwacht"
+    f = tmp_path / "a.buildwatch"
     store.save(p, f)
     q = store.load(f)
     assert q.to_dict() == p.to_dict()
@@ -26,7 +26,7 @@ def test_roundtrip_keeps_everything(tmp_path):
 
 @pytest.mark.parametrize("cut", [0, 50])
 def test_broken_file_is_reported(tmp_path, cut):
-    f = tmp_path / "a.planwacht"
+    f = tmp_path / "a.buildwatch"
     store.save(sample(), f)
     f.write_bytes(f.read_bytes()[:cut])
     with pytest.raises(store.StoreError):
@@ -34,7 +34,7 @@ def test_broken_file_is_reported(tmp_path, cut):
 
 
 def test_foreign_zip_is_reported(tmp_path):
-    f = tmp_path / "x.planwacht"
+    f = tmp_path / "x.buildwatch"
     with zipfile.ZipFile(f, "w") as z:
         z.writestr("foo", "bar")
     with pytest.raises(store.StoreError):
@@ -43,7 +43,7 @@ def test_foreign_zip_is_reported(tmp_path):
 
 def test_newer_format_is_refused(tmp_path):
     p = sample()
-    f = tmp_path / "x.planwacht"
+    f = tmp_path / "x.buildwatch"
     store.save(p, f, _version=99)
     with pytest.raises(store.StoreError, match="neueren"):
         store.load(f)
@@ -58,7 +58,7 @@ def test_unknown_fields_and_types_do_not_break_loading():
 
 
 def test_failed_save_keeps_old_file(tmp_path, monkeypatch):
-    f = tmp_path / "a.planwacht"
+    f = tmp_path / "a.buildwatch"
     store.save(sample(), f)
     old = f.read_bytes()
     bad = sample()

@@ -1,0 +1,289 @@
+"""Zeichnet einen Plan. Derselbe Code für Bildschirm, PNG und PDF.
+
+Der Painter arbeitet in Bildpixeln des Plans. `u` ist die Größe eines Ausgabepunkts in
+Bildpixeln, damit Symbole und Schrift bei jeder Vergrößerung gleich groß bleiben.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+
+from .. import catalog, coverage, optics
+from ..model import Sheet, Settings
+from . import icons
+from .theme import CABLE_COLORS, MARK, OBSTACLE_COLORS, font
+
+SYMBOL = 30  # Durchmesser eines Gerätesymbols in Ausgabepunkten
+
+
+@dataclass
+class Options:
+    coverage: bool = True
+    labels: bool = True
+    zones: bool = True
+    cables: bool = True
+    obstacles: bool = True
+    gaps: bool = True
+    other: bool = True  # Geräte außerhalb der Videotechnik
+    hidden_ids: set = field(default_factory=set)
+
+
+def to_path(geom, mpp: float) -> QPainterPath:
+    """Fläche in Metern als Pfad in Bildpixeln."""
+    path = QPainterPath()
+    path.setFillRule(Qt.FillRule.OddEvenFill)
+    for g in getattr(geom, "geoms", [geom]):
+        if g.geom_type == "GeometryCollection":
+            path.addPath(to_path(g, mpp))
+        elif g.geom_type == "Polygon" and not g.is_empty:
+            for ring in (g.exterior, *g.interiors):
+                path.addPolygon(QPolygonF([QPointF(x / mpp, y / mpp) for x, y in ring.coords]))
+                path.closeSubpath()
+    return path
+
+
+class Background:
+    """Planbild mit verkleinerten Fassungen für flüssiges Zoomen."""
+
+    def __init__(self, image: QImage, gray: bool = False):
+        if gray:
+            image = image.convertToFormat(QImage.Format.Format_Grayscale8)
+        self.levels = [QPixmap.fromImage(image)]
+        while max(self.levels[-1].width(), self.levels[-1].height()) > 1200:
+            last = self.levels[-1]
+            self.levels.append(last.scaled(max(last.width() // 2, 1), max(last.height() // 2, 1),
+                                           Qt.AspectRatioMode.IgnoreAspectRatio,
+                                           Qt.TransformationMode.SmoothTransformation))
+
+    def paint(self, p: QPainter, w: int, h: int, u: float, clip: QRectF | None):
+        i = min(max(int(math.log2(max(u, 1e-9))), 0), len(self.levels) - 1)
+        pm = self.levels[i]
+        full = QRectF(0, 0, w, h)
+        target = full if clip is None else full.intersected(clip.adjusted(-u, -u, u, u))
+        if target.isEmpty():
+            return
+        fx, fy = pm.width() / w, pm.height() / h
+        src = QRectF(target.x() * fx, target.y() * fy, target.width() * fx, target.height() * fy)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, u > 0.34)
+        p.drawPixmap(target, pm, src)
+
+
+def polygon(points) -> QPolygonF:
+    return QPolygonF([QPointF(x, y) for x, y in points])
+
+
+def _pen(color, width, style=Qt.PenStyle.SolidLine) -> QPen:
+    return QPen(QColor(color), width, style, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+
+
+def plate(p: QPainter, x: float, y: float, text: str, u: float, bg="#FFFFFF", fg="#1A2A37", px=12, center=True):
+    """Beschriftung auf einem Schildchen, in Ausgabegröße."""
+    p.save()
+    p.translate(x, y)
+    p.scale(u, u)
+    f = font(px)
+    p.setFont(f)
+    r = p.fontMetrics().boundingRect(QRectF(0, 0, 900, 400).toRect(), Qt.AlignmentFlag.AlignLeft, text)
+    w, h = r.width() + 10, r.height() + 3
+    box = QRectF(-w / 2 if center else 0, 0, w, h)
+    c = QColor(bg)
+    c.setAlpha(225)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(c)
+    p.drawRoundedRect(box, 3, 3)
+    p.setPen(QColor(fg))
+    p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
+    p.restore()
+
+
+def num(v: float, digits: int = 1) -> str:
+    return f"{v:.{digits}f}".replace(".", ",")
+
+
+def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, bg: Background | None = None,
+                opt: Options | None = None, selection=frozenset(), zones=None, clip: QRectF | None = None) -> None:
+    opt = opt or Options()
+    mpp = sheet.m_per_px
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    full = QRectF(0, 0, sheet.width, sheet.height)
+    p.fillRect(full, QColor("white"))
+    if bg:
+        bg.paint(p, sheet.width, sheet.height, u, clip)
+    if sheet.dim > 0:
+        p.fillRect(full, QColor(255, 255, 255, int(sheet.dim * 255)))
+    if st.night:
+        p.fillRect(full, QColor(12, 22, 48, 130))
+
+    if opt.zones:
+        for z in sheet.zones:
+            _zone(p, z, st, u, z.id in selection)
+    if opt.coverage and mpp:
+        for d in sheet.devices:
+            if d.show_area and covs.get(d.id) and _shown(d, opt):
+                _coverage(p, d, covs[d.id], st, mpp, u, d.id in selection)
+    if opt.gaps and opt.zones and zones and mpp:
+        for r in zones:
+            if not r.gap.is_empty:
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(_hatch("#D9402B", u))
+                p.drawPath(to_path(r.gap, mpp))
+    if opt.obstacles:
+        for o in sheet.obstacles:
+            _obstacle(p, o, u, o.id in selection, mpp)
+    if opt.cables:
+        for c in sheet.cables:
+            pts = polygon(c.points)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(_pen("#FFFFFF", 5 * u))
+            p.drawPolyline(pts)
+            p.setPen(_pen(MARK if c.id in selection else CABLE_COLORS.get(c.kind, "#C05A00"), 2.4 * u,
+                          Qt.PenStyle.DashLine if c.kind == "fiber" else Qt.PenStyle.SolidLine))
+            p.drawPolyline(pts)
+    for d in sheet.devices:
+        if not _shown(d, opt):
+            continue
+        p.save()
+        p.translate(d.x, d.y)
+        p.scale(u, u)
+        icons.draw_device(p, d.type, SYMBOL, d.bearing, MARK if d.id in selection else None)
+        p.restore()
+        if opt.labels and d.name:
+            plate(p, d.x, d.y + SYMBOL * 0.62 * u, d.name, u)
+    if opt.zones and opt.labels:
+        res = {r.id: r for r in zones or []}
+        for z in sheet.zones:
+            if len(z.points) < 3:
+                continue
+            x, y = _label_point(z.points)
+            text, r = z.name or ("Privatbereich" if z.kind == "private" else "Zone"), res.get(z.id)
+            if r and r.area and z.kind == "watch":
+                text += f"\n{r.share * 100:.0f} % gedeckt"
+            elif r and r.area and not r.ok:
+                text += "\nim Kamerabild"
+            plate(p, x, y, text, u, fg="#1A2A37" if not r or r.ok else "#B3261E")
+    if opt.labels:
+        for n in sheet.notes:
+            plate(p, n.x, n.y, n.text or "Text", u, bg="#FFF6CC", px=13, center=False,
+                  fg=MARK if n.id in selection else "#1A2A37")
+
+
+def _label_point(points):
+    from shapely.geometry import Polygon
+    try:
+        q = Polygon(points).buffer(0).representative_point()
+        return q.x, q.y
+    except Exception:
+        return points[0]
+
+
+def _shown(d, opt) -> bool:
+    return d.id not in opt.hidden_ids and (opt.other or catalog.get(d.type).group in ("video", "net"))
+
+
+def _hatch(color: str, u: float) -> QBrush:
+    b = QBrush(QColor(color), Qt.BrushStyle.BDiagPattern)
+    from PySide6.QtGui import QTransform
+    b.setTransform(QTransform.fromScale(u, u))
+    return b
+
+
+def _zone(p, z, st, u, sel):
+    if z.kind == "private":
+        p.setBrush(_hatch("#5A6670", u) if not z.masked else QColor(40, 48, 56, 150))
+        p.setPen(_pen(MARK if sel else "#36424B", (2.6 if sel else 1.6) * u, Qt.PenStyle.DashLine))
+    else:
+        lv = catalog.levels(st.norm)
+        c = QColor(lv[min(z.level, len(lv) - 1)].color)
+        p.setPen(_pen(MARK if sel else c, (3 if sel else 2.2) * u))
+        c.setAlpha(26)
+        p.setBrush(c)
+    p.drawPolygon(polygon(z.points))
+
+
+def _obstacle(p, o, u, sel, mpp):
+    color = MARK if sel else OBSTACLE_COLORS.get(o.kind, "#22313D")
+    width = max(3.2 * u, 0.12 / mpp) if mpp else 3.2 * u
+    if o.solid:
+        path = QPainterPath()
+        path.setFillRule(Qt.FillRule.OddEvenFill)
+        for ring in [o.points, *o.holes]:
+            path.addPolygon(polygon(ring))
+            path.closeSubpath()
+        c = QColor(color)
+        c.setAlpha(120)
+        p.setBrush(c)
+        p.setPen(_pen(color, 1.4 * u))
+        p.drawPath(path)
+        return
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    pen = _pen(color, width if o.kind == "wall" else 3 * u, Qt.PenStyle.DotLine if o.kind == "hedge" else Qt.PenStyle.SolidLine)
+    if o.kind == "hedge":
+        pen.setWidthF(4.5 * u)
+    p.setPen(pen)
+    (p.drawPolygon if o.closed else p.drawPolyline)(polygon(o.points))
+
+
+def _coverage(p, d, cov, st, mpp, u, sel):
+    kind = catalog.get(d.type).coverage
+    if not cov.swivel.is_empty:
+        p.setPen(_pen("#1D4F91", 1.2 * u, Qt.PenStyle.DashLine))
+        p.setBrush(QColor(29, 79, 145, 18))
+        p.drawPath(to_path(cov.swivel, mpp))
+    if kind == "sector":
+        p.setPen(_pen("#7A3FA0", 1.2 * u))
+        p.setBrush(QColor(122, 63, 160, 60))
+        p.drawPath(to_path(cov.visible, mpp))
+        return
+    if not cov.weak.is_empty:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(110, 120, 128, 60))
+        p.drawPath(to_path(cov.weak, mpp))
+    lv = catalog.levels(st.norm)
+    for lev, band in zip(lv, cov.bands):
+        if band.is_empty:
+            continue
+        c = QColor(lev.color)
+        p.setPen(_pen(c, 1.1 * u))
+        c.setAlpha(120 if sel else 92)
+        p.setBrush(c)
+        p.drawPath(to_path(band, mpp))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(_pen(MARK if sel else "#22313D", (2 if sel else 1) * u))
+    p.drawPath(to_path(cov.visible, mpp))
+
+
+def level_marks(d, cov, st, mpp):
+    """Entfernung je Stufe auf der Blickachse: (Stufe, Meter, x, y) in Bildpixeln."""
+    out = []
+    dx, dy = coverage.direction(d.bearing)
+    for lev in catalog.levels(st.norm):
+        g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens), d.height - st.target_h)
+        if cov.near < g <= cov.reach + 0.01:
+            out.append((lev, g, d.x + dx * g / mpp, d.y + dy * g / mpp))
+    return out
+
+
+def scale_bar(max_px: float, m_per_out: float) -> tuple[float, str]:
+    """Runde Länge, die in max_px passt: (Pixel, Text)."""
+    m = max_px * m_per_out
+    e = 10 ** math.floor(math.log10(m))
+    v = next(k * e for k in (5, 2, 1) if k * e <= m)
+    return v / m_per_out, (f"{v:g} m" if v >= 1 else f"{v * 100:g} cm").replace(".", ",")
+
+
+def draw_scale_bar(p: QPainter, x: float, y: float, max_px: float, m_per_out: float, fg="#1A2A37", s: float = 1.0):
+    """(x, y) linke untere Ecke in Ausgabepunkten, s Skalierung der Strichstärke und Schrift."""
+    w, text = scale_bar(max_px, m_per_out)
+    p.setPen(Qt.PenStyle.NoPen)
+    for i in range(4):
+        p.setBrush(QColor(fg) if i % 2 == 0 else QColor("white"))
+        p.drawRect(QRectF(x + i * w / 4, y - 5 * s, w / 4, 5 * s))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(QColor(fg), s))
+    p.drawRect(QRectF(x, y - 5 * s, w, 5 * s))
+    p.setFont(font(12 * s))
+    p.drawText(QPointF(x, y - 9 * s), text)
+    return w

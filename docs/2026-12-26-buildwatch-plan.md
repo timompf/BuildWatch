@@ -1,4 +1,4 @@
-# Planwacht: Umsetzungsplan
+# BuildWatch: Umsetzungsplan
 
 **Ziel:** Linux-Programm (Flatpak), das Videoanlagen auf Grundrissen, Luftbildern und Kartenausschnitten plant und Sichtbereiche maßstäblich zeigt.
 
@@ -11,20 +11,21 @@
 ## Feste Vorgaben
 
 - Oberfläche auf Deutsch, Dezimalkomma, Meter.
-- Läuft vollständig offline. Kein Netzwerkrecht im Flatpak.
+- Pläne funktionieren vollständig offline. Netzwerk nur für Kartensuche und Kartenbilder, wenn der Mensch sie öffnet.
 - Positionen in Bildpixeln, Höhen und Längen in Metern, `Sheet.m_per_px` verbindet beides. Eine Maßstabskorrektur verschiebt also nie ein Gerät im Bild.
 - Ein erkannter Maßstab ist ein Vorschlag mit Begründung. Der Mensch bestätigt ihn.
 - Stufen: EN 62676-4 (DORI: 25 / 62,5 / 125 / 250 px/m) und IEC 62676-4:2025 (20 / 40 / 80 / 125 / 250 / 500 / 1500 px/m), umschaltbar.
-- Projektdatei `.planwacht` ist ein ZIP mit `projekt.json` und den Planbildern.
+- Projektdatei `.buildwatch` ist ein ZIP mit `projekt.json` und den Planbildern.
 
 ## Funktionsumfang
 
 | Bereich | Funktionen |
 |---|---|
 | Plan | PNG, JPG, WebP, TIFF, BMP, PDF; Einfügen aus der Zwischenablage; Drag-and-drop; mehrere Pläne je Projekt; Plan abblenden |
+| Karte | Adresssuche, OpenStreetMap, basemap.de, amtliche Luftbilder aller Bundesländer, Maßstab direkt aus der Karte, Gebäudeumrisse übernehmen |
 | Maßstab | Erkennung aus Kartenmaßstab, Maßketten, PDF-Maßstab; Maps-Link; Referenzstrecke von Hand |
 | Kamera | Auflösung, Sensor, Brennweite ↔ Öffnungswinkel, Ausrichtung, Neigung (auch automatisch), Montagehöhe, IR-Reichweite, Schwenkbereich |
-| Sichtbereich | Qualitätsstufen, toter Winkel unter der Kamera, Verdeckung mit Höhen, Tag/Nacht, Kameravorschau |
+| Sichtbereich | Qualitätsstufen, toter Winkel unter der Kamera, Verdeckung mit Höhen, Tag/Nacht |
 | Umgebung | Wände, Glas, Hecken/Zäune; Wände aus dem Grundriss übernehmen |
 | Zonen | Überwachungszonen mit Mindeststufe und Deckungsgrad; Privatbereiche mit Warnung oder Maskierung |
 | Technik | Kabelwege mit Länge und Reserve, Speicherbedarf, Bandbreite, PoE-Leistung |
@@ -71,10 +72,16 @@ Jede Aufgabe: Test schreiben, scheitern sehen, umsetzen, `pytest -q` grün, comm
 ### 6. Import (`importer.py`), Ausgabe (`report.py`)
 
 ### 7. Oberfläche (`ui/`)
-- `canvas.py` Zeichenfläche und Werkzeuge, `items.py` Symbole und Griffe, `inspector.py` Eigenschaften, `preview.py` Kameravorschau, `window.py` Fenster, `theme.py` Gestaltung
+- `canvas.py` Zeichenfläche und Werkzeuge, `items.py` Symbole und Griffe, `inspector.py` Eigenschaften, `mapdialog.py` Karte mit Adresssuche, `window.py` Fenster, `theme.py` Gestaltung
 - Rückgängig/Wiederholen über Zustandskopien, automatische Sicherung alle 60 s
 - Test mit pytest-qt: platzieren, drehen, rückgängig, speichern, exportieren. Danach Sichtprüfung per Bildschirmfoto.
 
 ### 8. Flatpak
 - Manifest, Desktop-Datei, MetaInfo, Symbol, MIME-Typ, Bundle mit `--runtime-repo` für Flathub
 - Prüfung: Installation und Start in der echten Laufzeitumgebung
+
+## Änderungen nach Rückmeldung vom 26.12.2026
+
+- Name: BuildWatch statt des ersten Vorschlags. Anzeigename, Kennung und Version stehen in `buildwatch/__init__.py`.
+- Kameravorschau entfällt.
+- Karte mit Adresssuche kommt dazu (`geo.py`, `ui/mapdialog.py`). Google Maps und Apple Karten sind ausgenommen, weil ihre Bedingungen das Speichern und Weiterverarbeiten der Kartenbilder verbieten. Screenshots lassen sich weiterhin laden.

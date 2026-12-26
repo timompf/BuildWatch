@@ -23,7 +23,7 @@ def save(project: Project, path, _version: int = FORMAT) -> None:
     """Schreibt erst in eine Nebendatei, damit ein Abbruch nie die alte Datei zerstört."""
     path = Path(path)
     data = json.dumps({"format": _version, "projekt": project.to_dict()}, ensure_ascii=False, indent=1)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".planwacht-")
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".buildwatch-")
     try:
         with os.fdopen(fd, "wb") as f, zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr(MAIN, data)
@@ -47,7 +47,7 @@ def load(path) -> Project:
         with zipfile.ZipFile(path) as z:
             data = json.loads(z.read(MAIN))
             if data.get("format", 0) > FORMAT:
-                raise StoreError("Die Datei stammt aus einer neueren Version von Planwacht.")
+                raise StoreError("Die Datei stammt aus einer neueren Version von BuildWatch.")
             p = Project.from_dict(data["projekt"])
             names = set(z.namelist())
             for s in p.sheets:
@@ -60,4 +60,4 @@ def load(path) -> Project:
     except OSError as e:
         raise StoreError(f"Die Datei lässt sich nicht lesen: {e.strerror or e}") from e
     except (zipfile.BadZipFile, KeyError, ValueError, TypeError, AttributeError, EOFError, zlib.error) as e:
-        raise StoreError("Die Datei ist beschädigt oder keine Planwacht-Projektdatei.") from e
+        raise StoreError("Die Datei ist beschädigt oder keine BuildWatch-Projektdatei.") from e

@@ -1,8 +1,8 @@
 import math
 import pytest
 from shapely.geometry import Point
-from planwacht import catalog, coverage as c
-from planwacht.model import Obstacle, Settings, Sheet, Zone
+from buildwatch import catalog, coverage as c
+from buildwatch.model import Obstacle, Settings, Sheet, Zone
 
 S = Settings()
 

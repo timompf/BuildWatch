@@ -1,6 +1,6 @@
 import math
 import pytest
-from planwacht import optics as o
+from buildwatch import optics as o
 
 
 def test_density_reference_value():
