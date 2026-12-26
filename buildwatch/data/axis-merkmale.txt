@@ -1,0 +1,137 @@
+# Merkmale der Axis-Kameras für Suche und Filter. Quelle: Datenblätter auf axis.com, Stand 26.12.2026.
+# Ausrichten aus der Ferne: ptrz = Schwenken, Neigen, Drehen, Zoom; ptr = ohne Zoom; pt = nur Schwenken und Neigen
+# Mikrofon: ja = eingebaut, optional = eigene Variante mit Mikrofon, akustik = Akustiksensor für AXIS Audio Analytics, kein Mikrofon im Datenblatt
+# IK gilt für das Gehäuse, ein Frontglas kann niedriger eingestuft sein. Temperatur in °C im Betrieb.
+# Modell|Variante|Ausrichten|Motorzoom|Mikrofon|IK|IP|Temperatur von|bis|Weitere
+Q1728-LE||-|ja|-|IK10|IP66|-40|60|kennzeichen,eis,ki
+Q1728||-|ja|-|-|-|-10|60|kennzeichen,eis,ki
+Q1726-LE||-|ja|-|IK10|IP66|-40|60|kennzeichen,eis,ki
+Q1726||-|ja|-|-|-|-10|60|kennzeichen,eis,ki
+Q1715||-|ja|-|-|-|-20|50|kennzeichen,ki
+Q1686-DLE||-|ja|-|IK10|IP66|-40|60|kennzeichen,radar,ki
+Q1656-DLE||-|ja|-|IK10|IP66|-40|60|kennzeichen,radar,weisslicht,eis,ki
+Q1656||-|ja|ja|-|-|-20|60|eis,ki
+Q1656-LE||-|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,weisslicht,eis,ki
+P1518-LE|6 mm|-|-|-|IK10|IP66,IP67|-40|60|eis,ki
+P1518-LE|29 mm|pt|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+P1518-E|6 mm|-|-|-|IK10|IP66,IP67|-40|60|eis,ki
+P1518-E|29 mm|pt|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+P1388||-|-|ja|-|-|-10|55|eis,ki
+P1387||-|-|ja|-|-|-10|55|eis,ki
+P1385||-|-|ja|-|-|-10|55|eis,ki
+P1388-LE||-|-|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+P1387-LE||-|-|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+P1385-E||-|-|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+M1137 Mk II||-|ja|ja|-|-|-20|50|-
+M1137-E Mk II||-|ja|-|IK10|IP66|-25|50|-
+M1135 Mk II||-|ja|ja|-|-|-20|50|-
+M1135-E Mk II||-|ja|-|IK10|IP66|-25|50|-
+M1075-L Mk II||-|-|ja|-|IP40|0|35|ki
+M1055-L||-|-|-|-|-|0|35|ki
+Q1809-LE||-|ja|-|IK10|IP66,IP67|-20|55|weisslicht,eis,ki
+Q1808-LE||-|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,weisslicht,eis,ki
+Q1806-LE||-|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+Q1805-LE||-|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+Q1800-LE||-|ja|-|IK10|IP66|-40|60|kennzeichen,eis,ki
+Q1800-LE-3||-|ja|-|IK10|IP66|-40|60|kennzeichen,eis,ki
+P1488-LE||-|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+P1487-LE||-|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+P1485-LE||-|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+P1475-LE||-|ja|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
+M2048-LE||-|-|-|IK08|IP66,IP67|-30|55|ki
+M2036-LE||-|-|-|IK08|IP66,IP67|-30|50|ki
+M2035-LE||-|-|-|IK08|IP66,IP67|-30|50|ki
+Q9307-LV||-|ja|ja|IK08|IP44|0|40|ki
+Q9227-SLV||-|-|ja|IK11|IP66,IP69,IP6K9K|-20|50|weisslicht,edelstahl,ki
+Q3628-VE||ptrz|ja|-|IK10|IP66,IP6K9K|-50|55|kennzeichen,eis,ki
+Q3626-VE||ptrz|ja|-|IK10|IP66,IP6K9K|-50|55|kennzeichen,eis,ki
+Q3558-LVE||-|ja|akustik|IK10|IP66,IP69,IP6K9K|-50|55|kennzeichen,eis,ki
+Q3556-LVE||-|ja|akustik|IK10|IP66,IP69,IP6K9K|-50|55|kennzeichen,eis,ki
+Q3548-LVE||-|ja|-|IK10|IP66,IP69,IP6K9K|-50|55|kennzeichen,eis,ki
+Q3546-LVE||-|ja|-|IK10|IP66,IP69,IP6K9K|-50|55|kennzeichen,eis,ki
+Q3538-SLVE||-|ja|-|IK11|IP66,IP67,IP68,IP6K9K|-50|55|kennzeichen,edelstahl,eis,ki
+P3408-VE||ptrz|ja|akustik|IK10|IP66|-40|50|kennzeichen,eis,ki
+P3407-VE||ptrz|ja|akustik|IK10|IP66|-40|50|kennzeichen,eis,ki
+P3288-LVE||-|ja|akustik|IK10|IP66,IP67|-40|50|kennzeichen,ki
+P3288-LV||-|ja|akustik|IK10|IP54|0|50|kennzeichen,ki
+P3287-LVE||-|ja|akustik|IK10|IP66,IP67|-40|50|kennzeichen,ki
+P3287-LV||-|ja|akustik|IK10|IP54|0|50|kennzeichen,ki
+P3285-LVE||-|ja|akustik|IK10|IP66,IP67|-40|50|kennzeichen,ki
+P3285-LV||-|ja|akustik|IK10|IP54|0|50|kennzeichen,ki
+P3278-LVE||-|ja|optional|IK10|IP66,IP67|-40|50|kennzeichen,ki
+P3278-LV||-|ja|-|IK10|IP54|0|50|kennzeichen,ki
+P3277-LVE||-|ja|optional|IK10|IP66,IP67|-40|50|kennzeichen,ki
+P3277-LV||-|ja|-|IK10|IP54|0|50|kennzeichen,ki
+P3275-LVE||-|ja|optional|IK10|IP66,IP67|-40|50|kennzeichen,ki
+P3275-LV||-|ja|-|IK10|IP54|0|50|kennzeichen,ki
+P3275-V||-|ja|-|IK10|IP54|0|50|kennzeichen,ki
+P3268-SLVE||-|ja|-|IK11|IP66,IP67,IP68,IP6K9K|-40|50|kennzeichen,edelstahl,ki
+P3947-R||-|-|ja|IK10|IP66,IP67|-30|55|fahrzeug,ki
+P3945-R||-|-|ja|IK10|IP66,IP67|-30|55|fahrzeug,ki
+P3935-LR||-|-|ja|IK10|IP66,IP67|-40|55|fahrzeug,eis
+P3925-R||-|-|-|IK10|IP66,IP67|-40|55|fahrzeug,eis
+P3925-LRE||-|-|-|IK10|IP66,IP67,IP6K9K|-40|55|fahrzeug,eis
+P3905-R Mk III||-|-|-|IK10|IP66,IP67|-30|55|fahrzeug
+M3905-R||-|-|-|IK10|IP66,IP67|-30|55|fahrzeug
+M3216-LVE||-|-|-|IK10|IP66|-40|50|ki
+M3215-LVE||-|-|-|IK10|IP66|-40|50|ki
+M3138-LVE||-|-|akustik|IK08|IP66|-40|65|ki
+M3128-LVE||-|-|-|IK08|IP66|-30|50|ki
+M3126-LVE||-|-|-|IK08|IP66|-30|50|ki
+M3125-LVE||-|-|-|IK08|IP66|-30|50|ki
+M3098-V||-|-|akustik|IK08|IP42|0|45|ki
+M3098-LV||-|-|akustik|IK08|IP42|0|45|ki
+M3088-V||-|-|-|IK08|IP42|0|40|ki
+M3086-V||-|-|optional|IK08|IP42|0|45|ki
+M3085-V||-|-|-|IK08|IP42|0|45|ki
+M4228-LVE||-|ja|akustik|IK10|IP66|-30|50|ki
+M4227-LVE||-|ja|akustik|IK10|IP66|-30|50|ki
+M4225-LVE||-|ja|akustik|IK10|IP66|-30|50|ki
+M4218-LV||-|ja|-|IK08|IP42|0|40|ki
+M4218-V||-|ja|-|IK08|IP42|0|40|ki
+M4216-LV||-|ja|-|IK08|IP42|0|45|ki
+M4216-V||-|ja|-|IK08|IP42|0|45|ki
+M4215-LV||-|ja|-|IK08|IP42|0|45|ki
+M4215-V||-|ja|-|IK08|IP42|0|45|ki
+Q4809-PVE||ptr|-|-|IK10|IP66,IP67|-40|50|ki
+Q3839-SPVE||ptr|-|-|IK10|IP66,IP67,IP68,IP6K9K|-40|50|edelstahl,ki
+Q3839-PVE||ptr|-|-|IK10|IP66,IP67|-40|50|ki
+P3827-PVE||-|-|-|IK10|IP66,IP67|-40|55|ki
+P3818-PVE||-|-|-|IK10|IP66,IP67|-40|50|-
+P4708-PLVE||-|ja|-|IK10|IP66,IP67|-30|50|ki
+P4707-PLVE||-|ja|-|IK10|IP66,IP67|-30|50|ki
+P4705-PLVE||-|ja|-|IK10|IP66,IP67|-30|50|ki
+P3748-PLVE||ptrz|ja|-|IK10|IP66|-40|50|ki
+P3747-PLVE||ptrz|ja|-|IK10|IP66|-40|50|ki
+P3738-PLE||-|ja|-|IK09|IP66,IP67|-30|50|ki
+P3737-PLE||-|ja|-|IK09|IP66,IP67|-30|50|ki
+P3735-PLE||-|ja|-|IK09|IP66,IP67|-30|50|ki
+M4328-P||-|-|-|IK08|IP41,IP42|0|40|ki
+M4327-P||-|-|-|IK08|IP41,IP42|0|40|ki
+M4308-PLE||-|-|ja|IK10|IP66|-40|50|ki
+M4348-PLVE||-|-|ja|IK10|IP66|-40|50|ki
+M4347-PLVE||-|-|ja|IK10|IP66|-40|50|ki
+M4338-PLVE||-|-|-|IK10|IP66|-40|50|ki
+M4337-PLVE||-|-|-|IK10|IP66|-40|50|ki
+M4318-PLVE||-|-|-|IK10|IP66|-40|50|ki
+M4317-PLVE||-|-|-|IK10|IP66|-40|50|ki
+M3077-PLVE||-|-|ja|IK10|IP66|-40|50|-
+P9117-PV||-|-|ja|IK10|IP66|-15|50|ki
+Q6411-LE||-|-|-|IK10|IP66|-40|55|eis,ki
+Q6358-LE||-|-|-|IK10|IP66,IP67|-50|55|kennzeichen,eis,ki
+Q6355-LE||-|-|-|IK10|IP66,IP67|-50|55|kennzeichen,eis,ki
+Q6325-LE||-|-|-|IK10|IP66|-50|55|kennzeichen,eis,ki
+Q6225-LE||-|-|-|IK10|IP66,IP68|-50|55|kennzeichen,eis
+Q6086-E||-|-|-|IK10|IP66,IP67|-50|55|eis,ki
+Q6088-E||-|-|-|IK10|IP66,IP67|-50|55|eis,ki
+P5676-LE||-|-|-|IK10|IP66|-30|50|eis
+P5655-E||-|-|-|IK10|IP66|-30|50|eis
+P5654-E Mk II||-|-|-|IK10|IP66|-30|50|eis
+M5526-E||-|-|-|IK09|IP66|-20|50|ki
+M5075||-|-|ja|-|IP51|0|45|-
+M5074||-|-|ja|-|IP51|0|45|-
+V5938||-|-|-|-|-|0|40|eis
+V5925||-|-|-|-|-|0|40|-
+P1275 Mk II||-|-|-|-|-|-20|45|ki
+P1265 Mk II||-|-|-|-|-|-20|45|ki
+P1245 Mk II||-|-|-|-|-|-20|45|ki

@@ -89,6 +89,36 @@ def test_search_by_keyword():
     assert all(p.res == (1920, 1080) for p in s("1920 x 1080")) and s("1920 x 1080")
     assert all(p.poe_class == 4 for p in s("PoE Klasse 4"))
     assert all(round(p.res[0] * p.res[1] / 1e6) == 2 for p in s("2 MP"))
-    assert all("V" in p.model.split("-")[1] for p in s("Vandalismus"))
+    assert all("V" in p.model.split("-")[-1] or p.traits.ik >= 10 for p in s("Vandalismus"))
     both = s("außen 4k ir bullet")
     assert both and all(p.outdoor and p.ir != 0 and p.res[0] == 3840 and p.form == "bullet" for p in both)
+
+
+def test_traits_cover_every_product():
+    for p in products.all_products():
+        assert p.traits.temp and p.traits.temp[0] < p.traits.temp[1], p.name
+        assert p.traits.mic in ("ja", "optional", "akustik", "-") and p.traits.remote in ("ptrz", "ptr", "pt", "-")
+        assert p.traits.ip or not p.outdoor, p.name
+    assert products.find("Axis Q3628-VE").traits.remote == "ptrz"
+    assert products.find("Axis P1518-LE 29 mm").traits.remote == "pt"
+    assert products.find("Axis P1518-LE 6 mm").traits.remote == "-"
+
+
+def test_search_by_trait():
+    s = products.search
+    names = lambda t: {p.model for p in s(t)}
+    assert names("PTRZ") == {"Q3628-VE", "Q3626-VE", "P3408-VE", "P3407-VE", "P3748-PLVE", "P3747-PLVE", "Q4809-PVE", "Q3839-PVE", "Q3839-SPVE"}
+    assert all(p.form == "ptz" for p in s("PTZ"))
+    assert "P3288-LVE" not in names("Mikrofon") | names("ohne Mikrofon")  # Akustiksensor
+    assert "Q9227-SLV" in names("Mikrofon") and "P3275-LVE" in names("Mikrofon") & names("ohne Mikrofon")
+    assert all(p.traits.ik >= 10 for p in s("IK10")) and names("IK 10") == names("ik10")
+    assert all(p.traits.temp[0] <= -40 for p in s("frostfest"))
+    assert "Q1800-LE-3" in names("Nummernschild") and names("Radar") == {"Q1656-DLE", "Q1686-DLE"}
+    assert names("Edelstahl") == {"P3268-SLVE", "Q3538-SLVE", "Q3839-SPVE", "Q9227-SLV"}
+
+
+def test_search_limits():
+    s = products.search
+    assert s("", min_mp=8) and all(p.megapixels >= 8 for p in s("", min_mp=8))
+    assert s("", min_ir=40) and all(p.ir >= 40 for p in s("", min_ir=40))
+    assert s("", max_poe=3) and all(p.poe_class <= 3 for p in s("", max_poe=3))

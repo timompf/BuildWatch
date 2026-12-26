@@ -25,6 +25,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Tests: `pytest -n4 -q` (zusätzlich `pytest-qt`, `pytest-xdist`, `pytest-timeout`)
 - Paket: `PYTHON=python3.13 flatpak/build.sh`
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
+- Merkmale für Filter: `buildwatch/data/axis-merkmale.txt`, eine Zeile je Modell, bei Bedarf je Variante.
 - Weitere Hersteller: Datei im selben Format ablegen und in `products.py` unter `FILES` eintragen.
 
 ## Gestaltung

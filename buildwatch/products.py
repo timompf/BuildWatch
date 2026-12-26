@@ -11,12 +11,25 @@ from .model import Device
 
 DATA = Path(__file__).parent / "data"
 FILES = {"Axis": "axis.txt"}
+TRAIT_FILES = {"Axis": "axis-merkmale.txt"}
 FORMS = {"dome": "Dome", "bullet": "Bullet", "box": "Box", "ptz": "PTZ", "fisheye": "360° Fisheye",
          "pano": "180° Panorama", "multi": "Mehrfachsensor", "modular": "Modular"}
 _TYPE = {"dome": "cam_dome", "bullet": "cam_bullet", "box": "cam_bullet", "ptz": "cam_ptz", "fisheye": "cam_fisheye",
          "pano": "cam_pano", "multi": "cam_multi", "modular": "cam_bullet"}
 # Höchste Leistung am Gerät je PoE-Klasse nach IEEE 802.3
 POE_W = {0: 0.0, 1: 3.84, 2: 6.49, 3: 12.95, 4: 25.5, 5: 40.0, 6: 51.0, 7: 62.0, 8: 71.3}
+
+
+@dataclass(frozen=True)
+class Traits:
+    """Merkmale, die den Sichtbereich nicht ändern, aber bei der Auswahl zählen."""
+    remote: str = "-"  # Ausrichten aus der Ferne: ptrz, ptr (ohne Zoom), pt, -
+    motor_zoom: bool = False
+    mic: str = "-"  # ja, optional (eigene Variante), akustik (nur Akustiksensor), -
+    ik: int = 0
+    ip: tuple[str, ...] = ()
+    temp: tuple[int, int] | None = None
+    flags: frozenset[str] = frozenset()  # kennzeichen, radar, weisslicht, edelstahl, fahrzeug, eis, ki
 
 
 @dataclass(frozen=True)
@@ -32,6 +45,11 @@ class Product:
     ir: float | None  # 0 = keine, None = keine Angabe
     poe_class: int
     heads: int
+    traits: Traits = Traits()
+
+    @property
+    def megapixels(self) -> int:
+        return round(self.res[0] * self.res[1] / 1e6)
 
     @property
     def name(self) -> str:
@@ -61,16 +79,30 @@ def _span(text: str) -> tuple[float, float]:
 
 
 @cache
+def _traits(maker: str) -> dict[tuple[str, str], Traits]:
+    out = {}
+    for line in (DATA / TRAIT_FILES[maker]).read_text("utf-8").splitlines():
+        if line and not line.startswith("#"):
+            model, variant, remote, zoom, mic, ik, ip, lo, hi, flags = line.split("|")
+            out[model, variant] = Traits(remote, zoom == "ja", mic, int(ik[2:]) if ik != "-" else 0,
+                                         tuple(ip.split(",")) if ip != "-" else (), (int(lo), int(hi)),
+                                         frozenset(flags.split(",")) - {"-"})
+    return out
+
+
+@cache
 def all_products() -> tuple[Product, ...]:
     out = []
     for maker, file in FILES.items():
+        traits = _traits(maker)
         for line in (DATA / file).read_text("utf-8").splitlines():
             if not line or line.startswith("#"):
                 continue
             form, model, variant, res, sensor, focal, hfov, ir, poe, heads = line.split("|")
             w, h = res.split("x")
             out.append(Product(maker, form, model, variant, (int(w), int(h)), sensor, _span(focal), _span(hfov),
-                               None if ir == "?" else 0.0 if ir == "-" else float(ir), int(poe), int(heads)))
+                               None if ir == "?" else 0.0 if ir == "-" else float(ir), int(poe), int(heads),
+                               traits.get((model, variant)) or traits.get((model, "")) or Traits()))
     return tuple(out)
 
 
@@ -90,6 +122,14 @@ _WORDS = {
 }
 
 
+_FLAG_WORDS = {
+    "kennzeichen": "kennzeichen kennzeichenerkennung nummernschild lpr anpr",
+    "radar": "radar radarfusion", "weisslicht": "weisslicht weißlichtled", "edelstahl": "edelstahl v4a korrosionsschutz",
+    "fahrzeug": "fahrzeug fahrzeugkamera bus bahn mobil en50155", "eis": "bildstabilisierung eis stabilisierung",
+    "ki": "ki dlpu objekterkennung",
+}
+
+
 def _norm(text: str) -> str:
     """Schreibweisen angleichen: Groß- und Kleinschreibung, Umlaute, ß, Bindestriche."""
     text = text.lower().replace("-", "").replace("ß", "ss").replace("×", "x")
@@ -103,37 +143,56 @@ def keywords(p: Product) -> frozenset[str]:
     """Schlagwörter aus den technischen Daten, nach denen neben dem Namen gesucht werden kann."""
     w, h = p.res
     wide, tele = p.hfov
-    k = _WORDS[p.form] + f" {round(w * h / 1e6)}mp {w}x{h} poe poe{p.poe_class} klasse{p.poe_class}"
+    k = _WORDS[p.form] + f" {p.megapixels}mp {w}x{h} poe poe{p.poe_class} klasse{p.poe_class}"
     if (w, h) == (3840, 2160):
         k += " 4k uhd ultrahd 2160p"
     if (w, h) == (1920, 1080):
         k += " fullhd fhd hd 1080p"
     k += " ohneir" if p.ir == 0 else " ir irled infrarot nacht nachtsicht beleuchtung"
     k += " aussen aussenkamera aussenbereich outdoor wetterfest" if p.outdoor else " innen innenkamera innenbereich indoor"
-    if re.search(r"-[A-Z]*V[A-Z]*\b", p.model):  # V im Zusatz: schlagfestes Gehäuse
+    t = p.traits
+    if t.ik >= 10 or re.search(r"-[A-Z]*V[A-Z]*\b", p.model):  # V im Zusatz: schlagfestes Gehäuse
         k += " vandalismus vandalismusschutz schlagfest"
     if wide >= 100:
         k += " weitwinkel"
     if tele <= 35:
         k += " tele teleobjektiv"
     k += " festbrennweite" if wide == tele else " zoom varifokal"
+    k += "".join(f" ik{n:02d}" for n in range(8, t.ik + 1)) + "".join(" " + i for i in t.ip)
+    k += {"ptrz": " ptrz ptr fernausrichtung", "ptr": " ptrz ptr fernausrichtung", "pt": " fernausrichtung"}.get(t.remote, "")
+    k += " motorzoom" if t.motor_zoom or p.form == "ptz" else ""
+    k += {"ja": " mikrofon ton audio", "optional": " mikrofon ton audio ohnemikrofon", "akustik": " akustiksensor audioanalyse",
+          "-": " ohnemikrofon"}[t.mic]
+    if t.temp and t.temp[0] <= -40:
+        k += " frost frostfest winterfest kälte"
+    k += "".join(" " + _FLAG_WORDS[f] for f in sorted(t.flags))
     if p.heads > 1:
         k += f" {p.heads}fach {p.heads}sensoren"
     return frozenset(_norm(k).split())
 
 
-def search(text: str) -> list[Product]:
+@cache
+def _title(p: Product) -> str:
+    return _norm(f"{p.name} {FORMS[p.form]}")
+
+
+def fits(p: Product, w: str) -> bool:
+    """Ein normalisiertes Suchwort. Kurze Angaben wie 4k, 8mp oder ir gelten nur als ganzes Wort, sonst träfe 2mp auch 12mp."""
+    w = _norm(w)
+    return w in _title(p) or any(k == w or len(w) > 3 and k.startswith(w) for k in keywords(p))
+
+
+def search(text: str, min_mp: int = 0, min_ir: float = 0, max_poe: int = 0) -> list[Product]:
     """Alle Wörter müssen passen: als Teil von Modell und Bauform oder als Anfang eines Schlagworts."""
     text = re.sub(r"\b(\d+)\s+(mp|megapixel|mpx?|fach|sensoren)\b", r"\1\2", _norm(text))
     text = re.sub(r"(\d)(megapixel|mpx)\b", r"\1mp", text)
     text = re.sub(r"(\d)\s*x\s*(\d)", r"\1x\2", text)
-    text = re.sub(r"\b(ohne|klasse|poe)\s+(ir|\d)\b", r"\1\2", text)
+    text = re.sub(r"\b(ohne|klasse|poe|ik|ip)\s+(ir|mikrofon|\d+k?)\b", r"\1\2", text)
     words = text.replace(",", " ").replace("°", "").split()
 
-    def match(p, w):
-        # Kurze Angaben wie 4k, 8mp oder ir nur als ganzes Wort, sonst träfe 2mp auch 12mp
-        return w in _norm(f"{p.name} {FORMS[p.form]}") or any(k == w or len(w) > 3 and k.startswith(w) for k in keywords(p))
-    return [p for p in all_products() if all(match(p, w) for w in words)]
+    return [p for p in all_products()
+            if p.megapixels >= min_mp and (not min_ir or (p.ir or 0) >= min_ir) and (not max_poe or p.poe_class <= max_poe)
+            and all(fits(p, w) for w in words)]
 
 
 def apply(p: Product, d: Device) -> Device:

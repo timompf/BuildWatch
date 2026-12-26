@@ -433,3 +433,20 @@ def test_all_tools_stay_visible_in_a_low_window(win, qtbot):
         for a in win.tool_actions.values():
             w = win.rail.widgetForAction(a)
             assert w.isVisible() and w.geometry().bottom() <= win.rail.height(), (h, a.text())
+
+
+def test_more_catalog_filters(win):
+    view = win.devices.catalog
+    models = lambda: {view.list.item(i).data(Qt.ItemDataRole.UserRole).model for i in range(view.list.count())}
+    view.chips["ptrz"].setChecked(True)
+    assert "Q3628-VE" in models() and view.list.count() == 9
+    assert not view.chips["ptz"].isEnabled() and view.chips["außen"].isEnabled()  # sonst wäre die Liste leer
+    view.chips["motorzoom"].setChecked(True)
+    view.limits["min_mp"].setCurrentIndex(view.limits["min_mp"].findData(8))
+    assert view.more_btn.text() == "Weitere Filter (2)"
+    assert models() == {"Q3628-VE", "P3408-VE", "P3748-PLVE"}
+    view.chips["ohnemikrofon"].setChecked(True)
+    assert view.chips["mikrofon"].isEnabled() is False and "P3408-VE" not in models()
+    view.clear()
+    assert view.list.count() == 141 and view.more_btn.text() == "Weitere Filter"
+    assert all(b.isEnabled() for b in view.chips.values())

@@ -5,7 +5,7 @@ import json
 
 from PySide6.QtCore import QMimeData, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QDrag, QFont, QIcon, QPalette
-from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QLineEdit, QListWidget,
+from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QLineEdit, QListWidget,
                                QListWidgetItem, QPushButton, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -15,7 +15,28 @@ from .widgets import Combo, button, label
 
 MIME = "application/x-buildwatch-device"
 ROLE = Qt.ItemDataRole.UserRole
-CHIPS = [("Außen", "außen"), ("Innen", "innen"), ("Mit IR", "ir"), ("4K", "4k"), ("Weitwinkel", "weitwinkel"), ("Tele", "tele")]
+# Beschriftung, Suchwort, Erklärung
+CHIPS = [("Außen", "außen", "Für den Außenbereich"), ("Innen", "innen", "Nur für innen"), ("Mit IR", "ir", "Eingebaute Infrarot-Beleuchtung"),
+         ("4K", "4k", "3840 × 2160"), ("PTZ", "ptz", "Schwenkt, neigt und zoomt im laufenden Betrieb"),
+         ("PTRZ", "ptrz", "Bildausschnitt bei der Montage aus der Ferne einstellen: schwenken, neigen, drehen, meist auch zoomen")]
+MORE = [
+    ("Bild", [("Weitwinkel", "weitwinkel", "Ab 100° waagerecht"), ("Tele", "tele", "Bis 35° oder enger"),
+              ("Motorzoom", "motorzoom", "Brennweite aus der Ferne verstellbar"),
+              ("Bildstabilisierung", "bildstabilisierung", "Gegen Schwingungen, etwa am Mast")]),
+    ("Erkennung und Licht", [("Kennzeichen", "kennzeichen", "Für AXIS License Plate Verifier oder Kennzeichenerfassung geeignet"),
+                             ("Weißlicht", "weisslicht", "Eingebautes weißes Licht für Farbe bei Nacht"),
+                             ("Radar", "radar", "Kamera und Radar in einem Gerät"),
+                             ("KI im Gerät", "ki", "Recheneinheit für lernende Verfahren (DLPU)")]),
+    ("Ton", [("Mikrofon", "mikrofon", "Eingebaut oder als Variante lieferbar"),
+             ("Ohne Mikrofon", "ohnemikrofon", "Kein eingebautes Mikrofon und kein Akustiksensor, mindestens in einer Variante")]),
+    ("Gehäuse und Einsatz", [("Schlagfest IK10", "ik10", "Gehäuse IK10 oder besser"), ("Frost bis −40 °C", "frost", "Betrieb bis mindestens −40 °C"),
+                             ("Edelstahl", "edelstahl", "Für Küste, Lebensmittel und Industrie"),
+                             ("Fahrzeug", "fahrzeug", "Für Busse und Bahnen")]),
+]
+LIMITS = [("Auflösung", "min_mp", [("beliebig", 0), ("ab 4 MP", 4), ("ab 5 MP", 5), ("ab 8 MP", 8), ("ab 12 MP", 12)]),
+          ("IR-Reichweite", "min_ir", [("beliebig", 0), ("ab 20 m", 20), ("ab 30 m", 30), ("ab 40 m", 40), ("ab 50 m", 50), ("ab 100 m", 100)]),
+          ("PoE", "max_poe", [("beliebig", 0), ("bis Klasse 3 (12,95 W)", 3), ("bis Klasse 4 (25,5 W)", 4)])]
+EITHER = [{"außen", "innen"}, {"mikrofon", "ohnemikrofon"}]  # schließen einander aus
 
 
 def start_drag(source: QWidget, key: str, template: dict, icon) -> None:
@@ -95,6 +116,8 @@ def facts(p: products.Product, long: bool = False) -> str:
            f"{a:.0f}°" if a == b else f"{a:.0f}–{b:.0f}°"]
     if p.ir != 0:
         out.append(f"IR {p.ir:g} m" if p.ir else "IR")
+    if p.traits.remote in ("ptrz", "ptr"):
+        out.append("PTRZ")
     if p.heads > 1:
         out[1] = f"{p.heads} × {out[1]}"
     if long:
@@ -102,6 +125,19 @@ def facts(p: products.Product, long: bool = False) -> str:
         out[1] = f"{f'{p.heads} × ' if p.heads > 1 else ''}{w} × {h}"
         out += ["außen" if p.outdoor else "innen", f"PoE-Klasse {p.poe_class}"]
     return ", ".join(out)
+
+
+def details(p: products.Product) -> str:
+    """Merkmale für den Hinweis: Montage, Gehäuse, Ton, Erkennung."""
+    t = p.traits
+    out = [{"ptrz": "PTRZ: Ausrichten und Zoom aus der Ferne", "ptr": "PTRZ ohne Zoom: Ausrichten aus der Ferne",
+            "pt": "Schwenken und Neigen aus der Ferne"}.get(t.remote), "Motorzoom" if t.motor_zoom else None,
+           ", ".join([*t.ip, *([f"IK{t.ik:02d}"] if t.ik else [])]) or None,
+           f"{t.temp[0]} bis {t.temp[1]} °C".replace("-", "−") if t.temp else None,
+           {"ja": "Mikrofon eingebaut", "optional": "Mikrofon als Variante", "akustik": "Akustiksensor"}.get(t.mic)]
+    names = {"kennzeichen": "Kennzeichen", "radar": "Radar", "weisslicht": "Weißlicht", "edelstahl": "Edelstahl",
+             "fahrzeug": "für Fahrzeuge", "eis": "Bildstabilisierung", "ki": "KI im Gerät"}
+    return "\n".join([v for v in out if v] + ([", ".join(names[f] for f in names if f in t.flags)] if t.flags else []))
 
 
 class _Row(QStyledItemDelegate):
@@ -155,13 +191,14 @@ class CatalogView(QWidget):
         self.chips: dict[str, QPushButton] = {}
         grid = QGridLayout()
         grid.setSpacing(4)
-        for i, (name, word) in enumerate(CHIPS):
-            b = QPushButton(name, checkable=True)
-            b.setProperty("chip", True)
-            b.setAutoDefault(False)
-            b.toggled.connect(lambda on, w=word: self._chip(w, on))
-            self.chips[word] = b
-            grid.addWidget(b, i // columns, i % columns)
+        for i, (name, word, tip) in enumerate(CHIPS):
+            grid.addWidget(self._make_chip(name, word, tip), i // columns, i % columns)
+        self.limits: dict[str, Combo] = {}
+        self.more = self._more_filters()
+        self.more_btn = QPushButton("Weitere Filter")
+        self.more_btn.setAutoDefault(False)
+        self.more_btn.setProperty("chip", True)
+        self.more_btn.clicked.connect(self._show_more)
         self.count = label("", "muted")
         self.clear_btn = button("Zurücksetzen", self.clear)
         self.clear_btn.setProperty("link", True)
@@ -185,27 +222,102 @@ class CatalogView(QWidget):
         box.setSpacing(8)
         box.addWidget(self.form)
         box.addLayout(grid)
+        box.addWidget(self.more_btn)
         box.addLayout(head)
         box.addWidget(self.list, 1)
         box.addWidget(self.none, 1)
         self.fill()
 
+    def _make_chip(self, name: str, word: str, tip: str) -> QPushButton:
+        b = QPushButton(name, checkable=True)
+        b.setProperty("chip", True)
+        b.setAutoDefault(False)
+        b.setToolTip(tip)
+        b.toggled.connect(lambda on: self._chip(word, on))
+        self.chips[word] = b
+        return b
+
+    def _more_filters(self) -> QFrame:
+        """Aufklappfläche neben der Liste. Sie bleibt offen, während die Treffer mitlaufen."""
+        w = QFrame(self, Qt.WindowType.Popup)
+        w.setObjectName("popup")
+        box = QVBoxLayout(w)
+        box.setContentsMargins(16, 12, 16, 16)
+        box.setSpacing(8)
+        form = QGridLayout()
+        form.setHorizontalSpacing(12)
+        form.setColumnStretch(1, 1)
+        for r, (title, key, options) in enumerate(LIMITS):
+            c = Combo()
+            c.setAccessibleName(title)
+            for name, value in options:
+                c.addItem(name, value)
+            c.currentIndexChanged.connect(lambda _: self.fill())
+            self.limits[key] = c
+            form.addWidget(label(title), r, 0)
+            form.addWidget(c, r, 1)
+        box.addLayout(form)
+        for title, chips in MORE:
+            box.addWidget(label(title, "section"))
+            grid = QGridLayout()
+            grid.setSpacing(4)
+            for i, chip in enumerate(chips):
+                grid.addWidget(self._make_chip(*chip), i // 2, i % 2)
+            box.addLayout(grid)
+        self.more_count = label("", "muted")
+        box.addSpacing(4)
+        box.addWidget(self.more_count)
+        w.setFixedWidth(320)
+        return w
+
+    def _show_more(self):
+        self.more.adjustSize()
+        at = self.more_btn.mapToGlobal(self.more_btn.rect().topRight())
+        area = self.screen().availableGeometry()
+        x = min(at.x() + 12, area.right() - self.more.width())
+        y = max(min(at.y() - 40, area.bottom() - self.more.height()), area.top())
+        self.more.move(x, y)
+        self.more.show()
+
     def _chip(self, word: str, on: bool):
-        other = {"außen": "innen", "innen": "außen", "weitwinkel": "tele", "tele": "weitwinkel"}.get(word)
-        if on and other and self.chips[other].isChecked():
-            self.chips[other].blockSignals(True)
-            self.chips[other].setChecked(False)
-            self.chips[other].blockSignals(False)
+        for pair in EITHER:
+            if on and word in pair:
+                other = self.chips[next(iter(pair - {word}))]
+                other.blockSignals(True)
+                other.setChecked(False)
+                other.blockSignals(False)
         self.fill()
 
     def clear(self):
-        for w in (self.form, *self.chips.values()):
+        for w in (self.form, *self.limits.values(), *self.chips.values()):
             w.blockSignals(True)
-            w.setCurrentIndex(0) if w is self.form else w.setChecked(False)
+            w.setChecked(False) if isinstance(w, QPushButton) else w.setCurrentIndex(0)
             w.blockSignals(False)
         self.text = ""
         self.fill()
         self.reset.emit()
+
+    def _hits(self, words) -> list:
+        form = self.form.currentData()
+        limits = {k: c.currentData() for k, c in self.limits.items()}
+        return [p for p in products.search(" ".join([self.text, *words]), **limits) if not form or p.form == form]
+
+    def _update_chips(self, words: list[str], hits: list):
+        """Filter ohne Treffer sperren, damit niemand in eine leere Liste läuft."""
+        for w, b in self.chips.items():
+            if b.isChecked():
+                b.setEnabled(True)
+                continue
+            other = next((pair - {w} for pair in EITHER if w in pair), set())
+            keep = [v for v in words if v not in other]
+            base = hits if len(keep) == len(words) else self._hits(keep)
+            b.setEnabled(any(products.fits(p, w) for p in base))
+        first = {w for _, w, _ in CHIPS}
+        n = sum(w not in first for w in words) + sum(c.currentIndex() > 0 for c in self.limits.values())
+        self.more_btn.setText(f"Weitere Filter ({n})" if n else "Weitere Filter")
+        self.more_btn.setProperty("active", bool(n))
+        self.more_btn.style().unpolish(self.more_btn)
+        self.more_btn.style().polish(self.more_btn)
 
     def set_text(self, text: str) -> int:
         self.text = text
@@ -214,18 +326,19 @@ class CatalogView(QWidget):
     def fill(self) -> int:
         current = self.product()
         words = [w for w, b in self.chips.items() if b.isChecked()]
-        form = self.form.currentData()
-        hits = [p for p in products.search(" ".join([self.text, *words])) if not form or p.form == form]
+        hits = self._hits(words)
+        self._update_chips(words, hits)
         self.list.clear()
         for p in hits:
             it = QListWidgetItem(icons.device_icon(p.type_key), p.name)
             it.setData(ROLE, p)
-            it.setToolTip(f"{p.name}\n{facts(p, True)}")
+            it.setToolTip(f"{p.name}\n{facts(p, True)}\n{details(p)}")
             self.list.addItem(it)
             if p == current:
                 self.list.setCurrentItem(it)
         self.count.setText("1 Modell" if len(hits) == 1 else f"{len(hits)} Modelle")
-        self.clear_btn.setVisible(bool(words or form or self.text))
+        self.more_count.setText(self.count.text())
+        self.clear_btn.setVisible(bool(words or self.text or any(c.currentIndex() for c in (self.form, *self.limits.values()))))
         self.list.setVisible(bool(hits))
         self.none.setVisible(not hits)
         return len(hits)

@@ -98,6 +98,7 @@ QDockWidget { titlebar-close-icon: none; }
 #fold { border: none; border-top: 1px solid %(line)s; border-radius: 0; background: transparent; padding: 8px 0 7px 0; font-weight: 600; text-align: left; }
 #fold:hover { color: %(accent)s; background: transparent; } #fold:focus { color: %(accent)s; border: none; border-top: 1px solid %(accent)s; }
 #banner { background: %(panel)s; border: 1px solid %(accent)s; border-radius: 8px; }
+#popup { background: %(panel)s; border: 1px solid %(line)s; }
 #empty { background: %(panel)s; border: 1px solid %(line)s; border-radius: 8px; }
 
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit { background: %(field)s; border: 1px solid %(line)s;
@@ -124,6 +125,8 @@ QPushButton[primary="true"]:hover { background: %(accent_hover)s; }
 QPushButton[primary="true"]:disabled { background: %(line)s; color: %(muted)s; border-color: %(line)s; }
 QPushButton[chip="true"] { padding: 3px 6px; font-size: 9.5pt; border-radius: 12px; }
 QPushButton[chip="true"]:checked { background: %(soft)s; color: %(accent)s; border-color: %(accent)s; font-weight: 600; }
+QPushButton[chip="true"]:disabled { color: %(disabled)s; border-color: %(line)s; }
+QPushButton[chip="true"][active="true"] { background: %(soft)s; color: %(accent)s; border-color: %(accent)s; font-weight: 600; }
 QPushButton[link="true"] { background: transparent; border: 1px solid transparent; color: %(accent)s; padding: 3px 4px; }
 QPushButton[link="true"]:hover { text-decoration: underline; } QPushButton[link="true"]:focus { border-color: %(accent)s; }
 
