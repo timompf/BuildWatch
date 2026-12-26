@@ -128,6 +128,8 @@ class Sheet(_Base):
     height: int = 0
     m_per_px: float | None = None
     scale_source: str = ""
+    attribution: str = ""  # Quellenangabe der Karte, steht auch im Ausdruck
+    geo: list | None = None  # [x, y, Mercator-Meter je Pixel] bei Karten
     dim: float = 0.0  # Plan abblenden, 0..0.9
     gray: bool = False
     devices: list[Device] = field(default_factory=list)
