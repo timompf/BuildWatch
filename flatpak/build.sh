@@ -24,8 +24,8 @@ for s in 64 128 256; do
   install -Dm644 "$root/icons/buildwatch/linux/hicolor/${s}x$s/apps/buildwatch.png" "$share/icons/hicolor/${s}x$s/apps/$id.png"
 done
 mkdir -p "$t/export/share"
+# Exec bleibt wie es ist: den Aufruf über "flatpak run" setzt Flatpak beim Installieren ein
 cp -r "$share/applications" "$share/icons" "$share/mime" "$share/metainfo" "$t/export/share/"
-sed -i "s|^Exec=buildwatch %f|Exec=/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=buildwatch --file-forwarding $id @@ %f @@|;/^Exec=/a X-Flatpak=$id" "$t/export/share/applications/$id.desktop"
 cp "$here/metadata" "$t/metadata"
 flatpak build-export --arch=x86_64 "$b/repo" "$t" stable
 flatpak build-bundle --arch=x86_64 --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \

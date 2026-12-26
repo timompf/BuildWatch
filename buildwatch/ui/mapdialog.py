@@ -348,6 +348,8 @@ class MapDialog(QDialog):
             self._message("Keine Adresse gefunden. Schreibweise prüfen oder den Ort ergänzen.", True)
         elif len(places) == 1:
             self._go(places[0])
+        else:
+            self._message(f"{len(places)} Treffer, bitte einen auswählen")
 
     def _goto(self, item):
         self._go(item.data(Qt.ItemDataRole.UserRole))
@@ -414,13 +416,16 @@ class MapDialog(QDialog):
             if w.parent() is self and w not in (self.info, self.cancel_btn):
                 w.setEnabled(False)
         self._message("Gebäudeumrisse werden geladen …")
-        req = self.net.request(QUrl(geo.OVERPASS))
-        req.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/x-www-form-urlencoded")
-        body = "data=" + bytes(QUrl.toPercentEncoding(geo.buildings_query(self.georef.bbox_latlon(img.width(), img.height()))).data()).decode()
-        reply = self.net.post(req, body.encode())
-        reply.finished.connect(lambda: self._got_buildings(reply))
+        self._load_buildings(img.width(), img.height(), list(geo.OVERPASS))
 
-    def _got_buildings(self, reply):
+    def _load_buildings(self, w: int, h: int, services: list[str]):
+        req = self.net.request(QUrl(services.pop(0)))
+        req.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/x-www-form-urlencoded")
+        body = "data=" + bytes(QUrl.toPercentEncoding(geo.buildings_query(self.georef.bbox_latlon(w, h))).data()).decode()
+        reply = self.net.post(req, body.encode())
+        reply.finished.connect(lambda: self._got_buildings(reply, w, h, services))
+
+    def _got_buildings(self, reply, w: int, h: int, services: list[str]):
         reply.deleteLater()
         try:
             if reply.error() != QNetworkReply.NetworkError.NoError:
@@ -430,6 +435,9 @@ class MapDialog(QDialog):
                 self.attribution += ", Gebäude © OpenStreetMap-Mitwirkende"
         except ValueError as e:
             if not self.isVisible():
+                return
+            if services:
+                self._load_buildings(w, h, services)
                 return
             QMessageBox.information(self, "Karte", f"Die Gebäudeumrisse sind gerade nicht abrufbar ({e}).\n"
                                     "Der Kartenausschnitt wird ohne sie übernommen.")

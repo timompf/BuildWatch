@@ -17,7 +17,7 @@ R = 6378137.0
 WORLD = 2 * math.pi * R
 TILE = 256
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
-OVERPASS = "https://overpass-api.de/api/interpreter"
+OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")  # zweiter Dienst als Ersatz
 
 
 def project(lat: float, lon: float) -> tuple[float, float]:

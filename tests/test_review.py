@@ -339,3 +339,40 @@ def test_place_label():
     assert geo.short_name("1a, Marktplatz, Altstadt, München, Bayern", {"road": "Marktplatz", "house_number": "1a", "city": "München", "postcode": "80331"}) == "Marktplatz 1a, 80331 München"
     assert geo.short_name("12, Marktplatz, München", {}) == "Marktplatz 12"
     assert geo.short_name("Schloss, Dorf", {}) == "Schloss"
+
+
+def test_buildings_fall_back_to_the_second_service(win, qtbot, monkeypatch):  # noqa: F811
+    from PySide6.QtNetwork import QNetworkReply
+    from buildwatch.ui import mapdialog
+    monkeypatch.setattr(mapdialog.MapView, "_fetch", lambda self: None)
+    dlg = mapdialog.MapDialog(win)
+    qtbot.addWidget(dlg)
+    dlg.show()
+    dlg.georef, dlg.attribution = REF, "x"
+    urls = []
+
+    class Sig:
+        def connect(self, f):
+            self.f = f
+
+    class Reply:
+        def __init__(self, ok):
+            self.ok, self.finished = ok, Sig()
+
+        def deleteLater(self): ...
+
+        def error(self):
+            return QNetworkReply.NetworkError.NoError if self.ok else QNetworkReply.NetworkError.TimeoutError
+
+        def errorString(self):
+            return "weg"
+
+        def readAll(self):
+            from PySide6.QtCore import QByteArray
+            return QByteArray(b'{"elements":[{"type":"way","tags":{},"geometry":[{"lat":0,"lon":0},{"lat":0,"lon":1},{"lat":1,"lon":1}]}]}')
+    replies = [Reply(False), Reply(True)]
+    monkeypatch.setattr(dlg.net, "post", lambda req, body: urls.append(req.url().host()) or replies[len(urls) - 1])
+    dlg._load_buildings(100, 100, list(geo.OVERPASS))
+    replies[0].finished.f()
+    replies[1].finished.f()
+    assert len(set(urls)) == 2 and len(dlg.buildings) == 1 and "OpenStreetMap" in dlg.attribution

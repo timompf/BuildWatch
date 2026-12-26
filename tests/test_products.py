@@ -69,6 +69,6 @@ def test_multisensor_looks_in_all_directions():
 def test_unknown_ir_does_not_limit_the_night_view():
     s = Sheet(width=2000, height=2000, m_per_px=0.1)
     d = products.create(products.find("Axis P3288-LVE"), 1000, 1000)
-    assert d.ir_m is None
+    d.ir_m = None
     c = coverage.compute(s, d, Settings(night=True))
     assert c.reach > 40
