@@ -1,0 +1,238 @@
+"""Sichtbereiche in Metern (x nach rechts, y nach unten), einschließlich Verdeckung."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+import shapely
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
+
+from . import catalog, optics
+from .model import Device, Obstacle, Settings, Sheet
+
+EMPTY = Polygon()
+
+
+@dataclass
+class Coverage:
+    visible: object = EMPTY
+    bands: list = field(default_factory=list)  # je Stufe die Fläche mit genau dieser Stufe
+    weak: object = EMPTY  # im Bild, aber unter der niedrigsten Stufe
+    swivel: object = EMPTY  # durch Schwenken erreichbar
+    near: float = 0.0
+    reach: float = 0.0
+    tilt: float = 0.0
+
+    def at_least(self, level: int):
+        return unary_union(self.bands[level:]) if self.bands else self.visible
+
+
+@dataclass
+class ZoneResult:
+    id: str
+    ok: bool
+    area: float
+    share: float = 0.0  # Anteil mit geforderter Stufe
+    share_any: float = 0.0
+    area_seen: float = 0.0
+    gap: object = EMPTY
+    devices: list[str] = field(default_factory=list)
+
+
+def direction(bearing: float) -> tuple[float, float]:
+    b = math.radians(bearing)
+    return math.sin(b), -math.cos(b)
+
+
+def sector(x, y, bearing, angle, near, far) -> Polygon:
+    """Kreisringausschnitt."""
+    if far <= near or far <= 0:
+        return EMPTY
+    if angle >= 360:
+        p = Point(x, y).buffer(far, quad_segs=48)
+        return p.difference(Point(x, y).buffer(near, quad_segs=48)) if near > 0 else p
+    n = max(int(angle / 1.5), 2)
+    a = np.radians(np.linspace(bearing - angle / 2, bearing + angle / 2, n + 1))
+    dx, dy = np.sin(a), -np.cos(a)
+    outer = np.column_stack([x + far * dx, y + far * dy])
+    inner = np.column_stack([x + near * dx, y + near * dy])[::-1] if near > 0 else np.array([[x, y]])
+    return Polygon(np.vstack([outer, inner]))
+
+
+def ground(slant: float, dh: float) -> float:
+    return math.sqrt(slant * slant - dh * dh) if slant > abs(dh) else 0.0
+
+
+def polygon(points, mpp: float, holes=()):
+    """Gültige Fläche in Metern, auch bei sich kreuzenden Linien."""
+    if len(points) < 3:
+        return EMPTY
+    p = Polygon([(a * mpp, b * mpp) for a, b in points],
+                [[(a * mpp, b * mpp) for a, b in h] for h in holes if len(h) >= 3])
+    if not p.is_valid:
+        p = shapely.make_valid(p)
+        p = unary_union([g for g in getattr(p, "geoms", [p]) if g.area > 0])
+    return p
+
+
+def _rings(o: Obstacle, mpp: float) -> list[np.ndarray]:
+    rings = []
+    for pts, closed in [(o.points, o.closed)] + [(h, True) for h in o.holes]:
+        if len(pts) < 2:
+            continue
+        a = np.asarray(pts, float) * mpp
+        if closed and len(a) > 2:
+            a = np.vstack([a, a[:1]])
+        rings.append(a)
+    return rings
+
+
+def _origin(sheet: Sheet, d: Device, blockers: list[Obstacle], mpp: float) -> tuple[float, float]:
+    """Montagepunkt vor der Wand: wer auf einer Wand sitzt, schaut in Blickrichtung frei."""
+    x, y = d.x * mpp, d.y * mpp
+    ux, uy = direction(d.bearing)
+    solids = [polygon(o.points, mpp, o.holes) for o in blockers if o.solid]
+    lines = [LineString(r) for o in blockers if not o.solid for r in _rings(o, mpp)]
+    here = Point(x, y)
+    solids = [p for p in solids if p.distance(here) < 0.02]
+    for i in range(25):  # höchstens 1,2 m Mauerstärke
+        q = Point(x + ux * i * 0.05, y + uy * i * 0.05)
+        if all(p.distance(q) > 0.01 for p in solids):
+            x, y = q.x, q.y
+            break
+    probe = LineString([(x - ux * 0.02, y - uy * 0.02), (x + ux * 0.15, y + uy * 0.15)])
+    hit = [q.distance(Point(x, y)) for ln in lines if ln.intersects(probe)
+           for q in [shapely.intersection(ln, probe)]]
+    if hit:
+        s = max(hit) + 0.02
+        x, y = x + ux * s, y + uy * s
+    return x, y
+
+
+def _shadows(x, y, h, t, reach, blockers, mpp):
+    """Flächen, die ein Hindernis aus Sicht von (x, y) verdeckt."""
+    o = np.array([x, y])
+    far = 4 * reach + 1
+    out = []
+    for ob in blockers:
+        hh = ob.height
+        k1, k2 = 1.0, math.inf
+        if h > t:
+            if hh <= t:
+                continue
+            if hh < h:
+                k2 = (h - t) / (h - hh)
+        elif hh <= h:
+            continue
+        elif hh < t:
+            k1 = (t - h) / (hh - h)
+        for ring in _rings(ob, mpp):
+            a, b = ring[:-1] - o, ring[1:] - o
+            cross = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+            length = np.hypot(*(b - a).T)
+            ok = np.abs(cross) > 1e-9 + 1e-6 * length  # Strecken genau in Blickrichtung verdecken nichts
+            a, b, length = a[ok], b[ok], length[ok]
+            if not len(a):
+                continue
+            along = np.clip(-(a * (b - a)).sum(1) / length**2, 0, 1)[:, None]
+            near = np.hypot(*(a + along * (b - a)).T) <= reach
+            a, b = a[near], b[near]
+            if not len(a):
+                continue
+            if math.isinf(k2):
+                ua = a / np.hypot(*a.T)[:, None]
+                ub = b / np.hypot(*b.T)[:, None]
+                m = ua + ub
+                m /= np.maximum(np.hypot(*m.T), 1e-12)[:, None]
+                quad = np.stack([a * k1, ua * np.maximum(far, k1 * np.hypot(*a.T))[:, None], m * far * 1.5,
+                                 ub * np.maximum(far, k1 * np.hypot(*b.T))[:, None], b * k1], axis=1)
+            else:
+                quad = np.stack([a * k1, a * k2, b * k2, b * k1], axis=1)
+            polys = shapely.polygons(quad + o)
+            bad = ~shapely.is_valid(polys)
+            if bad.any():
+                polys[bad] = shapely.convex_hull(polys[bad])
+            out.extend(polys)
+        if ob.solid:  # auch die Mauer selbst ist nicht einsehbar
+            out.append(polygon(ob.points, mpp, ob.holes))
+    return out
+
+
+def compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
+    mpp = sheet.m_per_px
+    kind = catalog.get(d.type).coverage
+    if not mpp or kind == "none":
+        return None
+    lv = catalog.levels(st.norm)
+    h, t = d.height, st.target_h
+    dh = h - t
+    if kind == "sector":
+        near, reach, tilt, radii = 0.0, d.range_m or 0.0, 0.0, []
+        blockers = list(sheet.obstacles)
+        h = max(h, t + 0.01)
+    else:
+        slant = optics.distance_for(lv[0].px_m, d.res_w, d.hfov, d.lens)
+        reach = d.range_m or ground(slant, dh)
+        if st.night:
+            reach = min(reach, ground(d.ir_m, dh))
+        v = optics.vfov(d.hfov, d.res_w, d.res_h, d.lens)
+        tilt = d.tilt
+        if d.hfov >= 360:
+            limits = (0.0, math.inf)
+        else:
+            if d.tilt_auto:
+                tilt = optics.auto_tilt(h, t, v, reach)
+            limits = optics.vertical_limits(h, t, tilt, v)
+        if limits is None or reach <= 0:
+            return Coverage(bands=[EMPTY] * len(lv), tilt=tilt)
+        near, reach = limits[0], min(limits[1], reach)
+        radii = [ground(optics.distance_for(l.px_m, d.res_w, d.hfov, d.lens), dh) for l in lv]
+        blockers = [o for o in sheet.obstacles if o.kind != "glass" or st.night]
+
+    x, y = _origin(sheet, d, blockers, mpp)
+    shade = _shadows(x, y, h, t, reach, blockers, mpp)
+    if kind == "camera":
+        shade += [polygon(z.points, mpp) for z in sheet.zones if z.kind == "private" and z.masked]
+    shade = unary_union(shade) if shade else None
+
+    def lit(p):
+        return p.difference(shade) if shade is not None and not p.is_empty else p
+
+    visible = lit(sector(x, y, d.bearing, d.hfov, near, reach))
+    cov = Coverage(visible=visible, near=near, reach=reach, tilt=tilt)
+    if kind == "camera":
+        discs = [Point(x, y).buffer(r, quad_segs=48) if r > 0 else EMPTY for r in radii] + [EMPTY]
+        cov.bands = [visible.intersection(discs[i]).difference(discs[i + 1]) for i in range(len(lv))]
+        cov.weak = visible.difference(discs[0]) if reach > radii[0] + 0.01 else EMPTY
+        if d.pan_range > 0:
+            cov.swivel = lit(sector(x, y, d.bearing, max(d.pan_range, d.hfov), near, reach))
+    return cov
+
+
+def analyse_zones(sheet: Sheet, coverages: dict[str, Coverage | None], st: Settings) -> list[ZoneResult]:
+    mpp = sheet.m_per_px
+    top = len(catalog.levels(st.norm)) - 1
+    cams = {d.id: coverages.get(d.id) for d in sheet.devices if catalog.get(d.type).coverage == "camera"}
+    cams = {k: v for k, v in cams.items() if v and not v.visible.is_empty}
+    out = []
+    for z in sheet.zones:
+        area = polygon(z.points, mpp) if mpp else EMPTY
+        if area.is_empty or area.area <= 0:
+            out.append(ZoneResult(z.id, ok=False, area=0.0))
+            continue
+        parts = {k: area.intersection(v.visible) for k, v in cams.items()}
+        seen_by = [k for k, p in parts.items() if p.area > 0.01]
+        seen = unary_union(list(parts.values())) if parts else EMPTY
+        r = ZoneResult(z.id, ok=False, area=area.area, area_seen=seen.area, devices=seen_by,
+                       share_any=seen.area / area.area)
+        if z.kind == "private":
+            r.ok = z.masked or not seen_by
+        else:
+            good = unary_union([area.intersection(v.at_least(min(z.level, top))) for v in cams.values()] or [EMPTY])
+            r.share = good.area / area.area
+            r.gap = area.difference(good)
+            r.ok = r.share >= 0.95
+        out.append(r)
+    return out
