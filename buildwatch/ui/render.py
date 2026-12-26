@@ -30,6 +30,7 @@ class Options:
     cables: bool = True
     obstacles: bool = True
     gaps: bool = True
+    legend: bool = True
     other: bool = True  # Geräte außerhalb der Videotechnik
     hidden_ids: set = field(default_factory=set)
 
@@ -124,9 +125,13 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
         for z in sheet.zones:
             _zone(p, z, st, u, z.id in selection)
     if opt.coverage and mpp:
-        for d in sheet.devices:
-            if d.show_area and covs.get(d.id) and _shown(d, opt):
-                _coverage(p, d, covs[d.id], st, mpp, u, d.id in selection)
+        seen = [d for d in sheet.devices if d.show_area and covs.get(d.id) and _shown(d, opt)]
+        focus = any(d.id in selection for d in seen)  # die übrigen treten dann zurück
+        p.save()
+        p.setClipRect(full, Qt.ClipOperation.IntersectClip)
+        for d in sorted(seen, key=lambda d: d.id in selection):
+            _coverage(p, d, covs[d.id], st, mpp, u, d.id in selection, focus and d.id not in selection)
+        p.restore()
     if opt.gaps and opt.zones and zones and mpp:
         for r in zones:
             if not r.gap.is_empty:
@@ -229,7 +234,12 @@ def _obstacle(p, o, u, sel, mpp):
     (p.drawPolygon if o.closed else p.drawPolyline)(polygon(o.points))
 
 
-def _coverage(p, d, cov, st, mpp, u, sel):
+def _coverage(p, d, cov, st, mpp, u, sel, back=False):
+    if back:
+        p.setPen(_pen(QColor(34, 49, 61, 130), 1 * u))
+        p.setBrush(QColor(80, 110, 140, 34))
+        p.drawPath(to_path(cov.visible, mpp))
+        return
     kind = catalog.get(d.type).coverage
     if not cov.swivel.is_empty:
         p.setPen(_pen("#1D4F91", 1.2 * u, Qt.PenStyle.DashLine))
@@ -250,7 +260,7 @@ def _coverage(p, d, cov, st, mpp, u, sel):
             continue
         c = QColor(lev.color)
         p.setPen(_pen(c, 1.1 * u))
-        c.setAlpha(118 if sel else 78)
+        c.setAlpha(112 if sel else 72)
         p.setBrush(c)
         p.drawPath(to_path(band, mpp))
     p.setBrush(Qt.BrushStyle.NoBrush)
@@ -278,12 +288,12 @@ def scale_bar(max_px: float, m_per_out: float) -> tuple[float, str]:
     return v / m_per_out, (f"{v / 1000:g} km" if v >= 1000 else f"{v:g} m" if v >= 1 else f"{v * 100:g} cm").replace(".", ",")
 
 
-def draw_scale_bar(p: QPainter, x: float, y: float, max_px: float, m_per_out: float, fg="#1A2A37", s: float = 1.0):
+def draw_scale_bar(p: QPainter, x: float, y: float, max_px: float, m_per_out: float, fg="#1A2A37", s: float = 1.0, bg="white"):
     """(x, y) linke untere Ecke in Ausgabepunkten, s Skalierung der Strichstärke und Schrift."""
     w, text = scale_bar(max_px, m_per_out)
     p.setPen(Qt.PenStyle.NoPen)
     for i in range(4):
-        p.setBrush(QColor(fg) if i % 2 == 0 else QColor("white"))
+        p.setBrush(QColor(fg) if i % 2 == 0 else QColor(bg))
         p.drawRect(QRectF(x + i * w / 4, y - 5 * s, w / 4, 5 * s))
     p.setBrush(Qt.BrushStyle.NoBrush)
     p.setPen(QPen(QColor(fg), s))

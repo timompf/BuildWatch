@@ -39,6 +39,7 @@ class Canvas(QWidget):
     files_dropped = Signal(list)
     image_dropped = Signal(object)
     context = Signal(object)
+    zoomed = Signal()
 
     def __init__(self, doc: Doc):
         super().__init__()
@@ -83,6 +84,7 @@ class Canvas(QWidget):
         self.zoom = max(min((self.width() - 2 * m) / s.width, (self.height() - 2 * m) / s.height), 0.01)
         self.origin = QPointF((self.width() - s.width * self.zoom) / 2, (self.height() - s.height * self.zoom) / 2)
         self._fit_sheet = s.id
+        self.zoomed.emit()
         self.update()
 
     def zoom_at(self, factor: float, pos: QPointF | None = None) -> None:
@@ -90,6 +92,7 @@ class Canvas(QWidget):
         x, y = self.to_img(pos)
         self.zoom = min(max(self.zoom * factor, 0.02), 40)
         self.origin = QPointF(pos.x() - x * self.zoom, pos.y() - y * self.zoom)
+        self.zoomed.emit()
         self.update()
 
     def _replaced(self) -> None:
@@ -500,11 +503,7 @@ class Canvas(QWidget):
         self._paint_selection(p, s)
         self._paint_tool(p, s)
         if s.m_per_px:
-            box = QRectF(12, self.height() - 46, 176, 36)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(255, 255, 255, 225))
-            p.drawRoundedRect(box, 4, 4)
-            render.draw_scale_bar(p, 20, self.height() - 17, 150, s.m_per_px * self.u)
+            self._paint_legend(p, s)
         if s.attribution:
             p.setFont(font(11))
             w = p.fontMetrics().horizontalAdvance(s.attribution) + 14
@@ -520,19 +519,51 @@ class Canvas(QWidget):
         if hint:
             render.plate(p, self.width() / 2, self.height() - 74, hint, 1, bg="#1A2A37", fg="#FFFFFF", px=13)
 
+    def _paint_legend(self, p, s):
+        """Maßstabsleiste und darüber die Farben der Qualitätsstufen, die nächste zuerst."""
+        cams = self.opt.legend and self.opt.coverage and any(
+            d.show_area and catalog.get(d.type).coverage == "camera" for d in s.devices)
+        rows = list(reversed(catalog.levels(self.doc.project.settings.norm))) if cams else []
+        w, _ = render.scale_bar(130, s.m_per_px * self.u)
+        p.setFont(font(12))
+        fm = p.fontMetrics()
+        width = max([w] + [fm.horizontalAdvance(v.name.split(" (")[0]) + 18 for v in rows]) + 20
+        h = 34 + (len(rows) * 18 + 8 if rows else 0)
+        x, y = 12, self.height() - h - 12
+        card = QColor(self.theme["panel"])
+        card.setAlpha(240)
+        p.setPen(QPen(QColor(self.theme["line"]), 1))
+        p.setBrush(card)
+        p.drawRoundedRect(QRectF(x, y, width, h), 6, 6)
+        for i, lev in enumerate(rows):
+            top = y + 7 + i * 18
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(lev.color))
+            p.drawRoundedRect(QRectF(x + 10, top + 3, 11, 11), 2, 2)
+            p.setPen(QColor(self.theme["text"]))
+            p.drawText(QRectF(x + 28, top, width, 18), Qt.AlignmentFlag.AlignVCenter, lev.name.split(" (")[0])
+        render.draw_scale_bar(p, x + 10, y + h - 8, 130, s.m_per_px * self.u, fg=self.theme["text"], bg=self.theme["panel"])
+
     def _paint_selection(self, p, s):
         sel = self.doc.selected()
         if len(sel) == 1 and hasattr(sel[0], "bearing"):
             d = sel[0]
             cov = self.doc.coverages().get(d.id)
             if cov and catalog.get(d.type).coverage == "camera" and s.m_per_px and self.opt.coverage and d.show_area:
-                last = None
+                c, r = self.to_win(d.x, d.y), render.SYMBOL
+                p.setFont(font(12))
+                fm = p.fontMetrics()
+                # Symbol, Kennzeichen und Griff bleiben frei, Schilder überdecken sich nicht
+                taken = [QRectF(c.x() - r, c.y() - r / 2, 2 * r, r * 1.9)]
+                taken += [QRectF(q.x() - 9, q.y() - 9, 18, 18) for kind, q, _ in self._handles() if kind == "aim"]
                 for lev, g, x, y in reversed(render.level_marks(d, cov, self.doc.project.settings, s.m_per_px)):
                     q = self.to_win(x, y)
-                    if last is None or (q - last).manhattanLength() > 34:
-                        name = lev.name.split(" (")[0]
-                        render.plate(p, q.x(), q.y() - 9, f"{name} bis {render.num(g)} m", 1, fg="#1A2A37", px=12)
-                        last = q
+                    text = f"{lev.name.split(' (')[0]} {render.num(g)} m"
+                    w = fm.horizontalAdvance(text) + 14
+                    box = QRectF(q.x() - w / 2, q.y() - 9, w, 18)
+                    if 0 <= x <= s.width and 0 <= y <= s.height and not any(box.intersects(t) for t in taken):
+                        render.plate(p, q.x(), q.y() - 9, text, 1, fg="#1A2A37", px=12)
+                        taken.append(box)
         if self._drag and self._drag[0] == "rubber":
             pos = self.mapFromGlobal(self.cursor().pos())
             p.setPen(QPen(QColor(MARK), 1, Qt.PenStyle.DashLine))

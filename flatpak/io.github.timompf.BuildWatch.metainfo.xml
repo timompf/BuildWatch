@@ -10,5 +10,8 @@
   </description>
   <launchable type="desktop-id">io.github.timompf.BuildWatch.desktop</launchable>
   <content_rating type="oars-1.1"/>
-  <releases><release version="0.1.0" date="2026-12-26"/></releases>
+  <releases>
+    <release version="0.2.0" date="2026-12-26"><description><p>Katalogsuche nach Schlagwörtern mit Filtern, neu geordnete Oberfläche, Legende auf dem Plan.</p></description></release>
+    <release version="0.1.0" date="2026-12-26"/>
+  </releases>
 </component>

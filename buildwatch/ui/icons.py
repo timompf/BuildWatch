@@ -130,18 +130,19 @@ def device_icon(type_key: str, size: int = 26) -> QIcon:
     return QIcon(pm)
 
 
-def tool_icon(name: str, color: str, active: str) -> QIcon:
+def tool_icon(name: str, color: str, active: str, disabled: str) -> QIcon:
     ic = QIcon()
-    for state, c in ((QIcon.State.Off, color), (QIcon.State.On, active)):
-        pm = QPixmap(48, 48)
+    for mode, state, c in ((QIcon.Mode.Normal, QIcon.State.Off, color), (QIcon.Mode.Normal, QIcon.State.On, active),
+                           (QIcon.Mode.Disabled, QIcon.State.Off, disabled), (QIcon.Mode.Disabled, QIcon.State.On, disabled)):
+        pm = QPixmap(72, 72)
         pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.scale(2, 2)
+        p.scale(3, 3)
         p.setPen(QPen(QColor(c), 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         _tool(p, name, QColor(c))
         p.end()
-        ic.addPixmap(pm, QIcon.Mode.Normal, state)
+        ic.addPixmap(pm, mode, state)
     return ic
 
 
@@ -211,6 +212,9 @@ def _tool(p: QPainter, name: str, c: QColor) -> None:
         path.arcTo(R(9, 9, 10, 10), 90, -180)
         path.lineTo(9, 19)
         p.drawPath(path), L(5, 9, 9, 5), L(5, 9, 9, 13)
+    elif name == "layers":
+        p.drawPolygon(_poly((12, 3), (21, 8), (12, 13), (3, 8)))
+        p.drawPolyline(_poly((3, 12), (12, 17), (21, 12))), p.drawPolyline(_poly((3, 16), (12, 21), (21, 16)))
     elif name == "fit":
         for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
             x, y = 12 - 8 * sx, 12 - 8 * sy

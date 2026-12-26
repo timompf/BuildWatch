@@ -9,17 +9,17 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QMimeData, QObject, QRunnable, QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QDrag, QGuiApplication, QImage, QKeySequence, QPageSize
-from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFrame, QHBoxLayout,
-                               QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QTabBar,
-                               QTableWidget, QTableWidgetItem, QTabWidget, QTextBrowser, QToolBar, QTreeWidget, QTreeWidgetItem,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import QObject, QRunnable, QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QImage, QKeySequence, QPageSize
+from PySide6.QtWidgets import (QApplication, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+                               QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar, QTableWidget,
+                               QTableWidgetItem, QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, products, scale, store
 from ..model import Note, Obstacle, Project, new_id
 from . import icons, render, report, theme
 from .canvas import Canvas
+from .devices import DevicePanel, ProductDialog
 from .doc import Doc
 from .inspector import Inspector, zone_text
 from .render import num
@@ -27,10 +27,9 @@ from .widgets import Spin, button, commit_input, label
 
 FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
 PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf);;Alle Dateien (*)"
-MIME = "application/x-buildwatch-device"
 
 TOOLS = [("select", "Auswahl", "V"), ("scale", "Maßstab", "M"), ("measure", "Messen", "L"), None,
-         ("wall", "Wand", "W"), ("glass", "Glas", "G"), ("hedge", "Hecke / Zaun", "H"), ("building", "Gebäude", "B"), None,
+         ("wall", "Wand", "W"), ("glass", "Glas", "G"), ("hedge", "Hecke", "H"), ("building", "Gebäude", "B"), None,
          ("watch", "Zone", "Z"), ("private", "Privat", "P"), ("cable", "Kabel", "K"), ("note", "Text", "T")]
 
 
@@ -52,125 +51,6 @@ class Job(QRunnable):
             self.signals.done.emit(self.fn(*self.args), None)
         except Exception as e:
             self.signals.done.emit(None, e)
-
-
-class Palette(QTreeWidget):
-    chosen = Signal(str, dict)
-
-    def __init__(self):
-        super().__init__()
-        self.setHeaderHidden(True)
-        self.setIndentation(14)
-        self.setDragEnabled(True)
-        self.setIconSize(QSize(26, 26))
-        self.setTextElideMode(Qt.TextElideMode.ElideRight)
-        self.itemClicked.connect(self._pick)
-        self.itemActivated.connect(self._pick)
-        self._last = None
-
-    def fill(self, templates: list[dict], text: str = "") -> None:
-        self.clear()
-        words = text.lower().split()
-
-        def match(t):
-            return all(w in t.lower() for w in words)
-
-        def group(title, entries, open_):
-            if not entries:
-                return
-            g = QTreeWidgetItem([title])
-            f = g.font(0)
-            f.setBold(True)
-            g.setFont(0, f)
-            self.addTopLevelItem(g)
-            for name, key, tpl, tip in entries:
-                it = QTreeWidgetItem([name])
-                it.setIcon(0, icons.device_icon(key))
-                it.setData(0, Qt.ItemDataRole.UserRole, (key, tpl))
-                it.setToolTip(0, tip)
-                g.addChild(it)
-            g.setExpanded(open_ or bool(words))
-        group("Eigene Vorlagen", [(t["name"], t["type"], t["werte"], t["name"]) for t in templates if match(t["name"])], True)
-        for key, title in catalog.GROUPS.items():
-            group(title, [(t.label, t.key, {}, t.label) for t in catalog.TYPES.values() if t.group == key and match(t.label)],
-                  key == "video")
-            if key == "video":
-                hits = products.search(text)
-                for form, form_name in products.FORMS.items():
-                    group(f"Axis {form_name}", [(p.name.removeprefix("Axis "), p.type_key, {"katalog": p.name}, f"{p.name}\n{p.summary}")
-                                                for p in hits if p.form == form], False)
-
-    def _pick(self, item, _=0):
-        v = item.data(0, Qt.ItemDataRole.UserRole)
-        if v:
-            self.chosen.emit(v[0], v[1])
-        elif item.childCount():
-            item.setExpanded(not item.isExpanded())
-
-    def startDrag(self, _):
-        it = self.currentItem()
-        v = it and it.data(0, Qt.ItemDataRole.UserRole)
-        if not v:
-            return
-        m = QMimeData()
-        m.setData(MIME, json.dumps({"type": v[0], "template": v[1]}).encode())
-        d = QDrag(self)
-        d.setMimeData(m)
-        d.setPixmap(it.icon(0).pixmap(32, 32))
-        d.setHotSpot(d.pixmap().rect().center())
-        d.exec(Qt.DropAction.CopyAction)
-
-
-class ProductDialog(QDialog):
-    def __init__(self, parent, current: str = ""):
-        super().__init__(parent)
-        self.setWindowTitle("Axis-Modell wählen")
-        self.resize(760, 560)
-        self.search = QLineEdit(placeholderText="Modell, Bauform oder Zahl, z. B. P32 LVE", clearButtonEnabled=True)
-        self.search.textChanged.connect(self.fill)
-        self.table = QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels(["Modell", "Bauform", "Auflösung", "Bildwinkel", "IR", "Außen"])
-        self.table.verticalHeader().hide()
-        self.table.setShowGrid(False)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.itemDoubleClicked.connect(lambda _: self.accept())
-        self.table.setColumnWidth(0, 210)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        bb.button(QDialogButtonBox.StandardButton.Ok).setText("Modell übernehmen")
-        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        box = QVBoxLayout(self)
-        box.addWidget(self.search)
-        box.addWidget(self.table, 1)
-        box.addWidget(label("Daten: Axis-Produktvergleichstabellen DACH, Q4 2026. Vor der Bestellung im Datenblatt prüfen.", "muted", True))
-        box.addWidget(bb)
-        self.fill("")
-        for r in range(self.table.rowCount()):
-            if self.table.item(r, 0).data(Qt.ItemDataRole.UserRole).name == current:
-                self.table.selectRow(r)
-
-    def fill(self, text: str):
-        hits = products.search(text)
-        self.table.setRowCount(len(hits))
-        for r, p in enumerate(hits):
-            a, b = p.hfov
-            ir = "–" if p.ir == 0 else "ja" if p.ir is None else f"{p.ir:g} m"
-            heads = f"{p.heads} × " if p.heads > 1 else ""
-            for c, t in enumerate([p.name.removeprefix("Axis "), products.FORMS[p.form], f"{heads}{p.res[0]} × {p.res[1]}",
-                                   (f"{a:g}°" if a == b else f"{a:g}° bis {b:g}°").replace(".", ","), ir, "ja" if p.outdoor else "–"]):
-                it = QTableWidgetItem(t)
-                it.setData(Qt.ItemDataRole.UserRole, p)
-                self.table.setItem(r, c, it)
-        if hits:
-            self.table.selectRow(0)
-
-    def product(self):
-        r = self.table.currentRow()
-        return self.table.item(r, 0).data(Qt.ItemDataRole.UserRole) if r >= 0 and self.table.item(r, 0) else None
 
 
 def backup_lock(path: Path):
@@ -243,6 +123,7 @@ class MainWindow(QMainWindow):
         self.templates = self._load_templates()
         self.setWindowIcon(icons.app_icon())
         self.resize(1480, 900)
+        self.setMinimumSize(960, 600)  # darunter passt die Werkzeugspalte nicht mehr
         self._center()
         self._docks()
         self._actions()
@@ -251,6 +132,22 @@ class MainWindow(QMainWindow):
         self.pos_label, self.scale_label = QLabel(), QLabel()
         self.statusBar().addWidget(self.pos_label, 1)
         self.statusBar().addPermanentWidget(self.scale_label)
+        self.zoom_box = QWidget()
+        z = QHBoxLayout(self.zoom_box)
+        z.setContentsMargins(12, 0, 6, 0)
+        z.setSpacing(0)
+        self.zoom_btn = QToolButton()
+        for text, tip, slot in (("−", "Verkleinern", lambda: self.canvas.zoom_at(0.8)), (None, "Ganzen Plan zeigen (Strg+0)", self.canvas.fit),
+                                ("+", "Vergrößern", lambda: self.canvas.zoom_at(1.25))):
+            b = QToolButton() if text else self.zoom_btn
+            b.setText(text or "")
+            b.setToolTip(tip)
+            b.setAccessibleName(tip)
+            b.setMinimumWidth(28 if text else 58)
+            b.clicked.connect(lambda _=0, slot=slot: slot())
+            z.addWidget(b)
+        self.statusBar().addPermanentWidget(self.zoom_box)
+        self.canvas.zoomed.connect(lambda: self.zoom_btn.setText(f"{self.canvas.zoom * 100:.0f} %"))
         self.doc.changed.connect(self._sync)
         self.doc.replaced.connect(self._sheets)
         self.doc.replaced.connect(self._sync)
@@ -287,29 +184,54 @@ class MainWindow(QMainWindow):
         self.tabs.tabCloseRequested.connect(self.close_sheet)
         self.tabs.tabBarDoubleClicked.connect(self.rename_sheet)
         box.addWidget(self.tabs)
-        box.addWidget(self.canvas, 1)
+        self.rail = QToolBar("Zeichenwerkzeuge")
+        self.rail.setObjectName("rail")
+        self.rail.setOrientation(Qt.Orientation.Vertical)
+        self.rail.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        self.rail.setIconSize(QSize(22, 22))
+        row = QHBoxLayout()
+        row.setSpacing(0)
+        row.addWidget(self.rail)
+        row.addWidget(self.canvas, 1)
+        box.addLayout(row, 1)
         self.setCentralWidget(body)
         self.banner = Banner(self.canvas)
         self.empty = QFrame(self.canvas)
         self.empty.setObjectName("empty")
         e = QVBoxLayout(self.empty)
         e.setContentsMargins(28, 24, 28, 24)
-        e.setSpacing(12)
+        e.setSpacing(8)
         e.addWidget(label("Womit soll die Planung beginnen?", "heading"))
-        e.addWidget(label("Ein Haus auf der Karte suchen, dann stimmt der Maßstab sofort. Oder einen Grundriss als Bild "
-                          "oder PDF laden, hierher ziehen oder mit Strg+V einfügen.", "muted", True))
-        row = QHBoxLayout()
-        row.addWidget(button("Auf der Karte suchen", self.open_map, primary=True))
-        row.addWidget(button("Plan laden", self.import_dialog))
-        row.addWidget(button("Projekt öffnen", self.open_dialog))
-        e.addLayout(row)
-        self.empty.setFixedWidth(500)
+        e.addSpacing(4)
+        for title, text, slot, first in (
+                ("Haus auf der Karte suchen", "Adresse eingeben und den Ausschnitt übernehmen. Der Maßstab stimmt sofort.", self.open_map, True),
+                ("Grundriss oder Bild laden", "Bild, PDF oder Bildschirmfoto. Auch per Ziehen oder mit Strg+V.", self.import_dialog, False),
+                ("Projekt öffnen", "Eine gespeicherte Planung fortsetzen.", self.open_dialog, False)):
+            row = QHBoxLayout()
+            row.setSpacing(16)
+            b = button(title, slot, primary=first)
+            b.setFixedWidth(210)
+            row.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
+            row.addWidget(label(text, "muted", True), 1)
+            e.addLayout(row)
+        self.recent_box = QVBoxLayout()
+        self.recent_box.setSpacing(0)
+        e.addLayout(self.recent_box)
+        self.empty.setFixedWidth(560)
         self.canvas.installEventFilter(self)
 
     def eventFilter(self, o, e):
         if o is self.canvas and e.type() == e.Type.Resize:
             self._place_overlays()
+            self._fit_rail()
         return False
+
+    def _fit_rail(self):
+        """In niedrigen Fenstern nur Symbole, damit alle Werkzeuge sichtbar bleiben."""
+        s = Qt.ToolButtonStyle
+        style = s.ToolButtonTextUnderIcon if self.canvas.height() >= 660 else s.ToolButtonIconOnly
+        if self.rail.toolButtonStyle() != style:
+            self.rail.setToolButtonStyle(style)
 
     def _place_overlays(self):
         self.empty.adjustSize()
@@ -318,18 +240,9 @@ class MainWindow(QMainWindow):
             self.banner.place()
 
     def _docks(self):
-        self.palette_tree = Palette()
-        self.palette_tree.chosen.connect(self._choose_device)
-        self.search = QLineEdit(placeholderText="Gerät oder Axis-Modell suchen", clearButtonEnabled=True)
-        self.search.textChanged.connect(lambda t: self.palette_tree.fill(self.templates, t))
-        left = QWidget()
-        left.setObjectName("side")
-        box = QVBoxLayout(left)
-        box.setContentsMargins(10, 10, 4, 4)
-        box.addWidget(self.search)
-        box.addWidget(self.palette_tree, 1)
-        self.palette_tree.fill(self.templates)
-        self.left = self._dock("Geräte", left, Qt.DockWidgetArea.LeftDockWidgetArea, 250)
+        self.devices = DevicePanel(self.templates)
+        self.devices.chosen.connect(self._choose_device)
+        self.left = self._dock("Geräte", self.devices, Qt.DockWidgetArea.LeftDockWidgetArea, 272)
 
         self.inspector = Inspector(self.doc)
         self.inspector.save_template.connect(self.save_template)
@@ -337,26 +250,29 @@ class MainWindow(QMainWindow):
         self.inspector.detect_scale.connect(lambda: self.detect_scale(True))
         self.inspector.find_walls.connect(self.find_walls)
         self.inspector.pick_product.connect(self.pick_product)
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Name", "Gerät", "Produkt", "Bis (m)"])
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels(["Name", "Gerät", "Reichweite"])
         self.table.verticalHeader().hide()
         self.table.setShowGrid(False)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setColumnWidth(0, 58)
-        self.table.setColumnWidth(1, 120)
-        self.table.setColumnWidth(2, 90)
+        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.table.verticalHeader().setDefaultSectionSize(34)
+        self.table.setColumnWidth(0, 68)
+        self.table.setColumnWidth(1, 176)
         self.table.itemSelectionChanged.connect(self._table_select)
         self.report_view = QTextBrowser()
         self.report_view.document().setDocumentMargin(14)
         self.side = QTabWidget()
         self.side.setDocumentMode(True)
+        self.side.tabBar().setDrawBase(False)
         self.side.addTab(self.inspector, "Eigenschaften")
         self.side.addTab(self.table, "Liste")
         self.side.addTab(self.report_view, "Auswertung")
         self.side.currentChanged.connect(lambda _: self._sync())
         self.right = self._dock("Eigenschaften", self.side, Qt.DockWidgetArea.RightDockWidgetArea, 340)
+        self.resizeDocks([self.left, self.right], [272, 372], Qt.Orientation.Horizontal)
         self.doc.selection_changed.connect(self._selection)
 
     def _dock(self, title, w, area, width):
@@ -424,9 +340,10 @@ class MainWindow(QMainWindow):
         self._act("Verkleinern", lambda: self.canvas.zoom_at(0.8), S.ZoomOut, menu=m)
         m.addSeparator()
         self.a_night = self._act("Nacht", self._night, "N", "night", check=True, menu=m)
+        self.layers = m.addMenu("Ebenen")
         for text, attr in (("Sichtbereiche", "coverage"), ("Beschriftungen", "labels"), ("Zonen", "zones"), ("Lücken in Zonen", "gaps"),
-                           ("Hindernisse", "obstacles"), ("Kabel", "cables"), ("Weitere Gewerke", "other")):
-            a = self._act(text, lambda on, attr=attr: (setattr(self.canvas.opt, attr, on), self.canvas.update()), check=True, menu=m)
+                           ("Hindernisse", "obstacles"), ("Kabel", "cables"), ("Weitere Gewerke", "other"), ("Legende", "legend")):
+            a = self._act(text, lambda on, attr=attr: (setattr(self.canvas.opt, attr, on), self.canvas.update()), check=True, menu=self.layers)
             a.setChecked(True)
         m.addSeparator()
         t = m.addMenu("Farben")
@@ -441,26 +358,41 @@ class MainWindow(QMainWindow):
         self._act("Bedienung", self.help, "F1", menu=m)
         self._act(f"Über {APP_NAME}", self.about, menu=m)
 
-        bar = QToolBar("Werkzeuge")
-        bar.setObjectName("werkzeuge")
+        bar = QToolBar("Projekt und Ansicht")
+        bar.setObjectName("bar")
         bar.setMovable(False)
         bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
-        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        bar.setIconSize(QSize(20, 20))
         self.addToolBar(bar)
-        for a, short in ((a_open, "Öffnen"), (a_save, "Speichern"), (a_map, "Karte"), (a_plan, "Plan laden")):
-            a.setIconText(short)
-            bar.addAction(a)
-        bar.addSeparator()
-        bar.addAction(self.a_undo)
-        self.a_undo.setIconText("Zurück")
-        self.a_redo.setIconText("Vor")
-        bar.addAction(self.a_redo)
-        bar.addSeparator()
+        for e in ((a_open, "Öffnen"), (a_save, "Speichern"), None, (a_map, "Karte"), (a_plan, "Plan laden"), None,
+                  (self.a_undo, "Rückgängig"), (self.a_redo, "Wiederholen"), None, (self.a_night, "Nacht")):
+            if not e:
+                bar.addSeparator()
+                continue
+            e[0].setIconText(" " + e[1])  # Qt setzt Symbol und Text sonst zu dicht
+            bar.addAction(e[0])
+        for a in (self.a_undo, self.a_redo):
+            bar.widgetForAction(a).setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        layers = self._act("Ebenen", lambda: None, icon="layers")
+        layers.setIconText(" Ebenen")
+        layers.setMenu(self.layers)
+        layers.setToolTip("Sichtbereiche, Beschriftungen und andere Ebenen ein- und ausblenden")
+        bar.addAction(layers)
+        bar.widgetForAction(layers).setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        space = QWidget()
+        space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        bar.addWidget(space)
+        a_pdf.setIconText(" PDF ausgeben")
+        a_pdf.on_accent = True
+        bar.addAction(a_pdf)
+        bar.widgetForAction(a_pdf).setObjectName("primaryTool")
+
         self.tool_actions = {}
         group = QActionGroup(self)
         for t in TOOLS:
             if not t:
-                bar.addSeparator()
+                self.rail.addSeparator()
                 continue
             a = QAction(t[1], self, checkable=True)
             a.setShortcut(QKeySequence(t[2]))
@@ -468,24 +400,22 @@ class MainWindow(QMainWindow):
             a.icon_name = t[0]
             a.triggered.connect(lambda _, k=t[0]: self._pick_tool(k))
             group.addAction(a)
-            bar.addAction(a)
+            self.rail.addAction(a)
             self.icon_actions.append(a)
             self.tool_actions[t[0]] = a
         group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
         self.tool_actions["select"].setChecked(True)
-        bar.addSeparator()
-        bar.addAction(self.a_night)
-        a_fit.setIconText("Einpassen")
-        bar.addAction(a_fit)
-        a_pdf.setIconText("PDF")
-        bar.addAction(a_pdf)
 
     def _style(self):
         app = QApplication.instance()
+        docks = [self.left, self.right]
+        widths = [d.width() for d in docks]
         t = theme.apply(app, self.settings.value("ansicht/farben", "auto"))
+        if self.isVisible():  # der neue Stil soll die Aufteilung nicht verschieben
+            self.resizeDocks(docks, widths, Qt.Orientation.Horizontal)
         for a in self.icon_actions:
             if getattr(a, "icon_name", None):
-                a.setIcon(icons.tool_icon(a.icon_name, t["text"], t["accent_text"]))
+                a.setIcon(icons.tool_icon(a.icon_name, t["accent_text" if getattr(a, "on_accent", False) else "text"], t["accent"], t["disabled"]))
         self.canvas.theme = t
         self.canvas.update()
 
@@ -500,7 +430,12 @@ class MainWindow(QMainWindow):
         self.a_night.blockSignals(True)
         self.a_night.setChecked(p.settings.night)
         self.a_night.blockSignals(False)
+        if s is None and self.empty.isHidden():
+            self._recent_buttons()
         self.empty.setVisible(s is None)
+        for k, a in self.tool_actions.items():
+            a.setEnabled(s is not None)
+        self.zoom_box.setVisible(s is not None)
         self._place_overlays()
         self.scale_label.setText("" if not s else f"1 Pixel = {num(s.m_per_px * 100, 2)} cm" if s.m_per_px else "Kein Maßstab")
         if s and self.tabs.count() > self.doc.index and self.tabs.tabText(self.doc.index) != s.name:
@@ -529,7 +464,7 @@ class MainWindow(QMainWindow):
         self.table.setRowCount(len(devs))
         for r, d in enumerate(devs):
             cov = covs.get(d.id)
-            for c, t in enumerate([d.name, catalog.get(d.type).label, d.product, num(cov.reach) if cov else ""]):
+            for c, t in enumerate([d.name, d.product or catalog.get(d.type).label, f"{num(cov.reach)} m" if cov else ""]):
                 it = QTableWidgetItem(t)
                 it.setData(Qt.ItemDataRole.UserRole, d.id)
                 it.setToolTip(t)
@@ -560,12 +495,21 @@ class MainWindow(QMainWindow):
         for r in self.doc.zone_results:
             if r.id in zones:
                 z = zones[r.id]
-                h.append(f"<p><b>{escape(z.name)}</b><br><span style='color:{t['good' if r.ok else 'bad']}'>"
-                         + escape(zone_text(self.doc, z, r)).replace("\n", "<br>") + "</span></p>")
+                if not r.area:
+                    state = "Ohne Maßstab"
+                elif z.kind == "private":
+                    state = "Geschützt" if r.ok else "Im Kamerabild"
+                else:
+                    state = f"{r.share * 100:.0f} % gedeckt"
+                h.append(f"<table width='100%' cellspacing=0 cellpadding=0><tr><td colspan=2 style='font-size:5pt'>&nbsp;</td></tr>"
+                         f"<tr><td><b>{escape(z.name)}</b></td><td align=right>"
+                         f"<b style='color:{t['good' if r.ok else 'bad']}'>{state}</b></td></tr></table>"
+                         f"<p style='margin-top:2px;margin-bottom:4px;color:{t['muted']}'>"
+                         + escape(zone_text(self.doc, z, r)).replace("\n", "<br>") + "</p>")
         if not zones:
             h.append("<p>Noch keine Zonen. Mit „Zone“ festlegen, was überwacht werden soll, und mit „Privat“, was nicht ins Bild darf.</p>")
-        h.append("<h3>Gesamtes Projekt</h3><table cellspacing=0 cellpadding=3>")
-        h += [f"<tr><td>{escape(a)}</td><td><b>{escape(b)}</b></td></tr>" for a, b in report.summary_rows(self.doc)]
+        h.append("<h3>Gesamtes Projekt</h3><table width='100%' cellspacing=0 cellpadding=4>")
+        h += [f"<tr><td style='color:{t["muted"]}'>{escape(a)}</td><td><b>{escape(b)}</b></td></tr>" for a, b in report.summary_rows(self.doc)]
         h.append("</table>")
         html = "".join(h)
         if html != self._report_html:  # sonst springt die Ansicht beim Lesen
@@ -937,14 +881,30 @@ class MainWindow(QMainWindow):
         old = [old] if isinstance(old, str) else list(old)
         self.settings.setValue("zuletzt", [str(path), *[o for o in old if o != str(path)]][:8])
 
+    def _recent_files(self) -> list[str]:
+        old = self.settings.value("zuletzt", []) or []
+        return [f for f in ([old] if isinstance(old, str) else old) if os.path.exists(f)]
+
     def _fill_recent(self):
         self.recent.clear()
-        old = self.settings.value("zuletzt", []) or []
-        for f in [old] if isinstance(old, str) else old:
-            if os.path.exists(f):
-                self.recent.addAction(Path(f).name, lambda f=f: self.open_project(f)).setToolTip(f)
+        for f in self._recent_files():
+            self.recent.addAction(Path(f).name, lambda f=f: self.open_project(f)).setToolTip(f)
         if self.recent.isEmpty():
             self.recent.addAction("Noch keine Projekte").setEnabled(False)
+
+    def _recent_buttons(self):
+        while self.recent_box.count():
+            w = self.recent_box.takeAt(0).widget()
+            w.hide()
+            w.deleteLater()
+        files = self._recent_files()[:4]
+        if files:
+            self.recent_box.addWidget(label("Zuletzt geöffnet", "section"))
+        for f in files:
+            b = button(Path(f).stem, lambda f=f: self.open_project(f))
+            b.setProperty("link", True)
+            b.setToolTip(f)
+            self.recent_box.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
 
     def save(self) -> bool:
         return self._write(self.doc.path) if self.doc.path else self.save_as()
@@ -1052,7 +1012,7 @@ class MainWindow(QMainWindow):
         entry = {"name": name.strip(), "type": d.type, "werte": {k: v for k, v in d.to_dict().items() if k not in skip}}
         self.templates = sorted([t for t in self.templates if t["name"] != entry["name"]] + [entry], key=lambda t: t["name"].lower())
         (self.data_dir / "vorlagen.json").write_text(json.dumps(self.templates, ensure_ascii=False, indent=1), "utf-8")
-        self.palette_tree.fill(self.templates, self.search.text())
+        self.devices.set_templates(self.templates)
 
     # --- Ausgabe ---
     def _export(self, title, ext, flt, write):
@@ -1097,7 +1057,8 @@ class MainWindow(QMainWindow):
                           "<p>Sichtbereiche sind Planungswerte. Sie ersetzen keine Probeaufnahme vor Ort.")
 
 
-HELP = """<b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
+HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „Vandalismus“, „ohne IR“.
+<p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Strg+0 zeigt den ganzen Plan.

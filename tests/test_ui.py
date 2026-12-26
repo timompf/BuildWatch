@@ -74,7 +74,7 @@ def test_starts_empty_and_hides_the_start_card_with_a_plan(win, qtbot):
 
 def test_place_aim_undo_redo(win, qtbot):
     s = with_plan(win)
-    win.palette_tree.chosen.emit("cam_bullet", {})
+    win.devices.chosen.emit("cam_bullet", {})
     drag(qtbot, win, (300, 300), (500, 300))
     d = s.devices[0]
     assert d.name == "K01" and d.bearing == pytest.approx(90, abs=1)
@@ -104,11 +104,11 @@ def test_device_without_scale(win, qtbot):
 
 def test_axis_model_from_palette_and_dialog(win, qtbot):
     with_plan(win)
-    win.search.setText("p3285 29")
-    tree = win.palette_tree
-    items = [tree.topLevelItem(i).child(j) for i in range(tree.topLevelItemCount()) for j in range(tree.topLevelItem(i).childCount())]
-    assert [i.text(0) for i in items] == ["P3285-LVE 29 mm"]
-    tree._pick(items[0])
+    win.devices.search.setText("p3285 29")
+    view = win.devices.catalog
+    assert win.devices.tabs.currentWidget() is view and win.devices.tabs.tabText(1) == "Axis-Katalog (1)"
+    assert [view.list.item(i).text() for i in range(view.list.count())] == ["Axis P3285-LVE 29 mm"]
+    view.picked.emit(view.list.item(0).data(Qt.ItemDataRole.UserRole))
     click(qtbot, win, 400, 400)
     d = win.doc.sheet.devices[0]
     assert (d.product, d.hfov, d.res_w) == ("Axis P3285-LVE 29 mm", 29.1, 1920)
@@ -378,3 +378,58 @@ def test_pdf_import_with_scale(tmp_path, win, qtbot):
     bad.write_bytes(b"%PDF-kaputt")
     with pytest.raises(importer.ImportFailed):
         importer.pdf_pages(bad)
+
+
+def test_catalog_filters(win):
+    view = win.devices.catalog
+    win.devices.search.setText("Kuppel")
+    n = view.list.count()
+    view.chips["außen"].setChecked(True)
+    view.chips["4k"].setChecked(True)
+    assert 0 < view.list.count() < n and view.count.text() == f"{view.list.count()} Modelle"
+    view.chips["innen"].setChecked(True)
+    assert not view.chips["außen"].isChecked()
+    win.devices.search.setText("gibtsnicht")
+    assert not view.none.isHidden() and view.list.isHidden()
+    view.clear()
+    assert win.devices.search.text() == "" and view.list.count() == 141 and not view.chips["4k"].isChecked()
+    view.form.setCurrentIndex(view.form.findData("ptz"))
+    assert {view.list.item(i).data(Qt.ItemDataRole.UserRole).form for i in range(view.list.count())} == {"ptz"}
+    win.devices.search.setText("Rauchmelder")
+    assert win.devices.tabs.currentWidget() is win.devices.palette
+
+
+def test_fold_remembers_state(win, qtbot):
+    from buildwatch.ui.widgets import Fold
+    with_plan(win)
+    a = win.canvas.place_device("cam_bullet", 100, 100)
+    b = win.canvas.place_device("cam_dome", 300, 300)
+    get = lambda: next(f for f in win.inspector.findChildren(Fold) if f.title == "Bild")
+    assert get().body.isHidden() and "×" in get().info.text()
+    get().head.click()
+    win.doc.select([a.id])
+    assert not get().body.isHidden() and get().info.text() == ""
+    get().head.click()
+
+
+def test_unselected_cameras_step_back(win):
+    s = with_plan(win)
+    a = win.canvas.place_device("cam_bullet", 100, 100)
+    win.canvas.place_device("cam_bullet", 700, 100)
+    win.doc.select([])
+    q = win.doc.coverages()[a.id].bands[-1].representative_point()
+    p = win.canvas.to_win(q.x / s.m_per_px, q.y / s.m_per_px).toPoint()
+    free = win.canvas.grab().toImage().pixelColor(p).name()
+    win.doc.select([s.devices[1].id])
+    assert win.canvas.grab().toImage().pixelColor(p).name() != free
+
+
+def test_all_tools_stay_visible_in_a_low_window(win, qtbot):
+    with_plan(win)
+    for h in (600, 900):
+        win.resize(1100, h)
+        QApplication.processEvents()
+        QApplication.processEvents()
+        for a in win.tool_actions.values():
+            w = win.rail.widgetForAction(a)
+            assert w.isVisible() and w.geometry().bottom() <= win.rail.height(), (h, a.text())

@@ -7,9 +7,10 @@ from PySide6.QtCore import Qt
 
 from .. import calc, catalog, coverage, optics, products
 from ..model import Cable, Device, Note, Obstacle, Zone
+from .devices import facts
 from .doc import Doc
 from .render import num
-from .widgets import Form, button, label
+from .widgets import Fold, Form, Levels, button, label
 
 RESOLUTIONS = [(1920, 1080, "2 MP (1920 × 1080)"), (2560, 1440, "4 MP (2560 × 1440)"), (2688, 1520, "4 MP (2688 × 1520)"),
                (2880, 1620, "5 MP (2880 × 1620)"), (2960, 1668, "5 MP (2960 × 1668)"), (3200, 1800, "6 MP (3200 × 1800)"),
@@ -53,7 +54,7 @@ class Inspector(QScrollArea):
         body = QWidget()
         body.setObjectName("side")
         self.box = QVBoxLayout(body)
-        self.box.setContentsMargins(14, 12, 14, 14)
+        self.box.setContentsMargins(16, 16, 16, 16)
         self.box.setSpacing(8)
         sel = self.doc.selected()
         kinds = {type(e) for e in sel}
@@ -69,6 +70,8 @@ class Inspector(QScrollArea):
             row = QHBoxLayout()
             row.addWidget(button("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24)))
             row.addWidget(button("Löschen", self.delete))
+            if len(sel) == 1 and isinstance(sel[0], Device) and catalog.get(sel[0].type).coverage == "camera":
+                row.addWidget(button("Als Vorlage", lambda: self.save_template.emit(sel[0])))
             row.addStretch()
             self.box.addSpacing(6)
             self.box.addLayout(row)
@@ -84,6 +87,12 @@ class Inspector(QScrollArea):
 
     def _section(self, text):
         self.box.addWidget(label(text, "section"))
+
+    def _fold(self, title, hint=None, open_=False) -> QVBoxLayout:
+        f = Fold(title, open_, hint)
+        self.box.addWidget(f)
+        self._refresh.append(f.refresh)
+        return f.box
 
     # --- Projekt und Plan ---
     def _project(self):
@@ -120,10 +129,10 @@ class Inspector(QScrollArea):
             sl.setValue(int(s.dim * 100))
             sl.setAccessibleName("Plan abblenden")
             sl.valueChanged.connect(lambda v: (setattr(s, "dim", v / 100), self.doc.touch()))
-            f.addRow("Abblenden", sl)
+            f.row("Abblenden", sl)
             self.box.addLayout(f)
 
-        self.box.addWidget(label("Bewertung", "heading"))
+        box = self._fold("Bewertung", lambda: catalog.NORMS[st.norm][0], True)
         f = self._form([st])
         old = st.norm
 
@@ -134,21 +143,21 @@ class Inspector(QScrollArea):
         f.choice("Norm", "norm", [(k, v[0]) for k, v in catalog.NORMS.items()], after=norm_changed)
         f.number("Zielhöhe", "target_h", 0, 10, 0.1, 2, "m", tip="Höhe, in der eine Person erfasst werden soll, meist das Gesicht")
         f.check("Nachtansicht", "night", tip="Sichtweite höchstens bis zur IR-Reichweite. Glas spiegelt das IR-Licht und sperrt.")
-        self.box.addLayout(f)
-        self.box.addWidget(label("Technik", "heading"))
+        box.addLayout(f)
+        box = self._fold("Speicher und Kabel", lambda: f"{num(st.retention_days, 0 if st.retention_days % 1 == 0 else 1)} Tage, {st.cable_reserve:.0f} %")
         f = self._form([st])
         f.number("Speicherdauer", "retention_days", 0.5, 365, 1, 1, "Tage",
                  tip="Die deutschen Datenschutzbehörden gehen meist von höchstens 72 Stunden aus.")
         f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
-        self.box.addLayout(f)
-        self.box.addWidget(label("Projekt", "heading"))
+        box.addLayout(f)
+        box = self._fold("Projekt", lambda: p.name, True)
         f = self._form([p])
         f.text("Name", "name")
         f.text("Kunde", "customer")
         f.text("Adresse", "address")
         f.text("Bearbeiter", "author")
         f.long_text("Notiz", "note")
-        self.box.addLayout(f)
+        box.addLayout(f)
 
     # --- Geräte ---
     def _device(self, sel: list[Device]):
@@ -160,9 +169,11 @@ class Inspector(QScrollArea):
         if len(sel) == 1:
             f.text("Kennzeichen", "name")
         f.text("Produkt", "product", tip="Hersteller und Modell")
-        f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
+        camera = same and t.coverage == "camera"
+        if not camera:
+            f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
         self.box.addLayout(f)
-        if same and t.coverage == "camera":
+        if camera:
             self._camera(sel)
         elif same and t.coverage == "sector":
             self._section("Erfassungsbereich")
@@ -172,14 +183,14 @@ class Inspector(QScrollArea):
             f.number("Reichweite", "range_m", 0.5, 200, 1, 1, "m")
             f.check("Bereich anzeigen", "show_area")
             self.box.addLayout(f)
-        self._section("Technik")
+        box = self._fold("Technik und Kosten", lambda: f"{num(d.poe_w, 0 if d.poe_w % 1 == 0 else 1)} W" + (f", {num(d.price, 2)} €" if d.price else ""), not camera)
         f = self._form(sel)
         f.number("Leistung (PoE)", "poe_w", 0, 200, 1, 1, "W")
         if d.type == "switch":
             f.number("PoE-Budget", "poe_budget", 0, 3000, 10, 0, "W")
         f.number("Preis", "price", 0, 99999, 10, 2, "€")
         f.long_text("Notiz", "note")
-        self.box.addLayout(f)
+        box.addLayout(f)
 
     def _camera(self, sel: list[Device]):
         d = sel[0]
@@ -192,37 +203,47 @@ class Inspector(QScrollArea):
 
         prod = products.find(d.product)
         if prod:
-            self.box.addWidget(label(f"{products.FORMS[prod.form]}, {prod.summary}", "muted", True))
+            self.box.addWidget(label(facts(prod, True), "muted", True))
         self.box.addWidget(button("Modell wechseln …" if prod else "Axis-Modell wählen …", self.pick_product.emit),
                            0, Qt.AlignmentFlag.AlignLeft)
-        facts = label("", wrap=True)
-        self.box.addWidget(facts)
+        self._section("Reichweite")
+        bars = Levels()
+        self.box.addWidget(bars)
+        info = label("", "muted", True)
+        self.box.addWidget(info)
 
-        def show_facts():
-            sheet = self.doc.sheet
+        def show_reach():
+            sheet, st = self.doc.sheet, self.doc.project.settings
             cov = self.doc.coverages().get(d.id) if sheet else None
+            rows, text = [], ""
             if not sheet or not sheet.m_per_px:
-                facts.setText("Der Sichtbereich erscheint, sobald der Plan einen Maßstab hat.")
-                return
-            if not cov or cov.visible.is_empty:
-                facts.setText("Kein Ziel in dieser Höhe im Bild. Neigung, Montagehöhe oder IR-Reichweite prüfen.")
-                return
-            lines = [f"Sichtbar ab {num(cov.near)} m bis {num(cov.reach)} m, {cov.visible.area:.0f} m²"]
-            for lev in catalog.levels(self.doc.project.settings.norm):
-                g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens),
-                                    d.height - self.doc.project.settings.target_h)
-                if g > cov.near:
-                    lines.append(f"<span style='color:{lev.color}'>■</span> {lev.name.split(' (')[0]}: bis {num(min(g, cov.reach))} m")
-            if self.doc.project.settings.night and d.ir_m is None:
-                lines.append("IR-Reichweite unbekannt, der Nachtbereich ist deshalb nicht begrenzt.")
-            facts.setText("<br>".join(lines))
-        self._refresh.append(show_facts)
+                text = "Der Sichtbereich erscheint, sobald der Plan einen Maßstab hat."
+            elif not cov or cov.visible.is_empty:
+                text = "Kein Ziel in dieser Höhe im Bild. Neigung, Montagehöhe oder IR-Reichweite prüfen."
+            else:
+                for lev in reversed(catalog.levels(st.norm)):
+                    g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens), d.height - st.target_h)
+                    if g > cov.near:
+                        rows.append((lev.name.split(" (")[0], lev.color, min(g, cov.reach)))
+                text = f"Sichtbar ab {num(cov.near)} m bis {num(cov.reach)} m, {cov.visible.area:.0f} m²"
+                if st.night and d.ir_m is None:
+                    text += "\nIR-Reichweite unbekannt, der Nachtbereich ist deshalb nicht begrenzt."
+            bars.set_rows(rows)
+            bars.setVisible(bool(rows))
+            info.setText(text)
+        self._refresh.append(show_reach)
 
         self._section("Blickfeld")
         f = self._form(sel)
         f.number("Ausrichtung", "bearing", 0, 359.9, 5, 1, "°", tip="0° zeigt im Plan nach oben").setWrapping(True)
         lo, hi = (d.zoom[3], d.zoom[2]) if d.zoom else (1, 360)
         ang = f.number("Öffnungswinkel", "hfov", lo, hi, 1, 1, "°", after=from_angle, tip="Waagerechter Bildwinkel")
+        f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
+        f.check("Sichtbereich anzeigen", "show_area")
+        self.box.addLayout(f)
+
+        box = self._fold("Objektiv und Neigung", lambda: f"{num(d.focal)} mm, {num(tilt.value(), 0)}°")
+        f = self._form(sel)
         lo, hi = (d.zoom[0], d.zoom[1]) if d.zoom else (0.8, 300)
         foc = f.number("Brennweite", "focal", lo, hi, 0.1, 2, "mm", after=from_focal)
         if d.zoom:
@@ -231,10 +252,6 @@ class Inspector(QScrollArea):
             foc.setEnabled(not fixed)
         else:
             f.check("Winkel laut Datenblatt festhalten", "fov_locked", tip="Brennweite und Sensor ändern den Winkel dann nicht mehr")
-        f.number("Reichweite", "range_m", 0, 1000, 1, 1, "m", empty="automatisch",
-                 tip="Automatisch: bis zur niedrigsten Qualitätsstufe")
-        f.number("IR-Reichweite", "ir_m", -1, 500, 5, 0, "m", empty="nicht angegeben",
-                 tip="0 bedeutet keine Beleuchtung. Ohne Angabe zeigt die Nachtansicht die volle Reichweite.")
         f.check("Neigung automatisch", "tilt_auto", tip="Oberer Bildrand trifft das Ende der Reichweite")
         tilt = f.number("Neigung", "tilt", -45, 90, 1, 1, "°", tip="Nach unten, 90° blickt senkrecht nach unten")
 
@@ -247,10 +264,19 @@ class Inspector(QScrollArea):
                 tilt.blockSignals(False)
         self._refresh.append(show_tilt)
         f.number("Schwenkbereich", "pan_range", 0, 360, 10, 0, "°", tip="Nur für PTZ-Kameras, sonst 0")
-        f.check("Sichtbereich anzeigen", "show_area")
-        self.box.addLayout(f)
+        box.addLayout(f)
 
-        self._section("Bild")
+        box = self._fold("Grenzen der Reichweite", lambda: ", ".join(
+            ([f"höchstens {num(d.range_m)} m"] if d.range_m else [])
+            + ["IR unbekannt" if d.ir_m is None else f"IR {num(d.ir_m, 0)} m" if d.ir_m else "ohne IR"]))
+        f = self._form(sel)
+        f.number("Reichweite", "range_m", 0, 1000, 1, 1, "m", empty="automatisch",
+                 tip="Automatisch: bis zur niedrigsten Qualitätsstufe")
+        f.number("IR-Reichweite", "ir_m", -1, 500, 5, 0, "m", empty="nicht angegeben",
+                 tip="0 bedeutet keine Beleuchtung. Ohne Angabe zeigt die Nachtansicht die volle Reichweite.")
+        box.addLayout(f)
+
+        box = self._fold("Bild", lambda: f"{d.res_w} × {d.res_h}")
         f = self._form(sel)
         res = [(w, h, n) for w, h, n in RESOLUTIONS]
         if (d.res_w, d.res_h) not in [(w, h) for w, h, _ in res]:
@@ -258,19 +284,17 @@ class Inspector(QScrollArea):
         f.choice("Auflösung", "resolution", [((w, h), n) for w, h, n in res])
         f.choice("Sensor", "sensor", [(k, f"{k}, {num(v, 2)} mm breit") for k, v in optics.SENSORS.items()], after=from_focal)
         f.choice("Objektiv", "lens", [("rect", "Normal"), ("ftheta", "Fisheye / Panorama")])
-        self.box.addLayout(f)
+        box.addLayout(f)
 
-        self._section("Aufzeichnung")
+        box = self._fold("Aufzeichnung", lambda: f"{d.fps} B/s, {num(calc.bitrate_mbit(d))} Mbit/s")
         f = self._form(sel)
         f.integer("Bildrate", "fps", 1, 120, 5, "B/s")
         f.choice("Codec", "codec", [(k, k) for k in calc.CODECS])
         rate = f.number("Datenrate", "bitrate", 0, 200, 0.5, 1, "Mbit/s", empty="automatisch",
                         tip="Für das ganze Gerät, bei Mehrfachkameras über alle Sensoren")
         f.number("Aufnahmezeit", "record_share", 0, 100, 10, 0, "%", tip="Anteil des Tages, zum Beispiel bei Aufnahme nur nach Bewegung")
-        self.box.addLayout(f)
+        box.addLayout(f)
         self._refresh.append(lambda: rate.setSpecialValueText(f"geschätzt {num(calc.bitrate_mbit(d))} Mbit/s") if d.bitrate is None else None)
-        if len(sel) == 1:
-            self.box.addWidget(button("Als Vorlage speichern", lambda: self.save_template.emit(d)), 0, Qt.AlignmentFlag.AlignLeft)
 
     # --- Übriges ---
     def _obstacle(self, sel):

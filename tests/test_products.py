@@ -72,3 +72,23 @@ def test_unknown_ir_does_not_limit_the_night_view():
     d.ir_m = None
     c = coverage.compute(s, d, Settings(night=True))
     assert c.reach > 40
+
+
+def test_search_by_keyword():
+    s = products.search
+    assert s("4K") and all(p.res == (3840, 2160) for p in s("4K"))
+    assert s("8 MP dome") == s("8mp Kuppel") and all(p.form == "dome" for p in s("8 MP dome"))
+    assert all(p.outdoor for p in s("außen")) and s("außen") == s("Aussen") == s("OUTDOOR")
+    assert all(not p.outdoor for p in s("innen"))
+    assert len(s("außen")) + len(s("innen")) == len(products.all_products())
+    assert all(p.ir != 0 for p in s("Infrarot")) and len(s("ir")) + len(s("ohne IR")) == len(products.all_products())
+    assert {p.form for p in s("Fischauge")} == {"fisheye"}
+    assert {p.form for p in s("schwenkbar")} == {"ptz"}
+    assert all(p.heads > 1 for p in s("Multisensor"))
+    assert all(p.hfov[0] >= 100 for p in s("Weitwinkel")) and all(p.hfov[1] <= 35 for p in s("Tele"))
+    assert all(p.res == (1920, 1080) for p in s("1920 x 1080")) and s("1920 x 1080")
+    assert all(p.poe_class == 4 for p in s("PoE Klasse 4"))
+    assert all(round(p.res[0] * p.res[1] / 1e6) == 2 for p in s("2 MP"))
+    assert all("V" in p.model.split("-")[1] for p in s("Vandalismus"))
+    both = s("außen 4k ir bullet")
+    assert both and all(p.outdoor and p.ir != 0 and p.res[0] == 3840 and p.form == "bullet" for p in both)

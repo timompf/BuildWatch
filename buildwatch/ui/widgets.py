@@ -1,9 +1,10 @@
 """Kleine Bausteine für Formulare."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt
+from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit,
-                               QPushButton, QSpinBox)
+                               QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
 
 
 def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
@@ -11,6 +12,7 @@ def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
     if name:
         w.setObjectName(name)
     w.setWordWrap(wrap)
+    w.setIndent(0)  # sonst rückt Qt gestaltete Überschriften ein
     return w
 
 
@@ -20,6 +22,106 @@ def button(text: str, slot, primary: bool = False) -> QPushButton:
     if primary:
         b.setProperty("primary", True)
     return b
+
+
+class _Head(QPushButton):
+    """Titelzeile eines Abschnitts mit Pfeil am rechten Rand."""
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(self.palette().color(QPalette.ColorRole.PlaceholderText), 1.6, c=Qt.PenCapStyle.RoundCap, j=Qt.PenJoinStyle.RoundJoin))
+        p.translate(self.width() - 8, self.height() / 2 + 1)
+        p.rotate(0 if self.isChecked() else -90)
+        p.drawPolyline([QPointF(-4, -2), QPointF(0, 2), QPointF(4, -2)])
+
+
+class Fold(QWidget):
+    """Abschnitt zum Auf- und Zuklappen. Der Zustand bleibt je Titel gespeichert, `hint` zeigt zugeklappt die Eckwerte."""
+
+    def __init__(self, title: str, open_: bool = False, hint=None):
+        super().__init__()
+        self.title, self.hint = title, hint
+        self.key = f"abschnitt/{title}"
+        self.head = _Head()
+        self.head.setObjectName("fold")
+        self.head.setAccessibleName(title)
+        self.head.setCheckable(True)
+        self.head.setChecked(QSettings().value(self.key, open_, bool))
+        self.head.toggled.connect(self._toggle)
+        self.info = label("", "muted")
+        self.info.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        row = QVBoxLayout(self.head)
+        row.setContentsMargins(90, 2, 18, 0)
+        row.addWidget(self.info)
+        self.info.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.info.setMinimumWidth(1)
+        self.body = QWidget()
+        self.box = QVBoxLayout(self.body)
+        self.box.setContentsMargins(0, 0, 0, 8)
+        self.box.setSpacing(8)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        outer.addWidget(self.head)
+        outer.addWidget(self.body)
+        self.head.setText(title)
+        self.body.setVisible(self.head.isChecked())
+
+    def _toggle(self, on: bool):
+        self.body.setVisible(on)
+        QSettings().setValue(self.key, on)
+        self.refresh()
+
+    def refresh(self):
+        self.info.setText(self.hint() if self.hint and not self.head.isChecked() else "")
+
+
+class Levels(QWidget):
+    """Reichweite je Qualitätsstufe als Balken."""
+    ROW = 22
+
+    def __init__(self):
+        super().__init__()
+        self.rows: list[tuple[str, str, float]] = []
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def set_rows(self, rows):
+        if rows != self.rows:
+            self.rows = rows
+            self.setAccessibleName(", ".join(f"{n} bis {_num(m)} m" for n, _, m in rows))
+            self.updateGeometry()
+            self.update()
+
+    def sizeHint(self):
+        return QSize(120, self.ROW * len(self.rows))
+
+    minimumSizeHint = sizeHint
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        fm = p.fontMetrics()
+        left = max((fm.horizontalAdvance(n) for n, _, _ in self.rows), default=0) + 12
+        right = max((fm.horizontalAdvance(f"{_num(m)} m") for _, _, m in self.rows), default=0) + 10
+        far = max((m for _, _, m in self.rows), default=1)
+        text, line = self.palette().color(QPalette.ColorRole.WindowText), self.palette().color(QPalette.ColorRole.Window)
+        w = max(self.width() - left - right, 10)
+        for i, (name, color, m) in enumerate(self.rows):
+            y = i * self.ROW
+            p.setPen(text)
+            p.drawText(QRectF(0, y, left, self.ROW), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, name)
+            p.drawText(QRectF(self.width() - right, y, right, self.ROW), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, f"{_num(m)} m")
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(line)
+            p.drawRoundedRect(QRectF(left, y + 7, w, 8), 4, 4)
+            p.setBrush(QColor(color))
+            p.drawRoundedRect(QRectF(left, y + 7, max(w * m / far, 8), 8), 4, 4)
+
+
+def _num(v: float) -> str:
+    return f"{v:.1f}".replace(".", ",")
 
 
 class _Quiet:
@@ -73,8 +175,8 @@ class Form(QFormLayout):
         self._sync = []
         self.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        self.setHorizontalSpacing(10)
-        self.setVerticalSpacing(7)
+        self.setHorizontalSpacing(8)
+        self.setVerticalSpacing(8)
         self.setContentsMargins(0, 0, 0, 0)
 
     def _set(self, attr, value, after):
@@ -101,8 +203,15 @@ class Form(QFormLayout):
             self.addRow(w)
         else:
             w.setAccessibleName(title)
-            self.addRow(title, w)
+            self.row(title, w)
         return w
+
+    def row(self, title: str, w: QWidget):
+        """Beschriftung mit fester Breite, damit die Felder aller Abschnitte an einer Kante stehen."""
+        lab = QLabel(title)
+        lab.setMinimumWidth(112)
+        lab.setBuddy(w)
+        self.addRow(lab, w)
 
     def refresh(self):
         for s in self._sync:

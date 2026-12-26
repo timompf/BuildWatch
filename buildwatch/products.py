@@ -78,10 +78,62 @@ def find(name: str) -> Product | None:
     return next((p for p in all_products() if p.name == name), None)
 
 
+_WORDS = {
+    "dome": "kuppel domekamera",
+    "bullet": "bulletkamera röhre",
+    "box": "boxkamera gehäuse kastenkamera",
+    "ptz": "schwenkbar schwenkkamera schwenken neigen speeddome",
+    "fisheye": "fischauge fisheye rundum rundumsicht deckenkamera",
+    "pano": "panoramakamera panorama",
+    "multi": "multisensor mehrfachkamera mehrere sensoren",
+    "modular": "verdeckt versteckt einbau sensoreinheit",
+}
+
+
+def _norm(text: str) -> str:
+    """Schreibweisen angleichen: Groß- und Kleinschreibung, Umlaute, ß, Bindestriche."""
+    text = text.lower().replace("-", "").replace("ß", "ss").replace("×", "x")
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue")):
+        text = text.replace(a, b)
+    return text
+
+
+@cache
+def keywords(p: Product) -> frozenset[str]:
+    """Schlagwörter aus den technischen Daten, nach denen neben dem Namen gesucht werden kann."""
+    w, h = p.res
+    wide, tele = p.hfov
+    k = _WORDS[p.form] + f" {round(w * h / 1e6)}mp {w}x{h} poe poe{p.poe_class} klasse{p.poe_class}"
+    if (w, h) == (3840, 2160):
+        k += " 4k uhd ultrahd 2160p"
+    if (w, h) == (1920, 1080):
+        k += " fullhd fhd hd 1080p"
+    k += " ohneir" if p.ir == 0 else " ir irled infrarot nacht nachtsicht beleuchtung"
+    k += " aussen aussenkamera aussenbereich outdoor wetterfest" if p.outdoor else " innen innenkamera innenbereich indoor"
+    if re.search(r"-[A-Z]*V[A-Z]*\b", p.model):  # V im Zusatz: schlagfestes Gehäuse
+        k += " vandalismus vandalismusschutz schlagfest"
+    if wide >= 100:
+        k += " weitwinkel"
+    if tele <= 35:
+        k += " tele teleobjektiv"
+    k += " festbrennweite" if wide == tele else " zoom varifokal"
+    if p.heads > 1:
+        k += f" {p.heads}fach {p.heads}sensoren"
+    return frozenset(_norm(k).split())
+
+
 def search(text: str) -> list[Product]:
-    words = text.lower().replace("-", "").split()
-    return [p for p in all_products()
-            if all(w in f"{p.name} {FORMS[p.form]}".lower().replace("-", "") for w in words)]
+    """Alle Wörter müssen passen: als Teil von Modell und Bauform oder als Anfang eines Schlagworts."""
+    text = re.sub(r"\b(\d+)\s+(mp|megapixel|mpx?|fach|sensoren)\b", r"\1\2", _norm(text))
+    text = re.sub(r"(\d)(megapixel|mpx)\b", r"\1mp", text)
+    text = re.sub(r"(\d)\s*x\s*(\d)", r"\1x\2", text)
+    text = re.sub(r"\b(ohne|klasse|poe)\s+(ir|\d)\b", r"\1\2", text)
+    words = text.replace(",", " ").replace("°", "").split()
+
+    def match(p, w):
+        # Kurze Angaben wie 4k, 8mp oder ir nur als ganzes Wort, sonst träfe 2mp auch 12mp
+        return w in _norm(f"{p.name} {FORMS[p.form]}") or any(k == w or len(w) > 3 and k.startswith(w) for k in keywords(p))
+    return [p for p in all_products() if all(match(p, w) for w in words)]
 
 
 def apply(p: Product, d: Device) -> Device:
