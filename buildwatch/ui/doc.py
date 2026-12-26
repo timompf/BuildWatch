@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import copy
 import json
-from dataclasses import astuple
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
@@ -11,6 +10,11 @@ from PySide6.QtGui import QImage
 from .. import coverage
 from ..model import Project, Sheet
 from .render import Background
+
+
+# Nur diese Angaben bestimmen den Sichtbereich. Texte dürfen keine Neuberechnung auslösen
+GEOMETRY = ("type", "x", "y", "height", "bearing", "res_w", "res_h", "hfov", "lens", "tilt", "tilt_auto", "range_m",
+            "ir_m", "heads", "pan_range", "zoom")
 
 
 class Doc(QObject):
@@ -31,7 +35,7 @@ class Doc(QObject):
         self.project, self.path = project, path
         self.index = 0
         self.selection: set[str] = set()
-        self._images: dict[str, bytes] = {s.id: s.image for s in project.sheets}
+        self._images: dict[str, bytes] = {i: d for d, i in project.images().values()}
         self._bg: dict = {}
         self._cov: dict = {}
         self.zone_results: list = []
@@ -61,6 +65,36 @@ class Doc(QObject):
         self._images[sheet.id] = sheet.image
         self.index = len(self.project.sheets) - 1
         self.selection = set()
+        self.commit()
+        self._analyse(emit=False)
+        self.replaced.emit()
+        self.selection_changed.emit()
+
+    def add_photo(self, photo) -> None:
+        self.project.photos.append(photo)
+        self._images[photo.id] = photo.image
+        self.touch()
+        self.commit()
+
+    # --- Varianten ---
+    def store_variant(self, name: str) -> None:
+        """Aktuellen Stand ablegen und unter neuem Namen weiterarbeiten."""
+        from ..model import Variant
+        p = self.project
+        p.variants.append(Variant(name=p.variant, sheets=copy.deepcopy(p.sheets)))
+        p.variant = name
+        self.commit()
+        self.changed.emit()
+
+    def use_variant(self, id_: str) -> None:
+        """Mit einer abgelegten Variante tauschen."""
+        p = self.project
+        v = next(v for v in p.variants if v.id == id_)
+        p.sheets, v.sheets = v.sheets, p.sheets
+        p.variant, v.name = v.name, p.variant
+        self.index = max(0, min(self.index, len(p.sheets) - 1))
+        self.selection = set()
+        self._cov = {}
         self.commit()
         self._analyse(emit=False)
         self.replaced.emit()
@@ -118,8 +152,7 @@ class Doc(QObject):
     def _restore(self, state: str) -> None:
         self._state = state
         self.project = Project.from_dict(json.loads(state))
-        for s in self.project.sheets:
-            s.image = self._images.get(s.id)
+        self.project.attach(lambda _, i: self._images.get(i))
         self.index = max(0, min(self.index, len(self.project.sheets) - 1))
         ids = {e.id for e in self.sheet.elements()} if self.sheet else set()
         self.selection &= ids
@@ -165,11 +198,12 @@ class Doc(QObject):
         st = self.project.settings
         env = (sheet.m_per_px, st.norm, st.target_h, st.night,
                repr([(o.kind, o.points, o.height, o.closed, o.solid) for o in sheet.obstacles]),
-               repr([z.points for z in sheet.zones if z.kind == "private" and z.masked]))
+               repr([z.points for z in sheet.zones if z.kind == "private" and z.masked]),
+               repr([(d.x, d.y, d.height, d.hfov, d.bearing, d.range_m) for d in sheet.devices if d.type == "lamp"]) if st.night else "")
         old = self._cov.get(sheet.id, {})
         new = {}
         for d in sheet.devices:
-            key = (env, astuple(d))
+            key = (env, tuple(getattr(d, k) if k != "heads" and k != "zoom" else repr(getattr(d, k)) for k in GEOMETRY))
             hit = old.get(d.id)
             new[d.id] = hit if hit and hit[0] == key else (key, coverage.compute(sheet, d, st))
         self._cov[sheet.id] = new

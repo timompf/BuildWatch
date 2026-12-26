@@ -37,26 +37,37 @@ class Level:
 
 # Farben von fern (kühl) nach nah (warm)
 NORMS: dict[str, tuple[str, list[Level]]] = {
-    "en": ("EN 62676-4 (DORI)", [
+    "iec": ("DIN EN IEC 62676-4:2026", [
+        Level("Überblicken", 20, "#6C7FD8", "Anwesenheit oder Bewegung feststellen"),
+        Level("Umreißen", 40, "#2F7FD1", "Form und Bewegungsrichtung erkennen"),
+        Level("Verfolgen", 80, "#16A394", "Personen, Fahrzeuge und Tiere unterscheiden"),
+        Level("Wahrnehmen", 125, "#7DB83A", "Handlungen und Bewegungen nachvollziehen"),
+        Level("Feststellen", 250, "#EFB118", "Personentyp oder Fahrzeugart bestimmen"),
+        Level("Ermessen", 500, "#E8772E", "Bekannte Personen oder Kennzeichen bestätigen"),
+        Level("Begutachten", 1500, "#C22B4B", "Identität mit höchster Detailtiefe beurteilen"),
+    ]),
+    "en": ("DIN EN 62676-4:2016 (zurückgezogen)", [
         Level("Detektieren", 25, "#2F7FD1", "Person ist vorhanden"),
         Level("Beobachten", 62.5, "#16A394", "Kleidung und Verhalten erkennbar"),
         Level("Erkennen", 125, "#EFB118", "Bekannte Person wird wiedererkannt"),
         Level("Identifizieren", 250, "#D9402B", "Unbekannte Person ist identifizierbar"),
     ]),
-    "iec": ("IEC 62676-4:2025", [
-        Level("Übersicht (Overview)", 20, "#6C7FD8", "Bewegung sichtbar"),
-        Level("Umriss (Outline)", 40, "#2F7FD1", "Grobe Form sichtbar"),
-        Level("Unterscheiden (Discern)", 80, "#16A394", "Art des Objekts erkennbar"),
-        Level("Wahrnehmen (Perceive)", 125, "#7DB83A", "Haltung und Verhalten erkennbar"),
-        Level("Charakterisieren (Characterise)", 250, "#EFB118", "Merkmale einer Person erkennbar"),
-        Level("Bestätigen (Validate)", 500, "#E8772E", "Gesichtsvergleich möglich"),
-        Level("Untersuchen (Scrutinise)", 1500, "#C22B4B", "Feinste Merkmale erkennbar"),
-    ]),
 }
 
 
 def levels(norm: str) -> list[Level]:
-    return NORMS.get(norm, NORMS["en"])[1]
+    return NORMS.get(norm, NORMS["iec"])[1]
+
+
+def level_for(norm: str, px_m: float) -> Level | None:
+    """Höchste Stufe, die mit dieser Pixeldichte erreicht ist."""
+    return next((v for v in reversed(levels(norm)) if px_m >= v.px_m * 0.999), None)
+
+
+def goal_level(norm: str, px_m: float) -> Level:
+    """Stufe zu einer Anforderung, bei einer anderen Norm die nächststrengere."""
+    lv = levels(norm)
+    return next((v for v in lv if v.px_m >= px_m * 0.999), lv[-1])
 
 
 def change_norm(project: Project, old: str, new: str) -> None:
@@ -88,8 +99,13 @@ _T = [
     DeviceType("cam_door", "Türstation mit Kamera", "video", "TS", "door", "camera",
                {"res_w": 1920, "res_h": 1080, "height": 1.4, "tilt": 0.0, "tilt_auto": False,
                 "hfov": 104.0, "focal": 2.2, "ir_m": 5.0, "poe_w": 7.0}),
-    DeviceType("nvr", "Rekorder (NVR)", "net", "NVR", "nvr", defaults={"height": 1.0}),
-    DeviceType("switch", "PoE-Switch", "net", "SW", "switch", defaults={"height": 1.0, "poe_budget": 120.0}),
+    DeviceType("nvr", "Rekorder (NVR)", "net", "NVR", "nvr", defaults={"height": 1.0, "channels": 16, "disks": 1, "disk_tb": 8.0, "mains_w": 40.0}),
+    DeviceType("switch", "PoE-Switch", "net", "SW", "switch",
+               defaults={"height": 1.0, "poe_budget": 120.0, "ports": 8, "mains_w": 15.0}),
+    DeviceType("ups", "USV", "net", "USV", "ups", defaults={"height": 0.5, "ups_wh": 400.0}),
+    DeviceType("rack", "Netzwerkschrank", "net", "NS", "rack", defaults={"height": 1.0}),
+    DeviceType("patch", "Patchfeld", "net", "PF", "patch", defaults={"height": 1.2, "ports": 24}),
+    DeviceType("lamp", "Leuchte", "net", "L", "lamp", "sector", {"hfov": 360.0, "range_m": 8.0, "height": 3.5}),
     DeviceType("monitor", "Monitor", "net", "MO", "monitor", defaults={"height": 1.5}),
     DeviceType("ap", "WLAN-Zugangspunkt", "net", "AP", "ap", defaults={"height": 2.8, "poe_w": 13.0}),
     DeviceType("panel", "Alarmzentrale", "intrusion", "AZ", "panel", defaults={"height": 1.5}),
@@ -134,3 +150,12 @@ def next_name(project: Project, key: str) -> str:
     used = [int(m[1]) for s in project.sheets for d in s.devices
             if (m := re.fullmatch(re.escape(prefix) + r"(\d+)", d.name))]
     return f"{prefix}{max(used, default=0) + 1:02d}"
+
+
+RAID = ("ohne", "RAID 1", "RAID 5", "RAID 6", "RAID 10")
+REC_MODES = {"dauer": "Dauerhaft", "ereignis": "Bei Ereignis", "live": "Nur Livebild"}
+PHOTO_KINDS = {"tag": "Referenzbild Tag", "nacht": "Referenzbild Nacht", "ort": "Montageort"}
+
+
+def is_camera(d: Device) -> bool:
+    return get(d.type).coverage == "camera"

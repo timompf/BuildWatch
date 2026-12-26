@@ -1,6 +1,7 @@
 """Datenmodell. Positionen in Bildpixeln, Höhen und Längen in Metern."""
 from __future__ import annotations
 
+import copy
 import uuid
 from dataclasses import dataclass, field, fields
 
@@ -29,6 +30,14 @@ def _checked(name: str, v, kind: str):
         return _path(v)
     if name == "holes":
         return [_path(h) for h in v]
+    if kind == "list[str]":
+        if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+            raise ValueError(f"{name}: {v!r}")
+        return list(v)
+    if kind == "dict":
+        if not isinstance(v, dict):
+            raise ValueError(f"{name}: {v!r}")
+        return copy.deepcopy(v)
     if kind.startswith("list"):
         return [_num(x) for x in v]
     if kind.startswith("float"):
@@ -54,6 +63,8 @@ class _Base:
                 v = [e.to_dict() for e in v]
             elif f.name == "points":
                 v = [[round(x, 3), round(y, 3)] for x, y in v]
+            elif isinstance(v, (dict, list)):
+                v = copy.deepcopy(v)
             elif hasattr(v, "to_dict"):
                 v = v.to_dict()
             out[f.name] = v
@@ -115,6 +126,44 @@ class Device(_Base):
     # Technik
     poe_w: float = 0.0
     poe_budget: float = 0.0
+    mains_w: float = 0.0  # Aufnahme am Stromnetz ohne die gespeisten PoE-Geräte
+    ports: int = 0  # Anschlüsse eines Switches oder Rekorders, 0 = keine Angabe
+    switch: str = ""  # ID des Geräts, an dem dieses angeschlossen ist
+    port: int = 0
+    recorder: str = ""  # ID des Rekorders
+    ups: str = ""  # ID der USV
+    # Rekorder und USV
+    channels: int = 0
+    disk_tb: float = 0.0  # je Festplatte
+    disks: int = 0
+    raid: str = "ohne"
+    max_mbit: float = 0.0
+    ups_wh: float = 0.0
+    ups_min: float = 0.0  # geforderte Laufzeit
+    # Aufgabe der Kamera
+    area: str = ""  # Überwachter Bereich
+    purpose: str = ""
+    interest: str = ""  # Anlass, berechtigtes Interesse
+    goal: float | None = None  # geforderte px/m
+    goal_dist: float = 0.0  # Abstand, in dem sie gelten, 0 = nicht festgelegt
+    rec_mode: str = "dauer"  # dauer | ereignis | live
+    retention_days: float | None = None  # None = Vorgabe des Projekts
+    retention_reason: str = ""
+    audio: bool = False
+    light: str = ""  # Lichtverhältnisse am Standort
+    # Kennzeichenerfassung
+    lpr: bool = False
+    lpr_dist: float = 10.0
+    lpr_angle: float = 10.0  # Winkel zwischen Blickrichtung und Fahrtrichtung
+    lpr_speed: float = 30.0  # km/h
+    lpr_rows: int = 1  # Zeilen des Kennzeichens
+    # Ausführung
+    mount: str = ""  # Montageort und Untergrund
+    accessories: list[str] = field(default_factory=list)
+    serial: str = ""
+    ip: str = ""
+    mac: str = ""
+    firmware: str = ""
 
     @property
     def resolution(self) -> tuple[int, int]:
@@ -159,6 +208,9 @@ class Cable(_Base):
     name: str = ""
     points: list[Point] = field(default_factory=list)
     extra_m: float = 0.0  # Höhenunterschiede, Einführungen
+    start: str = ""  # ID des Geräts am Anfang
+    end: str = ""
+    route: str = ""  # Verlegeart, Brandabschnitte
     id: str = field(default_factory=new_id)
 
 
@@ -184,6 +236,7 @@ class Sheet(_Base):
     geo: list | None = None  # [x, y, Mercator-Meter je Pixel] bei Karten
     dim: float = 0.0  # Plan abblenden, 0..0.9
     gray: bool = False
+    north: float = 0.0  # Richtung von Norden im Plan, Grad im Uhrzeigersinn von oben
     devices: list[Device] = field(default_factory=list)
     obstacles: list[Obstacle] = field(default_factory=list)
     zones: list[Zone] = field(default_factory=list)
@@ -212,11 +265,42 @@ class Sheet(_Base):
 
 @dataclass
 class Settings(_Base):
-    norm: str = "en"
+    norm: str = "iec"
     target_h: float = 1.6
     night: bool = False
     retention_days: float = 3.0
     cable_reserve: float = 10.0  # %
+
+
+@dataclass
+class Photo(_Base):
+    """Foto oder Referenzbild. Ohne Gerät gehört es zur Begehung."""
+    id: str = field(default_factory=new_id)
+    device: str = ""
+    kind: str = "ort"  # tag | nacht | ort
+    caption: str = ""
+    image: bytes | None = None
+    image_ext: str = "jpg"
+
+    _skip = ("image",)
+
+
+@dataclass
+class Revision(_Base):
+    index: str = "A"
+    date: str = ""
+    text: str = ""
+    author: str = ""
+
+
+@dataclass
+class Variant(_Base):
+    """Abgelegter Planungsstand. Planbilder werden über die Plan-ID geteilt."""
+    id: str = field(default_factory=new_id)
+    name: str = "Variante"
+    sheets: list[Sheet] = field(default_factory=list)
+
+    _lists = {"sheets": Sheet}
 
 
 @dataclass
@@ -226,10 +310,41 @@ class Project(_Base):
     address: str = ""
     author: str = ""
     note: str = ""
+    number: str = ""
     settings: Settings = field(default_factory=Settings)
     sheets: list[Sheet] = field(default_factory=list)
+    photos: list[Photo] = field(default_factory=list)
+    revisions: list[Revision] = field(default_factory=list)
+    variant: str = "Variante A"  # Name des aktuellen Stands
+    variants: list[Variant] = field(default_factory=list)
+    prices: dict = field(default_factory=dict)  # Zubehör und Kabel: Bezeichnung -> €
+    docs: dict = field(default_factory=dict)  # Angaben und Aufbau der Dokumente, siehe docs/
 
-    _lists = {"sheets": Sheet}
+    _lists = {"sheets": Sheet, "photos": Photo, "revisions": Revision, "variants": Variant}
+
+    def devices(self):
+        for s in self.sheets:
+            yield from s.devices
+
+    def device(self, id_: str) -> Device | None:
+        return next((d for d in self.devices() if d.id == id_), None) if id_ else None
+
+    def images(self) -> dict[str, tuple[bytes | None, str]]:
+        """Alle Bilder: Pfad in der Projektdatei -> (Daten, Objekt-ID)."""
+        out = {}
+        for s in [*self.sheets, *(s for v in self.variants for s in v.sheets)]:
+            if s.image or s.id not in {i for _, i in out.values()}:
+                out[f"plan/{s.id}.{s.image_ext}"] = s.image, s.id
+        for f in self.photos:
+            out[f"foto/{f.id}.{f.image_ext}"] = f.image, f.id
+        return out
+
+    def attach(self, get) -> None:
+        """Bilddaten einsetzen. `get(pfad, id)` liefert sie oder None."""
+        for s in [*self.sheets, *(s for v in self.variants for s in v.sheets)]:
+            s.image = get(f"plan/{s.id}.{s.image_ext}", s.id)
+        for f in self.photos:
+            f.image = get(f"foto/{f.id}.{f.image_ext}", f.id)
 
     @classmethod
     def from_dict(cls, d: dict):

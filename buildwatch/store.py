@@ -28,9 +28,9 @@ def save(project: Project, path, _version: int = FORMAT) -> None:
     try:
         with os.fdopen(fd, "wb") as f, zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr(MAIN, data)
-            for s in project.sheets:
-                if s.image:
-                    z.writestr(zipfile.ZipInfo(f"plan/{s.id}.{s.image_ext}"), s.image)
+            for name, (image, _) in project.images().items():
+                if image:
+                    z.writestr(zipfile.ZipInfo(name), image)
         try:
             os.chmod(tmp, path.stat().st_mode & 0o777 if path.exists() else 0o644)
         except OSError:  # nicht jeder Datenträger kennt Rechte
@@ -56,10 +56,8 @@ def load(path) -> Project:
                 raise StoreError("Die Datei stammt aus einer neueren Version von BuildWatch.")
             p = Project.from_dict(data["projekt"])
             names = set(z.namelist())
-            for s in p.sheets:
-                n = f"plan/{s.id}.{s.image_ext}"
-                if n in names:
-                    s.image = z.read(n)
+            data = {n: z.read(n) for n in p.images() if n in names}
+            p.attach(lambda n, _: data.get(n))
             return p
     except StoreError:
         raise

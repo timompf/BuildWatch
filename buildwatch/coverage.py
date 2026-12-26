@@ -193,6 +193,11 @@ def compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
                     near=parts[0].near, reach=parts[0].reach, tilt=parts[0].tilt)
 
 
+def _lit(sheet: Sheet, st: Settings):
+    """Von eingezeichneten Leuchten erhellte Fläche."""
+    return unary_union([c.visible for d in sheet.devices if d.type == "lamp" and (c := _compute(sheet, d, st))] or [EMPTY])
+
+
 def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | None = None) -> Coverage | None:
     mpp = sheet.m_per_px
     kind = catalog.get(d.type).coverage
@@ -216,8 +221,11 @@ def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | No
             if d.tilt_auto:
                 tilt = optics.auto_tilt(h, t, v, reach)
             limits = optics.vertical_limits(h, t, tilt, v)
+        lamps = _lit(sheet, st) if st.night and d.ir_m is not None else None
         if st.night and d.ir_m is not None:  # erst nach der Neigung, die Kamera bewegt sich nachts nicht
-            reach = min(reach, ground(d.ir_m, dh))
+            ir = min(reach, ground(d.ir_m, dh))
+            if lamps is None or lamps.is_empty:
+                reach, lamps = ir, None
         if limits is None or reach <= 0:
             return Coverage(bands=[EMPTY] * len(lv), tilt=tilt)
         near, reach = limits[0], min(limits[1], reach)
@@ -233,7 +241,15 @@ def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | No
     def lit(p):
         return p.difference(shade) if shade is not None and not p.is_empty else p
 
+    dark = None  # nachts zählt, was IR oder eine Leuchte erhellt
+    if kind == "camera" and lamps is not None:
+        dark = unary_union([lamps, Point(x, y).buffer(ir, quad_segs=48)]) if ir > 0 else lamps
+
     visible = lit(sector(x, y, d.bearing, d.hfov, near, reach))
+    if dark is not None:
+        visible = visible.intersection(dark)
+        far = shapely.hausdorff_distance(Point(x, y), visible) if not visible.is_empty else 0.0
+        reach = min(reach, float(far))
     cov = Coverage(visible=visible, near=near, reach=reach, tilt=tilt)
     if kind == "camera":
         discs = [Point(x, y).buffer(r, quad_segs=48) if r > 0 else EMPTY for r in radii] + [EMPTY]

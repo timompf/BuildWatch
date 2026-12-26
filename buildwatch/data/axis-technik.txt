@@ -1,0 +1,25 @@
+# Axis-Rekorder und Switches. Quelle: Datenblätter und Produktvergleichstabellen auf axis.com, abgerufen am 26.12.2026.
+# Leistung am Netz: höchste Aufnahme ohne die angeschlossenen Geräte. ? = nicht geprüft, dann bleibt der bisherige Wert.
+# Art|Name|Kanäle|Mbit/s|Festplatten|TB je Platte|RAID ab Werk|PoE-Anschlüsse|PoE-Budget W|Netz W|RAID möglich
+nvr|Axis S4000 8 TB|16|256|4|2|RAID 5|0|0|30|ohne,RAID 1,RAID 5,RAID 6,RAID 10
+nvr|Axis S4000 16 TB|16|256|4|4|RAID 5|0|0|32|ohne,RAID 1,RAID 5,RAID 6,RAID 10
+nvr|Axis S4000 32 TB|16|256|4|8|RAID 5|0|0|37|ohne,RAID 1,RAID 5,RAID 6,RAID 10
+nvr|Axis S3016 8 TB|16|256|4|2|RAID 5|16|305|37|ohne,RAID 1,RAID 5,RAID 6,RAID 10
+nvr|Axis S3016 16 TB|16|256|4|4|RAID 5|16|305|41|ohne,RAID 1,RAID 5,RAID 6,RAID 10
+nvr|Axis S3016 32 TB|16|256|4|8|RAID 5|16|305|49|ohne,RAID 1,RAID 5,RAID 6,RAID 10
+nvr|Axis S3008 Mk II 2 TB|8|160|1|2|ohne|8|124|?|ohne
+nvr|Axis S3008 Mk II 4 TB|8|160|1|4|ohne|8|124|?|ohne
+nvr|Axis S3008 Mk II 8 TB|8|160|1|8|ohne|8|124|?|ohne
+nvr|Axis S2224 Mk II|24|384|2|6|ohne|24|260|130|ohne,RAID 1
+nvr|Axis S2216 Mk II|16|256|2|4|ohne|16|260|130|ohne,RAID 1
+nvr|Axis S2212 Mk II|12|192|1|6|ohne|12|135|95|ohne
+nvr|Axis S2208 Mk II|8|128|1|4|ohne|8|135|95|ohne
+nvr|Axis S2108|8|128|1|2|ohne|8|105|30|ohne
+switch|Axis T8524|0|0|0|0|ohne|24|370|?|
+switch|Axis T8516|0|0|0|0|ohne|16|240|?|
+switch|Axis T8508|0|0|0|0|ohne|8|130|?|
+switch|Axis T8504-E|0|0|0|0|ohne|4|150|?|
+switch|Axis T8504-R|0|0|0|0|ohne|4|240|?|
+switch|Axis D8248|0|0|0|0|ohne|48|740|?|
+switch|Axis D8208-R|0|0|0|0|ohne|8|480|?|
+switch|Axis D8004|0|0|0|0|ohne|4|60|?|
