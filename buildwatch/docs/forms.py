@@ -24,6 +24,7 @@ class F:
     cols: tuple = ()  # table: (Schlüssel, Titel, Breite, Auswahl)
     default: object = None
     when: Callable | None = None  # (Werte) -> bool, sonst entfällt das Feld ganz
+    quiet: bool = False  # nur Eingabe, der Wert steht in einer berechneten Tabelle
     blank_rows: int = 3  # leere Zeilen einer Pflichttabelle ohne Einträge
 
 
@@ -381,7 +382,7 @@ DOCUMENTS: tuple[Document, ...] = (
         Section("k_material", "Material", (F("auto.preise", "Material mit Preisen", "auto"),)),
         Section("k_arbeit", "Arbeit und Nebenkosten", (F("intern.arbeit", "Arbeit und Nebenkosten", "table", cols=(
             ("was", "Leistung", 46, ()), ("menge", "Menge", 14, ()), ("einheit", "Einheit", 14, ("h", "Stück", "pauschal", "km")), ("preis", "€ je Einheit", 14, ()))),)),
-        Section("k_summe", "Summe", (F("auto.summe", "Summe", "auto"), F("intern.aufschlag", "Aufschlag auf Material (%)"), F("intern.mwst", "Umsatzsteuer (%)", default="19"))),
+        Section("k_summe", "Summe", (F("auto.summe", "Summe", "auto"), F("intern.aufschlag", quiet=True, label="Aufschlag auf Material (%)"), F("intern.mwst", quiet=True, label="Umsatzsteuer (%)", default="19"))),
     )),
     Document("varianten", "Variantenvergleich", "Intern", internal=True, basis="Vergleich der abgelegten Planungsstände", sections=(
         Section("v_vergleich", "Vergleich", (F("auto.varianten", "Vergleich", "auto"),)),

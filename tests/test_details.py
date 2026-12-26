@@ -142,7 +142,10 @@ def test_rack_plan_has_all_icons(win):
 
 def test_everything_fits_the_smallest_window(win, qtbot):
     from PySide6.QtWidgets import QToolBar
+    from buildwatch.ui import theme
     from buildwatch.ui.widgets import Fold
+    theme.load_fonts()
+    win._style()
     s = planned(win)
     win.resize(win.minimumSize())
     qtbot.wait(50)

@@ -73,7 +73,7 @@ def _goal(book, d) -> tuple[str, str]:
     if d.goal is None:
         return "", ""
     lev = catalog.goal_level(book.p.settings.norm, d.goal)
-    return lev.name, f"{_num(d.goal)} px/m" + (f" in {_num(d.goal_dist)} m" if d.goal_dist else "")
+    return lev.name, f"{_num(d.goal)}\u00a0px/m" + (f" in {_num(d.goal_dist)}\u00a0m" if d.goal_dist else "")
 
 
 def _tasks(book, ctx):

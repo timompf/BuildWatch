@@ -280,7 +280,7 @@ def variant_facts(p: Project, sheets: list[Sheet], zones=None) -> list[tuple[str
     out = [("Kameras", str(s.cameras)), ("Weitere Geräte", str(sum(s.counts.values()) - s.cameras)),
            ("Datenrate", f"{_num(s.bitrate)} Mbit/s"), ("Speicher", f"{_num(s.storage_tb, 2)} TB"),
            ("PoE-Leistung", f"{_num(s.poe_w)} W"), ("Kabel", f"{sum(s.cable_m.values()):.0f} m"),
-           ("Material", f"{sum(x.total for x in bom(q)):.2f} €".replace(".", ","))]
+           ("Material", f"{sum(x.total for x in bom(q)):,.2f} €".translate(str.maketrans(",.", ".,")))]
     if zones is not None:
         watch = [r for z, r in zones if z.kind == "watch"]
         private = [r for z, r in zones if z.kind == "private"]

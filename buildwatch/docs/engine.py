@@ -288,7 +288,7 @@ class Book:
                     body.append(Pairs(pairs[:]))
                     pairs.clear()
             for f in s.fields:
-                if not self.applies(f, ctx.run) or f.key in a["aus"] and not f.must:
+                if f.quiet or not self.applies(f, ctx.run) or f.key in a["aus"] and not f.must:
                     continue
                 mark = self._key(f.key, ctx.run)
                 if ctx.bundle and f.kind != "sign" and mark in ctx.printed:

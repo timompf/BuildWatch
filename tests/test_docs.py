@@ -220,6 +220,7 @@ def test_costs():
     b.values["intern.aufschlag"] = "10"
     t = text(b.blocks(forms.BY_KEY["kalkulation"]))
     assert "1.045,00 €" in t and "1.243,55 €" in t
+    assert t.count("Umsatzsteuer") == 1 and t.count("Aufschlag") == 1
     assert auto.parse("1.234,5") == 1234.5 and auto.parse("abc") == 0 and auto.parse("nan") == 0
 
 
