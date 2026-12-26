@@ -1,5 +1,6 @@
 #!/bin/bash
 # Baut BuildWatch.flatpak. Braucht flatpak, ostree und Python 3.13 mit pip (PYTHON=...).
+# Für dwg2dxf zusätzlich gcc, make und curl.
 # Die Laufzeit org.freedesktop.Platform//25.08 muss zum Bauen nicht installiert sein.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(dirname "$here")
@@ -23,6 +24,10 @@ install -Dm644 "$root/buildwatch/data/icon.svg" "$share/icons/hicolor/scalable/a
 for s in 64 128 256; do
   install -Dm644 "$root/icons/buildwatch/linux/hicolor/${s}x$s/apps/buildwatch.png" "$share/icons/hicolor/${s}x$s/apps/$id.png"
 done
+"$here/libredwg.sh" "$root/.libredwg"
+install -Dm755 "$root/.libredwg/dwg2dxf" "$t/files/bin/dwg2dxf"
+install -Dm644 "$root/.libredwg/COPYING" "$share/licenses/libredwg/COPYING"
+echo "GNU LibreDWG 0.13.3, unverändert. Quelltext: https://github.com/LibreDWG/libredwg/releases/download/0.13.3/libredwg-0.13.3.tar.xz" > "$share/licenses/libredwg/QUELLE"
 mkdir -p "$t/export/share"
 # Exec bleibt wie es ist: den Aufruf über "flatpak run" setzt Flatpak beim Installieren ein
 cp -r "$share/applications" "$share/icons" "$share/mime" "$share/metainfo" "$t/export/share/"

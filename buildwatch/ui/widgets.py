@@ -203,6 +203,7 @@ class Form(QFormLayout):
             self.addRow(w)
         else:
             w.setAccessibleName(title)
+            w.setMinimumWidth(90)  # lange Hinweise im Feld sollen die Seitenleiste nicht verbreitern
             self.row(title, w)
         return w
 

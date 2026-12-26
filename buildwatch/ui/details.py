@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon, QImage, QImageReader, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
-                               QListWidgetItem, QMenu, QMessageBox, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout)
+                               QListWidgetItem, QMenu, QMessageBox, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from .. import calc, catalog, hardware, importer, products
 from ..calc import _num, days_text
@@ -76,27 +76,27 @@ def recording(i, box: QVBoxLayout, sel: list[Device]):
     f.text("Begründung", "retention_reason", tip="Nötig über 72 Stunden")
     f.check("Tonaufnahme", "audio", tip="In aller Regel unzulässig (§ 201 StGB)")
     box.addLayout(f)
-    i._refresh.append(lambda: days.setSpecialValueText(f"wie Projekt, {days_text(p.settings.retention_days)}"))
+    i._refresh.append(lambda: days.setSpecialValueText(f"Projekt, {days_text(p.settings.retention_days)}"))
     box.addWidget(_result(i, lambda: ("Über 72 Stunden braucht eine Begründung.", False) if calc.retention(p, d) > 3 and not d.retention_reason.strip()
                           else ("Tonaufnahme ist in aller Regel unzulässig.", False) if d.audio else (f"Bedarf {_num(calc.storage_tb(p, d), 2)} TB", True)))
 
 
 def lpr(i, sel):
     d = sel[0]
-    box = i._fold("Kennzeichen", lambda: "aus" if not d.lpr else f"{calc.plate(d).px:.0f} px in {_num(d.lpr_dist)} m")
+    box = i._fold("Kfz-Kennzeichen", lambda: "aus" if not d.lpr else f"{calc.plate(d).px:.0f} px in {_num(d.lpr_dist)} m")
     f = i._form(sel)
     f.check("Kennzeichen erfassen", "lpr")
     f.number("Entfernung", "lpr_dist", 1, 200, 1, 1, "m", tip="Von der Kamera bis zum Kennzeichen")
     f.number("Seitlicher Winkel", "lpr_angle", 0, 89, 5, 0, "°", tip="Zwischen Blickrichtung und Fahrtrichtung")
     f.number("Geschwindigkeit", "lpr_speed", 1, 250, 5, 0, "km/h")
-    f.choice("Kennzeichen", "lpr_rows", [(1, "Einzeilig, 52 cm"), (2, "Zweizeilig, z. B. Motorrad")])
+    f.choice("Bauart", "lpr_rows", [(1, "Einzeilig, 52 cm"), (2, "Zweizeilig, z. B. Motorrad")])
     box.addLayout(f)
 
     def check():
         if not d.lpr:
             return "", True
         x = calc.plate(d)
-        t = f"{x.px:.0f} px breit, nötig {x.need}. Winkel {x.angle:.0f}°. Belichtung höchstens 1/{1 / x.shutter:.0f} s."
+        t = ("" if x.px < x.need else f"{x.px:.0f} px breit, nötig {x.need}. ") + f"Winkel {x.angle:.0f}°. Belichtung höchstens 1/{1 / x.shutter:.0f} s."
         return "\n".join([t, *x.problems]), not x.problems
     box.addWidget(_result(i, check))
 
@@ -143,7 +143,7 @@ def site(i, sel):
 
 def accessories(i, sel):
     d = sel[0]
-    box = i._fold("Zubehör", lambda: f"{len(d.accessories)} Teile" if d.accessories else "keins")
+    box = i._fold("Zubehör", lambda: "1 Teil" if len(d.accessories) == 1 else f"{len(d.accessories)} Teile" if d.accessories else "keins")
     lst = label("", wrap=True)
     box.addWidget(lst)
     i._refresh.append(lambda: (lst.setText("\n".join(d.accessories)), lst.setVisible(bool(d.accessories))))
@@ -312,15 +312,22 @@ def photos(i, d: Device | None):
     row = QHBoxLayout()
     b = QToolButton()
     b.setText("Hinzufügen")
+    b.setProperty("box", True)
     m = QMenu(b)
     for k, t in kinds.items():
         m.addAction(t + " …", lambda k=k: add(k))
     b.setMenu(m)
     b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
     row.addWidget(b)
-    row.addWidget(button("Beschriften", rename)), row.addWidget(button("Entfernen", drop))
     row.addStretch()
     box.addLayout(row)
+    more = QWidget()
+    row = QHBoxLayout(more)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.addWidget(button("Beschriften …", rename)), row.addWidget(button("Entfernen", drop))
+    row.addStretch()
+    box.addWidget(more)
+    i._refresh.append(lambda: more.setVisible(bool(own())))
     lst.itemDoubleClicked.connect(lambda _: rename())
 
 
@@ -331,6 +338,7 @@ def hardware_box(i, sel):
         row = QHBoxLayout()
         b = QToolButton()
         b.setText("Axis-Modell wählen")
+        b.setProperty("box", True)
         m = QMenu(b)
         for h in hardware.all_hardware():
             if h.kind == d.type:
@@ -421,7 +429,7 @@ def assign(i, hub: Device, attr: str, fits):
             set_members(ds, hub, attr, on)
             i.doc.touch()
             i.doc.commit()
-    i.box.addWidget(button("Geräte zuordnen …", choose), 0, Qt.AlignmentFlag.AlignLeft)
+    i.box.addWidget(button("Kameras zuordnen …" if attr == "recorder" else "Geräte zuordnen …", choose), 0, Qt.AlignmentFlag.AlignLeft)
 
 
 def set_members(ds, hub, attr, on: set[str]):

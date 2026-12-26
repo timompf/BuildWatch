@@ -395,6 +395,7 @@ class DocWindow(QWidget):
         row.addWidget(self.blank)
         self.layout_btn = QToolButton()
         self.layout_btn.setText("Aufbau")
+        self.layout_btn.setProperty("box", True)
         self.layout_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.layout_menu = QMenu(self)
         self.layout_menu.aboutToShow.connect(self._fill_layouts)

@@ -138,3 +138,21 @@ def test_rack_plan_has_all_icons(win):
     for key in ("ups", "rack", "patch", "lamp", "unknown"):
         img[key] = icons.device_icon(key).pixmap(60, 60).toImage()
     assert len({bytes(i.constBits()) for i in img.values()}) == 5
+
+
+def test_everything_fits_the_smallest_window(win, qtbot):
+    from PySide6.QtWidgets import QToolBar
+    from buildwatch.ui.widgets import Fold
+    s = planned(win)
+    win.resize(win.minimumSize())
+    qtbot.wait(50)
+    bar = next(b for b in win.findChildren(QToolBar) if b.objectName() == "bar")
+    assert all(bar.widgetForAction(a).isVisible() for a in bar.actions())
+    for ids in ([], [s.devices[0].id], [s.devices[1].id], [s.devices[2].id], [s.devices[3].id]):
+        win.doc.select(ids)
+        for f in win.inspector.widget().findChildren(Fold):
+            f.head.setChecked(True)
+        qtbot.wait(20)
+        body = win.inspector.widget()
+        wide = [(type(w).__name__, getattr(w, "title", ""), w.minimumSizeHint().width()) for w in body.findChildren(object) if hasattr(w, "minimumSizeHint") and w.isVisible() and w.minimumSizeHint().width() > 298]
+        assert body.minimumSizeHint().width() <= win.inspector.viewport().width(), wide

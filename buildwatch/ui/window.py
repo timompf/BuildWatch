@@ -227,6 +227,12 @@ class MainWindow(QMainWindow):
             self._fit_rail()
         return False
 
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        s = Qt.ToolButtonStyle
+        for b in self._compact:  # sonst verschwindet die Ausgabe am rechten Rand
+            b.setToolButtonStyle(s.ToolButtonTextBesideIcon if self.width() >= 1100 else s.ToolButtonIconOnly)
+
     def _fit_rail(self):
         """In niedrigen Fenstern nur Symbole, damit alle Werkzeuge sichtbar bleiben."""
         s = Qt.ToolButtonStyle
@@ -393,6 +399,7 @@ class MainWindow(QMainWindow):
         a_pdf.on_accent = True
         bar.addAction(a_pdf)
         bar.widgetForAction(a_pdf).setObjectName("primaryTool")
+        self._compact = [bar.widgetForAction(a) for a in (a_open, a_save, self.a_night, layers)]
 
         self.tool_actions = {}
         group = QActionGroup(self)
@@ -1095,7 +1102,9 @@ class MainWindow(QMainWindow):
     def about(self):
         QMessageBox.about(self, f"Über {APP_NAME}", f"<b>{APP_NAME} {__version__}</b><p>Planung von Videoanlagen und weiterer Sicherheitstechnik."
                           "<p>Karten: © OpenStreetMap-Mitwirkende, © GeoBasis-DE / BKG und die Vermessungsverwaltungen der Länder."
-                          "<br>Schrift Barlow (OFL), Qt für Python (LGPL), OpenCV, Tesseract, Shapely, PDFium."
+                          "<br>Schrift Barlow (OFL), Qt für Python (LGPL), OpenCV, Tesseract, Shapely, PDFium, ezdxf (MIT)."
+                          "<br>DWG-Dateien liest das eigenständige Programm dwg2dxf aus GNU LibreDWG 0.13.3 (GPL-3.0-or-later), "
+                          "Quelltext: github.com/LibreDWG/libredwg."
                           "<p>Sichtbereiche sind Planungswerte. Sie ersetzen keine Probeaufnahme vor Ort.")
 
 
@@ -1104,4 +1113,7 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Strg+0 zeigt den ganzen Plan.
+<p><b>Kabel</b><br>Beim ersten Gerät beginnen, beim letzten enden. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu.
+<p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
+<p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.
 <p><b>Verdeckung</b><br>Wände, Hecken und Gebäude werfen Sichtschatten nach ihrer Höhe. Glas ist am Tag durchsichtig und sperrt nachts, weil es das IR-Licht spiegelt."""

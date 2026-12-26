@@ -13,11 +13,20 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 ## Ablauf
 
-1. Bild oder PDF öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
+1. Bild, PDF, DXF oder DWG öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
 2. Erkannten Maßstab prüfen und übernehmen, sonst eine bekannte Strecke anlegen.
 3. Kamera aus der Palette setzen oder ein Axis-Modell wählen, am Griff drehen.
 4. Wände, Hecken und Zonen einzeichnen, Kabel ziehen.
-5. Als PDF, PNG oder CSV ausgeben.
+5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
+6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
+7. Pläne allein als PDF, PNG oder CSV ausgeben.
+
+## Dokumente
+
+- Aufbau aller Dokumente: `buildwatch/docs/forms.py`. `must=True` steht immer im Dokument und lässt sich nicht abwählen.
+- Inhalte aus der Planung: `buildwatch/docs/auto.py`. Zusammenstellung ohne Wiederholungen: `docs/engine.py`. Seiten: `ui/pages.py`. Fenster: `ui/docwindow.py`.
+- Gleiche Schlüssel sind dieselbe Angabe. Sie wird einmal eingegeben und in der Gesamtdokumentation einmal gedruckt.
+- Rechtliche Texte sind Arbeitshilfen und ersetzen keine Rechtsberatung. Der Wortlaut der DIN EN IEC 62676-4 lag bei der Entwicklung nicht vor, nur öffentliche Zusammenfassungen.
 
 ## Entwickeln
 
@@ -25,6 +34,8 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Tests: `pytest -n4 -q` (zusätzlich `pytest-qt`, `pytest-xdist`, `pytest-timeout`)
 - Paket: `PYTHON=python3.13 flatpak/build.sh`
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
+- Rekorder und Switches: `buildwatch/data/axis-technik.txt`. Zubehör: `buildwatch/data/axis-zubehoer.txt`.
+- DWG liest das eigenständige Programm `dwg2dxf` aus LibreDWG 0.13.3 (GPL-3.0-or-later). `flatpak/libredwg.sh` lädt den Quelltext und baut es.
 - Merkmale für Filter: `buildwatch/data/axis-merkmale.txt`, eine Zeile je Modell, bei Bedarf je Variante.
 - Weitere Hersteller: Datei im selben Format ablegen und in `products.py` unter `FILES` eintragen.
 

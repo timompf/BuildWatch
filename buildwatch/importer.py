@@ -189,8 +189,8 @@ def load_dxf(path, name: str | None = None, side: int = 5000) -> Imported:
     page = layout.Page(w * k / 10, h * k / 10, layout.Units.mm, layout.Margins.all(0))
     back2 = svg.SVGBackend()
     player.replay(back2)
-    text = back2.get_string(page, settings=layout.Settings(fit_page=True, output_layers=False), render_box=BoundingBox2d([Vec2(a), Vec2(b)]))
-    img = _svg_image(text.encode(), round(w * k), round(h * k))
+    text = back2.get_string(page, settings=layout.Settings(fit_page=True, output_layers=False, max_stroke_width=0.0016, min_stroke_width=0.35), render_box=BoundingBox2d([Vec2(a), Vec2(b)]))
+    img = _svg_image(_darken(text).encode(), round(w * k), round(h * k))
     out = from_image(img, title)
     unit = units.conversion_factor(doc.units, units.M) if doc.units else 0
     size = max(w, h) * unit
@@ -213,6 +213,19 @@ def _core(lo, hi):
         return lo.min(axis=0), hi.max(axis=0)
     ok = ((mid >= q1 - span) & (mid <= q3 + span)).all(axis=1)
     return lo[ok].min(axis=0), hi[ok].max(axis=0)
+
+
+def _darken(svg: str) -> str:
+    """Helle Linienfarben sind für dunklen Hintergrund gedacht und auf Weiß kaum zu sehen."""
+    import re
+
+    def dark(m):
+        r, g, b = (int(m[1][i:i + 2], 16) for i in (0, 2, 4))
+        luma = 0.3 * r + 0.59 * g + 0.11 * b
+        if luma <= 130 or r == g == b == 255:  # Weiß deckt ab
+            return m[0]
+        return "#" + "".join(f"{int(v * 130 / luma):02x}" for v in (r, g, b))
+    return re.sub(r"#([0-9a-fA-F]{6})\b", dark, svg)
 
 
 def _svg_image(data: bytes, w: int, h: int) -> QImage:
