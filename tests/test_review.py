@@ -376,3 +376,18 @@ def test_buildings_fall_back_to_the_second_service(win, qtbot, monkeypatch):  # 
     replies[0].finished.f()
     replies[1].finished.f()
     assert len(set(urls)) == 2 and len(dlg.buildings) == 1 and "OpenStreetMap" in dlg.attribution
+
+
+def test_first_window_uses_the_bundled_font():
+    """In eigenem Prozess, weil es nur beim ersten Fenster auffällt."""
+    import subprocess
+    import sys
+    code = ("from PySide6.QtWidgets import QApplication, QLabel\n"
+            "from PySide6.QtCore import QStandardPaths\n"
+            "QStandardPaths.setTestModeEnabled(True)\n"
+            "a = QApplication([]); a.setApplicationName('bw-font')\n"
+            "from buildwatch.ui import theme, window\n"
+            "theme.load_fonts(); w = window.MainWindow(); w.show()\n"
+            "print({x.font().families()[0] for x in w.findChildren(QLabel)})")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30).stdout
+    assert out.strip() == "{'Barlow'}"

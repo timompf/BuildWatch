@@ -224,6 +224,8 @@ class MainWindow(QMainWindow):
     def __init__(self, open_path: str | None = None):
         super().__init__()
         self.settings = QSettings()
+        # Vor den Bausteinen, sonst behalten sie die Schrift des Systems
+        theme.apply(QApplication.instance(), self.settings.value("ansicht/farben", "auto"))
         self.doc = Doc()
         self.canvas = Canvas(self.doc)
         self.pool = QThreadPool(self)
