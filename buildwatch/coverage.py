@@ -93,16 +93,27 @@ def _origin(sheet: Sheet, d: Device, blockers: list[Obstacle], mpp: float) -> tu
     """Montagepunkt vor der Wand: wer auf einer Wand sitzt, schaut in Blickrichtung frei."""
     x, y = d.x * mpp, d.y * mpp
     ux, uy = direction(d.bearing)
-    solids = [polygon(o.points, mpp, o.holes) for o in blockers if o.solid]
-    lines = [LineString(r) for o in blockers if not o.solid for r in _rings(o, mpp)]
+    # Rundumkameras sehen auf beide Seiten, für sie zählt die nächste Wandseite statt der Blickrichtung
+    around = len(d.heads) > 1 or max(d.hfov, d.pan_range) >= 180
     here = Point(x, y)
+    solids = [polygon(o.points, mpp, o.holes) for o in blockers if o.solid]
     solids = [p for p in solids if p.distance(here) < 0.02]
-    for i in range(25):  # höchstens 1,2 m Mauerstärke
-        q = Point(x + ux * i * 0.05, y + uy * i * 0.05)
-        if all(p.distance(q) > 0.01 for p in solids):
-            x, y = q.x, q.y
-            break
-    probe = LineString([(x - ux * 0.02, y - uy * 0.02), (x + ux * 0.15, y + uy * 0.15)])
+    if solids:
+        best = math.inf
+        for turn in range(0, 360, 10):
+            vx, vy = direction(d.bearing + turn)
+            extra = (0.05 if around else 0.5) * (1 - math.cos(math.radians(turn)))
+            for i in range(25):  # höchstens 1,2 m Mauerstärke
+                if i * 0.05 + extra >= best:
+                    break
+                q = Point(x + vx * i * 0.05, y + vy * i * 0.05)
+                if all(p.distance(q) > 0.01 for p in solids):
+                    best, here = i * 0.05 + extra, q
+                    break
+        x, y = here.x, here.y
+    lines = [LineString(r) for o in blockers if not o.solid for r in _rings(o, mpp)]
+    ahead = 0.02 if around else 0.15
+    probe = LineString([(x - ux * 0.02, y - uy * 0.02), (x + ux * ahead, y + uy * ahead)])
     hit = [q.distance(Point(x, y)) for ln in lines if ln.intersects(probe)
            for q in [shapely.intersection(ln, probe)]]
     if hit:
@@ -160,12 +171,17 @@ def _shadows(x, y, h, t, reach, blockers, mpp):
     return out
 
 
+def _blockers(sheet: Sheet, st: Settings) -> list[Obstacle]:
+    return [o for o in sheet.obstacles if o.kind != "glass" or st.night]
+
+
 def compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
     if len(d.heads) <= 1 or catalog.get(d.type).coverage != "camera":
         return _compute(sheet, d, st)
-    parts = [_compute(sheet, replace(d, heads=[0.0], bearing=(d.bearing + a) % 360), st) for a in d.heads]
-    if parts[0] is None:
+    if not sheet.m_per_px:
         return None
+    at = _origin(sheet, d, _blockers(sheet, st), sheet.m_per_px)  # alle Köpfe sitzen an derselben Stelle
+    parts = [_compute(sheet, replace(d, heads=[0.0], bearing=(d.bearing + a) % 360), st, at) for a in d.heads]
     # Überlappen sich Köpfe, zählt die bessere Stufe
     bands, better = [], EMPTY
     for i in reversed(range(len(parts[0].bands))):
@@ -177,7 +193,7 @@ def compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
                     near=parts[0].near, reach=parts[0].reach, tilt=parts[0].tilt)
 
 
-def _compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
+def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | None = None) -> Coverage | None:
     mpp = sheet.m_per_px
     kind = catalog.get(d.type).coverage
     if not mpp or kind == "none":
@@ -192,8 +208,6 @@ def _compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
     else:
         slant = optics.distance_for(lv[0].px_m, d.res_w, d.hfov, d.lens)
         reach = d.range_m or ground(slant, dh)
-        if st.night and d.ir_m is not None:
-            reach = min(reach, ground(d.ir_m, dh))
         v = optics.vfov(d.hfov, d.res_w, d.res_h, d.lens)
         tilt = d.tilt
         if d.hfov >= 360:
@@ -202,13 +216,15 @@ def _compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
             if d.tilt_auto:
                 tilt = optics.auto_tilt(h, t, v, reach)
             limits = optics.vertical_limits(h, t, tilt, v)
+        if st.night and d.ir_m is not None:  # erst nach der Neigung, die Kamera bewegt sich nachts nicht
+            reach = min(reach, ground(d.ir_m, dh))
         if limits is None or reach <= 0:
             return Coverage(bands=[EMPTY] * len(lv), tilt=tilt)
         near, reach = limits[0], min(limits[1], reach)
         radii = [ground(optics.distance_for(l.px_m, d.res_w, d.hfov, d.lens), dh) for l in lv]
-        blockers = [o for o in sheet.obstacles if o.kind != "glass" or st.night]
+        blockers = _blockers(sheet, st)
 
-    x, y = _origin(sheet, d, blockers, mpp)
+    x, y = at or _origin(sheet, d, blockers, mpp)
     shade = _shadows(x, y, h, t, reach, blockers, mpp)
     if kind == "camera":
         shade += [polygon(z.points, mpp) for z in sheet.zones if z.kind == "private" and z.masked]
@@ -224,7 +240,7 @@ def _compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
         cov.bands = [visible.intersection(discs[i]).difference(discs[i + 1]) for i in range(len(lv))]
         cov.weak = visible.difference(discs[0]) if reach > radii[0] + 0.01 else EMPTY
         if d.pan_range > 0:
-            cov.swivel = lit(sector(x, y, d.bearing, max(d.pan_range, d.hfov), near, reach))
+            cov.swivel = lit(sector(x, y, d.bearing, min(d.pan_range + d.hfov, 360), near, reach))
     return cov
 
 

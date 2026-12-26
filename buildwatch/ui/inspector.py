@@ -125,7 +125,13 @@ class Inspector(QScrollArea):
 
         self.box.addWidget(label("Bewertung", "heading"))
         f = self._form([st])
-        f.choice("Norm", "norm", [(k, v[0]) for k, v in catalog.NORMS.items()], after=lambda _: self.doc.select([]))
+        old = st.norm
+
+        def norm_changed(_):
+            nonlocal old
+            catalog.change_norm(p, old, st.norm)
+            old = st.norm
+        f.choice("Norm", "norm", [(k, v[0]) for k, v in catalog.NORMS.items()], after=norm_changed)
         f.number("Zielhöhe", "target_h", 0, 10, 0.1, 2, "m", tip="Höhe, in der eine Person erfasst werden soll, meist das Gesicht")
         f.check("Nachtansicht", "night", tip="Sichtweite höchstens bis zur IR-Reichweite. Glas spiegelt das IR-Licht und sperrt.")
         self.box.addLayout(f)
@@ -249,11 +255,7 @@ class Inspector(QScrollArea):
         res = [(w, h, n) for w, h, n in RESOLUTIONS]
         if (d.res_w, d.res_h) not in [(w, h) for w, h, _ in res]:
             res.insert(0, (d.res_w, d.res_h, f"{d.res_w} × {d.res_h}"))
-        heights = {w: h for w, h, _ in res}
-
-        def set_height(c):
-            c.res_h = heights.get(c.res_w, c.res_h)
-        f.choice("Auflösung", "res_w", [(w, n) for w, h, n in res], after=set_height)
+        f.choice("Auflösung", "resolution", [((w, h), n) for w, h, n in res])
         f.choice("Sensor", "sensor", [(k, f"{k}, {num(v, 2)} mm breit") for k, v in optics.SENSORS.items()], after=from_focal)
         f.choice("Objektiv", "lens", [("rect", "Normal"), ("ftheta", "Fisheye / Panorama")])
         self.box.addLayout(f)
@@ -262,7 +264,8 @@ class Inspector(QScrollArea):
         f = self._form(sel)
         f.integer("Bildrate", "fps", 1, 120, 5, "B/s")
         f.choice("Codec", "codec", [(k, k) for k in calc.CODECS])
-        rate = f.number("Datenrate", "bitrate", 0, 200, 0.5, 1, "Mbit/s", empty="automatisch")
+        rate = f.number("Datenrate", "bitrate", 0, 200, 0.5, 1, "Mbit/s", empty="automatisch",
+                        tip="Für das ganze Gerät, bei Mehrfachkameras über alle Sensoren")
         f.number("Aufnahmezeit", "record_share", 0, 100, 10, 0, "%", tip="Anteil des Tages, zum Beispiel bei Aufnahme nur nach Bewegung")
         self.box.addLayout(f)
         self._refresh.append(lambda: rate.setSpecialValueText(f"geschätzt {num(calc.bitrate_mbit(d))} Mbit/s") if d.bitrate is None else None)
@@ -289,10 +292,8 @@ class Inspector(QScrollArea):
         if private:
             f.check("In den Kameras maskieren", "masked", tip="Der Bereich wird aus allen Kamerabildern ausgeblendet")
         else:
-            top = len(lv) - 1
-            for e in sel:
-                e.level = min(e.level, top)
-            f.choice("Mindestens", "level", [(i, f"{v.name} ({num(v.px_m, 0 if v.px_m % 1 == 0 else 1)} px/m)") for i, v in enumerate(lv)])
+            f.choice("Mindestens", "level", [(i, f"{v.name} ({num(v.px_m, 0 if v.px_m % 1 == 0 else 1)} px/m)") for i, v in enumerate(lv)],
+                     after=lambda e: setattr(e, "need", None))
         self.box.addLayout(f)
         res = label("", wrap=True)
         self.box.addWidget(res)

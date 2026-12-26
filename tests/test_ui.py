@@ -1,9 +1,10 @@
+import os
 import json
 import math
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPoint, QPointF, QSettings, QStandardPaths, Qt
+from PySide6.QtCore import QLocale, QPoint, QPointF, QSettings, QStandardPaths, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -15,18 +16,22 @@ from buildwatch.ui import report
 @pytest.fixture
 def win(qtbot, tmp_path, monkeypatch):
     QStandardPaths.setTestModeEnabled(True)
-    QApplication.setApplicationName("bw-test")
+    QApplication.setApplicationName("bw-test-" + os.environ.get("PYTEST_XDIST_WORKER", "0"))
     QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, str(tmp_path))
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: messages.append(a[2]))
     messages = []
     from buildwatch.ui.window import MainWindow
+    monkeypatch.setattr(MainWindow, "ask_restore", lambda self, text: "later")
+    QLocale.setDefault(QLocale(QLocale.Language.German, QLocale.Country.Germany))
     w = MainWindow()
     w.messages = messages
     w.autosave_path = tmp_path / "sicherung.buildwatch"
 
     def settle(w):  # sonst fragt das Schließen nach dem Speichern
         w.pool.waitForDone(20000)
+        commit_input()
         w.doc.mark_saved("")
+    from buildwatch.ui.widgets import commit_input
     qtbot.addWidget(w, before_close_func=settle)
     w.resize(1300, 800)
     w.show()
@@ -286,7 +291,7 @@ def test_map_dialog(win, qtbot, monkeypatch):
     lat = geo.unproject(*dlg.view.center)[0]
     assert dlg.m_per_px == pytest.approx(geo.ground_m_per_px(lat, 19) / 2)
     assert dlg.image.pixelColor(5, 5).name() == "#336699"
-    dlg.buildings = [([(10, 10), (100, 10), (100, 100)], 6.0)]
+    dlg.buildings = [([(10, 10), (100, 10), (100, 100)], 6.0, [])]
     win.add_map(dlg)
     s = win.doc.sheet
     assert s.m_per_px and s.attribution and s.obstacles[0].solid and win.doc.project.address == "Marktplatz 12"

@@ -59,6 +59,14 @@ def levels(norm: str) -> list[Level]:
     return NORMS.get(norm, NORMS["en"])[1]
 
 
+def change_norm(project: Project, old: str, new: str) -> None:
+    """Zonen behalten ihre Anforderung in px/m: gleiche oder nächststrengere Stufe der neuen Norm."""
+    was, lv = levels(old), levels(new)
+    for z in (z for s in project.sheets for z in s.zones):
+        z.need = z.need or was[min(z.level, len(was) - 1)].px_m
+        z.level = next((i for i, v in enumerate(lv) if v.px_m >= z.need), len(lv) - 1)
+
+
 _CAM = dict(poe_w=8.0)
 _T = [
     DeviceType("cam_bullet", "Bullet-Kamera", "video", "K", "bullet", "camera", {**_CAM}),

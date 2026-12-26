@@ -36,9 +36,10 @@ def cable_length(sheet: Sheet, c: Cable, reserve: float) -> float | None:
 
 
 def bitrate_mbit(d: Device) -> float:
+    """Für das ganze Gerät, bei Mehrfachkameras über alle Sensoren."""
     if d.bitrate is not None:
         return d.bitrate
-    return d.res_w * d.res_h * d.fps * CODECS.get(d.codec, 0.05) / 1e6
+    return len(d.heads) * d.res_w * d.res_h * d.fps * CODECS.get(d.codec, 0.05) / 1e6
 
 
 def summary(p: Project) -> Summary:

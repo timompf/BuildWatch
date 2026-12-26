@@ -10,6 +10,9 @@ import math
 import re
 from dataclasses import dataclass
 
+from shapely.geometry import LineString, Polygon
+from shapely.ops import polygonize, unary_union
+
 R = 6378137.0
 WORLD = 2 * math.pi * R
 TILE = 256
@@ -164,6 +167,22 @@ class Place:
     lat: float
     lon: float
     state: str = ""
+    short: str = ""
+
+
+def short_name(name: str, address: dict) -> str:
+    """Anschrift in üblicher Schreibweise: Straße Hausnummer, PLZ Ort."""
+    road, no = address.get("road"), address.get("house_number")
+    parts = [x.strip() for x in name.split(",")]
+    if road and no:
+        first = f"{road} {no}"
+    elif len(parts) > 1 and re.fullmatch(r"\d+\s?[a-zA-Z]?(\s?[-/]\s?\d*\w?)?", parts[0]):
+        first = f"{parts[1]} {parts[0]}"
+    else:
+        first = parts[0]
+    town = next((address[k] for k in ("city", "town", "village", "municipality") if address.get(k)), "")
+    place = " ".join(x for x in (address.get("postcode", ""), town) if x)
+    return f"{first}, {place}" if place and town != first else first
 
 
 def parse_places(text: str) -> list[Place]:
@@ -171,8 +190,9 @@ def parse_places(text: str) -> list[Place]:
     for e in json.loads(text):
         try:
             out.append(Place(e["display_name"], float(e["lat"]), float(e["lon"]),
-                             e.get("address", {}).get("ISO3166-2-lvl4", "")))
-        except (KeyError, TypeError, ValueError):
+                             e.get("address", {}).get("ISO3166-2-lvl4", ""),
+                             short_name(e["display_name"], e.get("address", {}))))
+        except (AttributeError, KeyError, TypeError, ValueError):
             continue
     return out
 
@@ -192,15 +212,41 @@ def building_height(tags: dict) -> float:
 
 def buildings_query(bbox: tuple[float, float, float, float]) -> str:
     b = ",".join(f"{v:.6f}" for v in bbox)
-    return f'[out:json][timeout:25];way["building"]({b});out tags geom;'
+    return f'[out:json][timeout:25];(way["building"]({b});relation["building"]["type"="multipolygon"]({b}););out tags geom;'
 
 
-def parse_buildings(text: str, ref: GeoRef) -> list[tuple[list[tuple[float, float]], float]]:
+def _rings(lines: list[list]) -> list:
+    """Setzt Teilstücke eines Umrisses zusammen."""
+    return list(polygonize(unary_union([LineString(p) for p in lines if len(p) > 1]))) if lines else []
+
+
+def parse_buildings(text: str, ref: GeoRef) -> list[tuple[list[tuple[float, float]], float, list]]:
+    """Je Gebäude Umriss, Höhe und Innenhöfe. Wirft ValueError, wenn der Dienst nichts Brauchbares liefert."""
+    data = json.loads(text)
+    if not isinstance(data, dict) or not isinstance(data.get("elements"), list):
+        raise ValueError("unerwartete Antwort")
+    if "error" in str(data.get("remark", "")):
+        raise ValueError("der Kartendienst ist überlastet")
+
+    def px(e):
+        return [ref.to_px(p["lat"], p["lon"]) for p in e.get("geometry") or [] if p]
     out = []
-    for e in json.loads(text).get("elements", []):
-        pts = [ref.to_px(p["lat"], p["lon"]) for p in e.get("geometry", []) if p]
-        if len(pts) > 1 and pts[0] == pts[-1]:
-            pts.pop()
-        if len(pts) >= 3:
-            out.append((pts, building_height(e.get("tags", {}))))
+    try:
+        for e in data["elements"]:
+            h = building_height(e.get("tags", {}))
+            if e.get("type") == "relation":
+                parts = e.get("members", [])
+                inner = _rings([px(m) for m in parts if m.get("role") == "inner"])
+                for o in _rings([px(m) for m in parts if m.get("role") != "inner"]):
+                    o = Polygon(o.exterior)
+                    holes = [list(i.exterior.coords)[:-1] for i in inner if o.contains(i.representative_point())]
+                    out.append((list(o.exterior.coords)[:-1], h, holes))
+                continue
+            pts = px(e)
+            if len(pts) > 1 and pts[0] == pts[-1]:
+                pts.pop()
+            if len(pts) >= 3:
+                out.append((pts, h, []))
+    except (AttributeError, KeyError, TypeError) as err:
+        raise ValueError("unerwartete Antwort") from err
     return out

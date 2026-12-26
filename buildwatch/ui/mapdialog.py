@@ -270,7 +270,7 @@ class MapDialog(QDialog):
         top.addWidget(self.kind)
         bottom = QHBoxLayout()
         bottom.addWidget(self.info, 1)
-        cancel = button("Abbrechen", self.reject)
+        self.cancel_btn = cancel = button("Abbrechen", self.reject)
         cancel.setAutoDefault(False)
         bottom.addWidget(cancel)
         bottom.addWidget(self.accept_btn)
@@ -301,6 +301,8 @@ class MapDialog(QDialog):
     def _update_info(self):
         k = self.view.m_per_px()
         ok = k <= 1.0
+        if not self.view.isEnabled():
+            return
         self.accept_btn.setEnabled(ok)
         w, h = self.view.width() * k, self.view.height() * k
         self._message(f"Ausschnitt {w:.0f} × {h:.0f} m, 1 Pixel = {k * 100:.0f} cm" if ok
@@ -353,8 +355,7 @@ class MapDialog(QDialog):
 
     def _go(self, pl: geo.Place):
         self.state = pl.state
-        self.place_name = pl.name.split(",")[0] if not pl.name.split(",")[0].strip().isdigit() else " ".join(
-            x.strip() for x in pl.name.split(",")[:2][::-1])
+        self.place_name = pl.short or geo.short_name(pl.name, {})
         self.aerial.setEnabled(bool(geo.aerial_for(self.state)))
         if self.view.source.key.startswith("dop-"):
             self._to_aerial()
@@ -409,6 +410,9 @@ class MapDialog(QDialog):
         if not self.with_buildings.isChecked():
             self.accept()
             return
+        for w in self.findChildren(QWidget):  # der Ausschnitt steht jetzt fest
+            if w.parent() is self and w not in (self.info, self.cancel_btn):
+                w.setEnabled(False)
         self._message("Gebäudeumrisse werden geladen …")
         req = self.net.request(QUrl(geo.OVERPASS))
         req.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/x-www-form-urlencoded")
@@ -425,6 +429,8 @@ class MapDialog(QDialog):
             if self.buildings and "OpenStreetMap" not in self.attribution:
                 self.attribution += ", Gebäude © OpenStreetMap-Mitwirkende"
         except ValueError as e:
+            if not self.isVisible():
+                return
             QMessageBox.information(self, "Karte", f"Die Gebäudeumrisse sind gerade nicht abrufbar ({e}).\n"
                                     "Der Kartenausschnitt wird ohne sie übernommen.")
         self.accept()

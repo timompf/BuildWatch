@@ -11,6 +11,7 @@ def main() -> int:
     from .ui import theme
 
     app = QApplication(sys.argv)
+    app.setOrganizationName(APP_NAME)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
     app.setApplicationVersion(__version__)

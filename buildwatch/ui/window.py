@@ -1,8 +1,12 @@
 """Hauptfenster."""
 from __future__ import annotations
 
+import copy
+import fcntl
 import json
 import os
+import re
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QMimeData, QObject, QRunnable, QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, Signal
@@ -13,13 +17,13 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
                                QVBoxLayout, QWidget)
 
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, products, scale, store
-from ..model import Note, Obstacle, Project
+from ..model import Note, Obstacle, Project, new_id
 from . import icons, render, report, theme
 from .canvas import Canvas
 from .doc import Doc
 from .inspector import Inspector, zone_text
 from .render import num
-from .widgets import Spin, button, label
+from .widgets import Spin, button, commit_input, label
 
 FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
 PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf);;Alle Dateien (*)"
@@ -169,6 +173,17 @@ class ProductDialog(QDialog):
         return self.table.item(r, 0).data(Qt.ItemDataRole.UserRole) if r >= 0 and self.table.item(r, 0) else None
 
 
+def backup_lock(path: Path):
+    """Sperre neben der Sicherung. Das System gibt sie auch nach einem Absturz frei."""
+    f = open(path.with_suffix(".lock"), "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return f
+    except OSError:
+        f.close()
+        return None
+
+
 class Banner(QFrame):
     """Hinweis über dem Plan mit Knöpfen."""
 
@@ -215,10 +230,14 @@ class MainWindow(QMainWindow):
         self._jobs: set = set()
         self._pdf_info: dict = {}
         self._clip: list = []
+        self._clip_text = ""
+        self._suggestions: dict = {}  # Plan-ID: gefundene Maßstäbe, die noch niemand gesehen hat
+        self._shown_sheet = None
         self._report_html = ""
         self.data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.autosave_path = self.data_dir / "sicherung.buildwatch"
+        self.autosave_path = self.data_dir / f"sicherung-{new_id()}.buildwatch"  # je Fenster eine
+        self._backup_lock = backup_lock(self.autosave_path)
         self.templates = self._load_templates()
         self.setWindowIcon(icons.app_icon())
         self.resize(1480, 900)
@@ -233,6 +252,7 @@ class MainWindow(QMainWindow):
         self.doc.changed.connect(self._sync)
         self.doc.replaced.connect(self._sheets)
         self.doc.replaced.connect(self._sync)
+        self.doc.replaced.connect(self._sheet_shown)
         self.canvas.status.connect(self.pos_label.setText)
         self.canvas.scale_drawn.connect(self.ask_length)
         self.canvas.note_placed.connect(self.edit_note)
@@ -249,10 +269,7 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(geom)
         self._sheets()
         self._sync()
-        if open_path:
-            QTimer.singleShot(0, lambda: self.open_files([open_path]))
-        elif self.autosave_path.exists():
-            QTimer.singleShot(0, self._offer_restore)
+        QTimer.singleShot(0, lambda: self._start(open_path))
 
     # --- Aufbau ---
     def _center(self):
@@ -611,9 +628,11 @@ class MainWindow(QMainWindow):
         if isinstance(w, (QLineEdit, QPlainTextEdit)):
             w.copy()
             return
-        self._clip = list(self.doc.selected())
+        self._clip = copy.deepcopy(self.doc.selected())
         if self._clip:
-            QGuiApplication.clipboard().setText(", ".join(getattr(e, "name", "") or "Element" for e in self._clip))
+            # Kein eigenes QMimeData: PySide stürzt damit beim Beenden ab
+            self._clip_text = "BuildWatch: " + ", ".join(getattr(e, "name", "") or "Element" for e in self._clip)
+            QGuiApplication.clipboard().setText(self._clip_text)
 
     def paste(self):
         w = QApplication.focusWidget()
@@ -621,14 +640,15 @@ class MainWindow(QMainWindow):
             w.paste()
             return
         m = QGuiApplication.clipboard().mimeData()
-        if m.hasImage():
+        if self._clip and m.text() == self._clip_text:  # sonst wurde inzwischen etwas anderes kopiert
+            if self.doc.sheet:
+                self.doc.duplicate(self._clip, 24)
+        elif m.hasImage():
             self.add_image(QGuiApplication.clipboard().image(), "Zwischenablage")
         elif m.hasUrls() and any(u.isLocalFile() for u in m.urls()):
             self.open_files([u.toLocalFile() for u in m.urls() if u.isLocalFile()])
         elif m.hasText() and scale.parse_maps_url(m.text(), 1000) and self.doc.sheet:
             self._apply_link(m.text())
-        elif self._clip and self.doc.sheet:
-            self.doc.duplicate(self._clip, 24)
 
     def edit_note(self, note: Note):
         text, ok = QInputDialog.getMultiLineText(self, "Text", "Text auf dem Plan:", note.text)
@@ -696,7 +716,8 @@ class MainWindow(QMainWindow):
         s.scale_source = "aus der Karte"
         s.attribution = dlg.attribution
         s.geo = [dlg.georef.x, dlg.georef.y, dlg.georef.per_px]
-        s.obstacles = [Obstacle(kind="building", points=pts, height=h, closed=True, solid=True) for pts, h in dlg.buildings]
+        s.obstacles = [Obstacle(kind="building", points=pts, height=h, closed=True, solid=True, holes=holes)
+                       for pts, h, holes in dlg.buildings]
         if dlg.place_name and not self.doc.project.address:
             self.doc.project.address = dlg.place_name
         self.doc.add_sheet(s)
@@ -733,8 +754,22 @@ class MainWindow(QMainWindow):
         self.pool.start(j)
 
     # --- Maßstab ---
-    def set_scale(self, m_per_px: float, source: str):
-        s = self.doc.sheet
+    def _sheet(self, sheet_id: str):
+        return next((s for s in self.doc.project.sheets if s.id == sheet_id), None)
+
+    def _sheet_shown(self):
+        """Hinweise gehören zu einem Plan und verschwinden beim Wechsel."""
+        now = self.doc.sheet.id if self.doc.sheet else None
+        if now == self._shown_sheet:
+            return
+        self._shown_sheet = now
+        self.banner.hide()
+        self.canvas.highlight = None
+        if now in self._suggestions and not self.doc.sheet.m_per_px:
+            self._detected(now, *self._suggestions.pop(now))
+
+    def set_scale(self, m_per_px: float, source: str, sheet_id: str | None = None):
+        s = self._sheet(sheet_id) if sheet_id else self.doc.sheet
         if s and 1e-6 < m_per_px < 1000:
             s.m_per_px, s.scale_source = m_per_px, source
             self.canvas.highlight = None
@@ -742,10 +777,17 @@ class MainWindow(QMainWindow):
             self.doc.commit()
             self.banner.hide()
 
+    def _no_image(self, s) -> bool:
+        if s.image:
+            return False
+        self.banner.show_text(f"Das Planbild von „{s.name}“ fehlt in der Datei. Geräte und Maßstab sind erhalten.", [("Schließen", lambda: None)])
+        return True
+
     def detect_scale(self, asked: bool):
         s = self.doc.sheet
-        if not s:
+        if not s or self._no_image(s):
             return
+        self._suggestions.pop(s.id, None)
         self.banner.show_text("Maßstab wird gesucht …")
         img = QImage.fromData(s.image)
         self._run(detect.detect, (importer.to_array(img), *self._pdf_info.get(s.id, (None, ""))),
@@ -754,6 +796,7 @@ class MainWindow(QMainWindow):
     def _detected(self, sheet_id, found, error, asked):
         s = self.doc.sheet
         if not s or s.id != sheet_id:
+            self._suggestions[sheet_id] = (found, error, asked)
             return
         own = ("Strecke anlegen", lambda: (setattr(self.canvas, "highlight", None), self.canvas.set_tool("scale")))
         if not found:
@@ -766,7 +809,7 @@ class MainWindow(QMainWindow):
         self.canvas.update()
         sure = "" if c.confidence >= 0.8 else " Bitte prüfen, die Erkennung ist unsicher."
         self.banner.show_text(f"Maßstab erkannt: 1 Pixel = {num(c.m_per_px * 100, 2)} cm. {c.method}: {c.detail}.{sure}",
-                              [("Übernehmen", lambda: self.set_scale(c.m_per_px, c.method)), own,
+                              [("Übernehmen", lambda: self.set_scale(c.m_per_px, c.method, sheet_id)), own,
                                ("Verwerfen", lambda: (setattr(self.canvas, "highlight", None), self.canvas.update()))])
 
     def ask_length(self, a, b):
@@ -809,7 +852,7 @@ class MainWindow(QMainWindow):
         if not v:
             QMessageBox.warning(self, "Maßstab", "Der Link enthält keine Zoomstufe (@Breite,Länge,20z) und keine Höhe (…,150m).")
             return
-        if "z" in text.split("@")[1].split("/")[0].split(",")[2] and ratio > 1:
+        if re.search(r"@-?[\d.]+,-?[\d.]+,[\d.]+z", text) and ratio > 1:
             v /= ratio  # Bildschirmfoto mit vergrößerter Anzeige
         self.set_scale(v, "Google-Maps-Link")
         self.banner.show_text(f"Maßstab aus dem Link: 1 Pixel = {num(v * 100, 2)} cm. Mit „Messen“ an einer bekannten Strecke prüfen.",
@@ -817,7 +860,7 @@ class MainWindow(QMainWindow):
 
     def find_walls(self):
         s = self.doc.sheet
-        if not s:
+        if not s or self._no_image(s):
             return
         self.banner.show_text("Wände werden gesucht …")
         self._run(detect.detect_walls, (importer.to_array(QImage.fromData(s.image)), s.m_per_px),
@@ -836,10 +879,19 @@ class MainWindow(QMainWindow):
         self.doc.commit()
         self.doc.select(o.id for o in new)
         self.banner.show_text(f"{len(new)} Wandflächen übernommen. Türen und Fenster bleiben offen, wenn der Plan sie ohne Füllung zeigt.",
-                              [("Behalten", lambda: None), ("Rückgängig", self.doc.undo)])
+                              [("Behalten", lambda: None), ("Rückgängig", lambda: self._drop_walls(sheet_id, {o.id for o in new}))])
+
+    def _drop_walls(self, sheet_id, ids):
+        s = self._sheet(sheet_id)
+        if s:
+            s.remove(ids)
+            self.doc.select(self.doc.selection - ids)
+            self.doc.touch()
+            self.doc.commit()
 
     # --- Projektdatei ---
     def _may_discard(self) -> bool:
+        commit_input()
         if not self.doc.dirty:
             return True
         B = QMessageBox.StandardButton
@@ -855,6 +907,7 @@ class MainWindow(QMainWindow):
         if self._may_discard():
             self.canvas.set_tool("select")
             self.doc.reset(Project())
+            self.autosave_path.unlink(missing_ok=True)
 
     def open_dialog(self):
         f, _ = QFileDialog.getOpenFileName(self, "Projekt öffnen", self.settings.value("ordner/projekt", ""), FILTER + ";;Alle Dateien (*)")
@@ -872,6 +925,8 @@ class MainWindow(QMainWindow):
         self.canvas.set_tool("select")
         self.banner.hide()
         self.doc.reset(p, str(path))
+        self.autosave_path.unlink(missing_ok=True)
+        next((True for s in p.sheets if self._no_image(s)), None)
         self._remember(path)
 
     def _remember(self, path):
@@ -899,9 +954,15 @@ class MainWindow(QMainWindow):
     def _ask_file(self, title, name, flt, ext) -> str:
         name = name.replace("/", "-")
         f, _ = QFileDialog.getSaveFileName(self, title, str(Path(self.settings.value("ordner/projekt", "") or Path.home()) / name), flt)
-        return f if not f or f.lower().endswith(ext) else f + ext
+        if not f or f.lower().endswith(ext):
+            return f
+        f += ext  # diesen Namen hat der Dateidialog nicht geprüft
+        if os.path.exists(f) and QMessageBox.question(self, title, f"„{Path(f).name}“ gibt es schon. Ersetzen?") != QMessageBox.StandardButton.Yes:
+            return ""
+        return f
 
     def _write(self, path) -> bool:
+        commit_input()
         self.doc.commit()
         try:
             store.save(self.doc.project, path)
@@ -921,24 +982,54 @@ class MainWindow(QMainWindow):
             except OSError:
                 self.statusBar().showMessage("Automatische Sicherung nicht möglich", 5000)
 
+    def _start(self, open_path):
+        self._offer_restore()
+        if open_path:
+            self.open_files([open_path])
+
+    def ask_restore(self, text: str) -> str:
+        box = QMessageBox(QMessageBox.Icon.Question, APP_NAME, text, parent=self)
+        yes = box.addButton("Wiederherstellen", QMessageBox.ButtonRole.AcceptRole)
+        drop = box.addButton("Löschen", QMessageBox.ButtonRole.DestructiveRole)
+        later = box.addButton("Später", QMessageBox.ButtonRole.RejectRole)
+        box.setEscapeButton(later)
+        box.setDefaultButton(yes)
+        box.exec()
+        return {yes: "restore", drop: "delete"}.get(box.clickedButton(), "later")
+
     def _offer_restore(self):
-        def restore():
+        """Sicherungen abgestürzter Fenster anbieten. Laufende Fenster halten ihre Sperre."""
+        for f in sorted(self.data_dir.glob("sicherung-*.buildwatch"), key=lambda f: f.stat().st_mtime, reverse=True):
+            lock = None if f == self.autosave_path else backup_lock(f)
+            if not lock:
+                continue
             try:
-                p = store.load(self.autosave_path)
-            except store.StoreError as e:
-                QMessageBox.warning(self, "Sicherung", str(e))
-                return
-            self.doc.reset(p)
-            self.doc._saved = ""  # gilt als ungespeichert
-            self._sync()
-        self.banner.show_text("Vom letzten Mal gibt es eine ungespeicherte Planung.",
-                              [("Wiederherstellen", restore), ("Verwerfen", lambda: self.autosave_path.unlink(missing_ok=True))])
+                p = store.load(f)
+                when = datetime.fromtimestamp(f.stat().st_mtime).strftime("%d.%m.%Y, %H:%M")
+                do = self.ask_restore(f"Von „{p.name}“ gibt es eine ungespeicherte Planung vom {when} Uhr.")
+                if do == "restore":
+                    self.doc.reset(p)
+                    self.doc._saved = ""  # gilt als ungespeichert
+                    self._sync()
+                    store.save(p, self.autosave_path)
+                if do in ("restore", "delete"):
+                    f.unlink()
+                    f.with_suffix(".lock").unlink(missing_ok=True)
+                if do == "restore":
+                    return
+            except (store.StoreError, OSError) as e:
+                QMessageBox.warning(self, "Sicherung", f"{f.name}: {e}")
+            finally:
+                lock.close()
 
     def closeEvent(self, e):
         if not self._may_discard():
             e.ignore()
             return
         self.autosave_path.unlink(missing_ok=True)
+        if self._backup_lock:
+            self._backup_lock.close()
+            Path(self._backup_lock.name).unlink(missing_ok=True)
         self.settings.setValue("fenster/lage", self.saveGeometry())
         self.pool.waitForDone(3000)
         e.accept()
@@ -966,6 +1057,7 @@ class MainWindow(QMainWindow):
         if not self.doc.sheet:
             self.banner.show_text("Es gibt noch keinen Plan zum Ausgeben.", [("Schließen", lambda: None)])
             return
+        commit_input()
         self.doc.commit()
         f = self._ask_file(title, self.doc.project.name + ext, flt, ext)
         if not f:

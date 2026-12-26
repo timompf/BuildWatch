@@ -68,6 +68,7 @@ class Doc(QObject):
 
     def remove_sheet(self, i: int) -> None:
         del self.project.sheets[i]
+        self.index -= i < self.index
         self.index = max(0, min(self.index, len(self.project.sheets) - 1))
         self.selection = set()
         self.commit()

@@ -64,7 +64,7 @@ def test_buildings_to_image_pixels():
         f'{{"lat":{la},"lon":{lo}}}' for la, lo in [(lat, lon), (lat, lon + 1e-4), (lat - 1e-4, lon + 1e-4), (lat, lon)]) + ']},{"type":"way"}]}'
     b = geo.parse_buildings(text, ref)
     assert len(b) == 1
-    pts, height = b[0]
+    pts, height, holes = b[0]
     assert pts[0] == pytest.approx((400, 200), abs=0.01)
     assert len(pts) == 3 and height == pytest.approx(7.5)
 

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit,
                                QPushButton, QSpinBox)
 
 
@@ -29,12 +29,31 @@ class _Quiet:
         super().wheelEvent(e) if self.hasFocus() else e.ignore()
 
 
-class Spin(_Quiet, QDoubleSpinBox):
+class _Typing(_Quiet):
+    """Merkt sich, ob getippter Text noch nicht übernommen ist."""
+
+    def __init__(self):
+        super().__init__()
+        self.typing = False
+        self.lineEdit().textEdited.connect(lambda _: setattr(self, "typing", True))
+        self.valueChanged.connect(lambda _: setattr(self, "typing", False))
+        self.editingFinished.connect(lambda: setattr(self, "typing", False))
+
+
+class Spin(_Typing, QDoubleSpinBox):
     pass
 
 
-class IntSpin(_Quiet, QSpinBox):
+class IntSpin(_Typing, QSpinBox):
     pass
+
+
+def commit_input() -> None:
+    """Übernimmt eine Zahl, die noch im aktiven Feld getippt wird."""
+    w = QApplication.focusWidget()
+    if isinstance(w, _Typing) and w.typing:
+        w.interpretText()
+        w.typing = False
 
 
 class Combo(_Quiet, QComboBox):
@@ -71,7 +90,7 @@ class Form(QFormLayout):
 
     def _bind(self, w, attr, read, title, after, tip):
         def sync():
-            if self.targets and not (w.hasFocus() and isinstance(w, (QLineEdit, QPlainTextEdit))):
+            if self.targets and not (w.hasFocus() and (isinstance(w, (QLineEdit, QPlainTextEdit)) or getattr(w, "typing", False))):
                 w.blockSignals(True)
                 read(getattr(self.targets[0], attr))
                 w.blockSignals(False)
