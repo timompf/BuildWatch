@@ -31,7 +31,7 @@ def test_scale_is_exact_in_every_unit(qapp, tmp_path, unit, k, stray):
     row = imp.image.height() * 3 // 100 + 40
     dark = [x for x in range(imp.image.width()) if QColor(imp.image.pixel(x, imp.image.height() // 2 + 7)).lightness() < 200]
     assert (dark[-1] - dark[0]) * s.m_per_px == pytest.approx(12, abs=0.03)
-    assert "Einheit" in s.scale_source
+    assert "Einheit" in s.scale_source and type(s.m_per_px) is float  # sonst scheitert das Zeichnen
 
 
 def test_without_unit_the_scale_stays_open(qapp, tmp_path):

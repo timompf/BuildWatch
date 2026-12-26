@@ -195,7 +195,7 @@ def load_dxf(path, name: str | None = None, side: int = 5000) -> Imported:
     unit = units.conversion_factor(doc.units, units.M) if doc.units else 0
     size = max(w, h) * unit
     if 1 < size < 50_000:  # sonst ist die eingetragene Einheit offensichtlich falsch
-        out.sheet.m_per_px = size / max(out.sheet.width, out.sheet.height)
+        out.sheet.m_per_px = float(size) / max(out.sheet.width, out.sheet.height)
         out.sheet.scale_source = f"aus der Zeichnung, Einheit {UNITS.get(doc.units, 'laut Datei')}"
     return out
 
