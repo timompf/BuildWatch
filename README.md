@@ -26,3 +26,10 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Paket: `PYTHON=python3.13 flatpak/build.sh`
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
 - Weitere Hersteller: Datei im selben Format ablegen und in `products.py` unter `FILES` eintragen.
+
+## Gestaltung
+
+- Farben, Abstände (4, 8, 12, 16) und Rundungen (5, Karten 8) stehen nur in `buildwatch/ui/theme.py`.
+- Obere Leiste: Projekt und Ansicht. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Auswahl, Liste, Auswertung.
+- Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.
+- Schlagwörter der Katalogsuche: `products.keywords`.
