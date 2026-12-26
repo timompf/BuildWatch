@@ -33,6 +33,8 @@ class Net(QNetworkAccessManager):
         r = QNetworkRequest(url)
         r.setHeader(QNetworkRequest.KnownHeaders.UserAgentHeader, USER_AGENT)
         r.setAttribute(QNetworkRequest.Attribute.CacheLoadControlAttribute, QNetworkRequest.CacheLoadControl.PreferCache)
+        # Über HTTP/2 weisen Landesdienste viele gleichzeitige Kacheln ab
+        r.setAttribute(QNetworkRequest.Attribute.Http2AllowedAttribute, False)
         r.setTransferTimeout(20000)
         return r
 
@@ -61,9 +63,9 @@ class MapView(QWidget):
 
     def set_source(self, s: geo.Source) -> None:
         self.source = s
-        for r in list(self.pending.values()):
+        old, self.pending = self.pending, {}  # abort() meldet sich sofort, dann darf nichts mehr eingetragen sein
+        for r in old.values():
             r.abort()
-        self.pending.clear()
         self.tiles.clear()
         self.errors.clear()
         self.zoom = min(self.zoom, s.max_zoom)
@@ -416,10 +418,11 @@ class MapDialog(QDialog):
             if w.parent() is self and w not in (self.info, self.cancel_btn):
                 w.setEnabled(False)
         self._message("Gebäudeumrisse werden geladen …")
-        self._load_buildings(img.width(), img.height(), list(geo.OVERPASS))
+        self._load_buildings(img.width(), img.height(), [*geo.OVERPASS] * 2)  # überlastete Dienste antworten oft beim zweiten Mal
 
     def _load_buildings(self, w: int, h: int, services: list[str]):
         req = self.net.request(QUrl(services.pop(0)))
+        req.setTransferTimeout(12000)
         req.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/x-www-form-urlencoded")
         body = "data=" + bytes(QUrl.toPercentEncoding(geo.buildings_query(self.georef.bbox_latlon(w, h))).data()).decode()
         reply = self.net.post(req, body.encode())

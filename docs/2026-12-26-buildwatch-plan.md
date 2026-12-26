@@ -86,3 +86,6 @@ Jede Aufgabe: Test schreiben, scheitern sehen, umsetzen, `pytest -q` grün, comm
 - Name: BuildWatch statt des ersten Vorschlags. Anzeigename, Kennung und Version stehen in `buildwatch/__init__.py`.
 - Kameravorschau entfällt.
 - Karte mit Adresssuche kommt dazu (`geo.py`, `ui/mapdialog.py`). Google Maps und Apple Karten sind ausgenommen, weil ihre Bedingungen das Speichern und Weiterverarbeiten der Kartenbilder verbieten. Screenshots lassen sich weiterhin laden.
+- Axis-Katalog: `data/axis.txt`, abgeglichen mit den Datenblättern (26.12.2026).
+- Gebäudeumrisse: zweiter Overpass-Dienst als Ersatz. Kartenbilder über HTTP/1.1, weil Landesdienste viele gleichzeitige HTTP/2-Anfragen abweisen.
+- Paketbau ohne `flatpak-builder`: `flatpak/build.sh` baut aus fertigen Python-Paketen.
