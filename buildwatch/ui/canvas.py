@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
-from .. import catalog, coverage, products
+from .. import calc, catalog, coverage, products
 from ..model import Cable, Note, Obstacle, Zone
 from . import render
 from .doc import Doc
@@ -142,7 +142,9 @@ class Canvas(QWidget):
         self.points = []
         if s and len(pts) >= (3 if tool in AREA_TOOLS else 2):
             if tool == "cable":
-                e = Cable(points=pts, name=f"Kabel {len(s.cables) + 1}")
+                used = {c.name for t in self.doc.project.sheets for c in t.cables}
+                e = Cable(points=pts, name=next(n for n in (f"W{i:02d}" for i in range(1, 10000)) if n not in used))
+                calc.attach_cable(s, e, 22 * self.u)
                 s.cables.append(e)
             elif tool in ("watch", "private"):
                 n = sum(z.kind == tool for z in s.zones) + 1

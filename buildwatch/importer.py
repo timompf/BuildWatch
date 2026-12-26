@@ -41,6 +41,14 @@ def encode(img: QImage) -> tuple[bytes, str]:
     return bytes(ba.data()), fmt
 
 
+def jpeg(img: QImage, quality: int = 88) -> bytes:
+    ba = QByteArray()
+    buf = QBuffer(ba)
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.convertToFormat(QImage.Format.Format_RGB32).save(buf, "JPEG", quality)
+    return bytes(ba.data())
+
+
 def from_image(img: QImage, name: str) -> Imported:
     if img.isNull() or img.width() < 2 or img.height() < 2:
         raise ImportFailed("Das Bild ist leer oder das Format wird nicht unterstützt.")
@@ -119,3 +127,99 @@ def to_array(img: QImage):
     im = img.convertToFormat(QImage.Format.Format_RGB888)
     a = np.frombuffer(im.constBits(), np.uint8, count=im.sizeInBytes())
     return a.reshape(im.height(), im.bytesPerLine())[:, :im.width() * 3].reshape(im.height(), im.width(), 3).copy()
+
+
+# --- DXF und DWG ---
+def dwg2dxf() -> str | None:
+    """LibreDWG liegt als eigenes Programm neben BuildWatch."""
+    import shutil
+    return shutil.which("dwg2dxf")
+
+
+def load_dwg(path) -> Imported:
+    import subprocess
+    import tempfile
+    tool = dwg2dxf()
+    if not tool:
+        raise ImportFailed("DWG-Dateien lassen sich hier nicht lesen. Die Zeichnung bitte als DXF oder PDF speichern.")
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "plan.dxf"
+        try:
+            subprocess.run([tool, "-y", "-o", str(out), str(Path(path).resolve())], capture_output=True, timeout=120)
+        except (subprocess.TimeoutExpired, OSError) as e:
+            raise ImportFailed(f"„{Path(path).name}“ lässt sich nicht lesen. Die Zeichnung bitte als DXF oder PDF speichern.") from e
+        if not out.exists() or not out.stat().st_size:  # der Rückgabewert meldet auch harmlose Warnungen
+            raise ImportFailed(f"„{Path(path).name}“ lässt sich nicht lesen. Die Zeichnung bitte als DXF oder PDF speichern.")
+        return load_dxf(out, Path(path).stem)
+
+
+def load_dxf(path, name: str | None = None, side: int = 5000) -> Imported:
+    """Zeichnet den Modellbereich. Der Maßstab stammt aus der Einheit der Zeichnung."""
+    import numpy as np
+    from ezdxf import DXFError, recover, units
+    from ezdxf.addons.drawing import Frontend, RenderContext, layout, svg
+    from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration, LineweightPolicy
+    title = name or Path(path).stem
+    broken = f"„{title}“ lässt sich nicht als DXF lesen."
+    try:
+        doc, _ = recover.readfile(str(path))
+        msp = doc.modelspace()
+        ctx = RenderContext(doc)
+        back = svg.SVGBackend()
+        cfg = Configuration(background_policy=BackgroundPolicy.WHITE, color_policy=ColorPolicy.COLOR, lineweight_policy=LineweightPolicy.RELATIVE,
+                            min_lineweight=0.1)
+        Frontend(ctx, back, config=cfg).draw_layout(msp, finalize=True)
+        player = back.player()
+        boxes = [b for r, _ in player.recordings() if (b := r.bbox()).has_data]
+    except (DXFError, OSError, ValueError, KeyError, AttributeError, TypeError, IndexError) as e:
+        raise ImportFailed(broken) from e
+    if not boxes:
+        raise ImportFailed(f"„{title}“ enthält im Modellbereich nichts zum Zeichnen.")
+    lo = np.array([(b.extmin.x, b.extmin.y) for b in boxes])
+    hi = np.array([(b.extmax.x, b.extmax.y) for b in boxes])
+    a, b = _core(lo, hi)
+    w, h = b - a
+    if not (np.isfinite([w, h]).all() and w > 0 and h > 0):
+        raise ImportFailed(broken)
+    from ezdxf.math import BoundingBox2d, Vec2
+    player.crop_rect(Vec2(a), Vec2(b), max(w, h) / 5000)
+    pad = max(w, h) * 0.02
+    a, b, w, h = a - pad, b + pad, w + 2 * pad, h + 2 * pad
+    k = side / max(w, h)
+    page = layout.Page(w * k / 10, h * k / 10, layout.Units.mm, layout.Margins.all(0))
+    back2 = svg.SVGBackend()
+    player.replay(back2)
+    text = back2.get_string(page, settings=layout.Settings(fit_page=True, output_layers=False), render_box=BoundingBox2d([Vec2(a), Vec2(b)]))
+    img = _svg_image(text.encode(), round(w * k), round(h * k))
+    out = from_image(img, title)
+    unit = units.conversion_factor(doc.units, units.M) if doc.units else 0
+    size = max(w, h) * unit
+    if 1 < size < 50_000:  # sonst ist die eingetragene Einheit offensichtlich falsch
+        out.sheet.m_per_px = size / max(out.sheet.width, out.sheet.height)
+        out.sheet.scale_source = f"aus der Zeichnung, Einheit {UNITS.get(doc.units, 'laut Datei')}"
+    return out
+
+
+UNITS = {1: "Zoll", 2: "Fuß", 4: "mm", 5: "cm", 6: "m", 14: "dm"}
+
+
+def _core(lo, hi):
+    """Umfang ohne einzelne Elemente, die weit abseits liegen, wie sie in vielen Zeichnungen vorkommen."""
+    import numpy as np
+    mid = (lo + hi) / 2
+    q1, q3 = np.quantile(mid, 0.02, axis=0), np.quantile(mid, 0.98, axis=0)
+    span = np.maximum(q3 - q1, (q3 - q1).max() * 0.2)
+    if not span.max():
+        return lo.min(axis=0), hi.max(axis=0)
+    ok = ((mid >= q1 - span) & (mid <= q3 + span)).all(axis=1)
+    return lo[ok].min(axis=0), hi[ok].max(axis=0)
+
+
+def _svg_image(data: bytes, w: int, h: int) -> QImage:
+    from PySide6.QtCore import QSize
+    buf = QBuffer()
+    buf.setData(QByteArray(data))
+    buf.open(QIODevice.OpenModeFlag.ReadOnly)
+    r = QImageReader(buf, b"svg")
+    r.setScaledSize(QSize(w, h))
+    return r.read()

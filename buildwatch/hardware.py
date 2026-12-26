@@ -1,6 +1,7 @@
 """Axis-Rekorder, Switches und Zubehör. Kameras stehen in products.py."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from functools import cache
 
@@ -65,6 +66,7 @@ def _accessories() -> tuple:
 
 def accessories(model: str) -> list[Accessory]:
     """Zubehör zu einem Modell ohne Hersteller, beigelegtes und empfohlenes zuerst."""
+    model = re.sub(r"\s+[\d.,–-]+ ?mm$", "", model)  # Objektivvarianten haben dasselbe Zubehör
     out = [Accessory(n, k, more, "dabei" if model in a else "empfohlen" if model in b else "passt")
            for n, k, more, a, b, c in _accessories() if model in a or model in b or model in c]
     return sorted(out, key=lambda x: (("dabei", "empfohlen", "passt").index(x.fit), x.kind, x.name))

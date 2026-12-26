@@ -1,0 +1,561 @@
+"""Abschnitte der rechten Seite für Aufgabe, Anschluss, Zubehör, Ausführung und Projektstand."""
+from __future__ import annotations
+
+from datetime import date
+from html import escape
+from pathlib import Path
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon, QImage, QImageReader, QPixmap
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
+                               QListWidgetItem, QMenu, QMessageBox, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout)
+
+from .. import calc, catalog, hardware, importer, products
+from ..calc import _num, days_text
+from ..model import Device, Photo, Revision
+from .widgets import button, label
+
+IMAGES = "Bilder (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff)"
+
+
+def _names(i, ds) -> str:
+    return ", ".join(sorted(d.name for d in ds))
+
+
+def _pick(i, kinds) -> list[tuple[str, str]]:
+    return [("", "Nicht zugeordnet")] + [(d.id, d.name + (f", {d.product}" if d.product else "")) for d in i.doc.project.devices() if d.type in kinds]
+
+
+def _result(i, make):
+    """Zeile, die sich mit jeder Änderung neu berechnet. make() liefert (Text, in Ordnung)."""
+    w = label("", wrap=True)
+
+    def show():
+        text, ok = make()
+        w.setText(text)
+        w.setVisible(bool(text))
+        w.setObjectName("muted" if ok else "bad")
+        w.style().polish(w)
+    i._refresh.append(show)
+    return w
+
+
+# --- Kamera ---
+def task(i, sel: list[Device]):
+    d, st = sel[0], i.doc.project.settings
+    lv = catalog.levels(st.norm)
+
+    def hint():
+        n = (not d.purpose.strip()) + (not d.area.strip()) + (d.goal is None)
+        return f"{n} Angaben offen" if n else catalog.goal_level(st.norm, d.goal).name
+    box = i._fold("Aufgabe", hint)
+    f = i._form(sel)
+    f.text("Bereich", "area", tip="Was überwacht wird, z. B. „Eingangstür außen“")
+    f.text("Zweck", "purpose", tip="Je Kamera nötig, z. B. „Schutz vor Einbruch“")
+    f.text("Anlass", "interest", tip="Belegt das berechtigte Interesse, z. B. „zwei Einbrüche 2025“")
+    f.choice("Zielstufe", "goal", [(None, "Bitte wählen")] + [(v.px_m, f"{v.name}, {_num(v.px_m)} px/m") for v in lv]
+             + ([(d.goal, f"{_num(d.goal)} px/m")] if d.goal is not None and d.goal not in [v.px_m for v in lv] else []))
+    f.number("Abstand zum Ziel", "goal_dist", 0, 1000, 1, 1, "m", empty=None, tip="Entfernung, in der die Zielstufe erreicht sein muss").setSpecialValueText("offen")
+    box.addLayout(f)
+
+    def check():
+        if d.goal is None or not d.goal_dist:
+            return "", True
+        px = calc.density_at(d, d.goal_dist, st.target_h)
+        ok = px >= d.goal * 0.999
+        return f"Erreicht {px:.0f} px/m in {_num(d.goal_dist)} m" + ("." if ok else f", gefordert sind {_num(d.goal)}."), ok
+    box.addWidget(_result(i, check))
+
+
+def recording(i, box: QVBoxLayout, sel: list[Device]):
+    """Ergänzt den Abschnitt „Aufzeichnung“."""
+    d, p = sel[0], i.doc.project
+    f = i._form(sel)
+    f.choice("Betrieb", "rec_mode", list(catalog.REC_MODES.items()))
+    days = f.number("Speicherdauer", "retention_days", 0, 365, 1, 1, "Tage", empty="wie Projekt")
+    f.text("Begründung", "retention_reason", tip="Nötig über 72 Stunden")
+    f.check("Tonaufnahme", "audio", tip="In aller Regel unzulässig (§ 201 StGB)")
+    box.addLayout(f)
+    i._refresh.append(lambda: days.setSpecialValueText(f"wie Projekt, {days_text(p.settings.retention_days)}"))
+    box.addWidget(_result(i, lambda: ("Über 72 Stunden braucht eine Begründung.", False) if calc.retention(p, d) > 3 and not d.retention_reason.strip()
+                          else ("Tonaufnahme ist in aller Regel unzulässig.", False) if d.audio else (f"Bedarf {_num(calc.storage_tb(p, d), 2)} TB", True)))
+
+
+def lpr(i, sel):
+    d = sel[0]
+    box = i._fold("Kennzeichen", lambda: "aus" if not d.lpr else f"{calc.plate(d).px:.0f} px in {_num(d.lpr_dist)} m")
+    f = i._form(sel)
+    f.check("Kennzeichen erfassen", "lpr")
+    f.number("Entfernung", "lpr_dist", 1, 200, 1, 1, "m", tip="Von der Kamera bis zum Kennzeichen")
+    f.number("Seitlicher Winkel", "lpr_angle", 0, 89, 5, 0, "°", tip="Zwischen Blickrichtung und Fahrtrichtung")
+    f.number("Geschwindigkeit", "lpr_speed", 1, 250, 5, 0, "km/h")
+    f.choice("Kennzeichen", "lpr_rows", [(1, "Einzeilig, 52 cm"), (2, "Zweizeilig, z. B. Motorrad")])
+    box.addLayout(f)
+
+    def check():
+        if not d.lpr:
+            return "", True
+        x = calc.plate(d)
+        t = f"{x.px:.0f} px breit, nötig {x.need}. Winkel {x.angle:.0f}°. Belichtung höchstens 1/{1 / x.shutter:.0f} s."
+        return "\n".join([t, *x.problems]), not x.problems
+    box.addWidget(_result(i, check))
+
+
+def connection(i, sel, camera: bool):
+    d, p = sel[0], i.doc.project
+    if d.type in ("rack", "patch", "lamp"):
+        return
+    names = {x.id: x.name for x in p.devices()}
+
+    def hint():
+        got = [names.get(x, "") for x in (d.switch, d.recorder, d.ups) if x]
+        return ", ".join(got) if got else "offen"
+    box = i._fold("Anschluss", hint)
+    f = i._form(sel)
+    if d.type not in ("switch", "ups"):
+        f.choice("Switch", "switch", [o for o in _pick(i, ("switch", "nvr")) if o[0] != d.id])
+        if len(sel) == 1:
+            f.integer("Anschluss Nr.", "port", 0, 96).setSpecialValueText("offen")
+    elif d.type == "switch":
+        f.choice("Verbunden mit", "switch", [o for o in _pick(i, ("switch", "nvr")) if o[0] != d.id], tip="Übergeordneter Switch")
+    if camera:
+        f.choice("Rekorder", "recorder", _pick(i, ("nvr",)))
+    if d.type != "ups" and (not camera or d.mains_w):
+        f.choice("USV", "ups", _pick(i, ("ups",)))
+    box.addLayout(f)
+
+    def problems():
+        if d.switch and d.port and any(x.switch == d.switch and x.port == d.port and x.id != d.id for x in p.devices()):
+            return f"Anschluss {d.port} ist doppelt belegt.", False
+        return "", True
+    box.addWidget(_result(i, problems))
+
+
+def site(i, sel):
+    d = sel[0]
+    box = i._fold("Montageort", lambda: d.mount.replace("\n", " ") or "offen")
+    f = i._form(sel)
+    f.text("Ort, Untergrund", "mount", tip="z. B. „Fassade, Vollwärmeschutz“")
+    f.text("Licht vor Ort", "light", tip="z. B. „Straßenlaterne, nachts 10 Lux“")
+    box.addLayout(f)
+    box.addWidget(_result(i, lambda: (calc.sun_hint(d, i.doc.sheet) if i.doc.sheet else "", True)))
+
+
+def accessories(i, sel):
+    d = sel[0]
+    box = i._fold("Zubehör", lambda: f"{len(d.accessories)} Teile" if d.accessories else "keins")
+    lst = label("", wrap=True)
+    box.addWidget(lst)
+    i._refresh.append(lambda: (lst.setText("\n".join(d.accessories)), lst.setVisible(bool(d.accessories))))
+
+    def choose():
+        dlg = AccessoryDialog(i, d)
+        if dlg.exec():
+            for x in sel:
+                x.accessories = dlg.chosen()
+            i.doc.touch()
+            i.doc.commit()
+    box.addWidget(button("Zubehör wählen …", choose), 0, Qt.AlignmentFlag.AlignLeft)
+
+
+class AccessoryDialog(QDialog):
+    """Passendes Axis-Zubehör, dazu eigene Einträge."""
+
+    def __init__(self, parent, d: Device):
+        super().__init__(parent)
+        self.setWindowTitle(f"Zubehör für {d.product or d.name}")
+        self.resize(560, 620)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(16, 16, 16, 16)
+        box.setSpacing(8)
+        self.search = QLineEdit(placeholderText="Suchen, z. B. Wandhalter, Mast, T91", clearButtonEnabled=True)
+        self.search.setAccessibleName("Zubehör suchen")
+        self.search.textChanged.connect(self._find)
+        box.addWidget(self.search)
+        self.list = QListWidget()
+        box.addWidget(self.list, 1)
+        items = hardware.accessories(d.product.removeprefix("Axis ")) if products.find(d.product) else []
+        known = {a.name for a in items}
+        for name in d.accessories:
+            if name not in known:
+                self._add(name, name, True)
+        for a in items:
+            fit = {"dabei": "liegt bei", "empfohlen": "empfohlen"}.get(a.fit, "")
+            more = "braucht weiteres Zubehör" if a.needs_more else ""
+            self._add(a.name, f"{a.name}, " + ", ".join(t for t in (a.kind, fit, more) if t), a.name in d.accessories)
+        if not items:
+            box.addWidget(label("Für dieses Modell liegt keine Zubehörliste vor. Eigene Teile lassen sich eintragen.", "muted", True))
+        row = QHBoxLayout()
+        self.own = QLineEdit(placeholderText="Eigenes Teil")
+        self.own.setAccessibleName("Eigenes Teil")
+        self.own.returnPressed.connect(self._own)
+        row.addWidget(self.own, 1)
+        b = button("Hinzufügen", self._own)
+        b.setAutoDefault(False)
+        row.addWidget(b)
+        box.addLayout(row)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        ok = bb.button(QDialogButtonBox.StandardButton.Ok)
+        ok.setText("Übernehmen")
+        ok.setProperty("primary", True)
+        ok.setAutoDefault(False)
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setAutoDefault(False)
+        bb.accepted.connect(self.accept), bb.rejected.connect(self.reject)
+        box.addWidget(bb)
+
+    def _add(self, name, text, on):
+        it = QListWidgetItem(text)
+        it.setData(Qt.ItemDataRole.UserRole, name)
+        it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+        it.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+        it.setSizeHint(QSize(0, 30))
+        self.list.addItem(it)
+        return it
+
+    def _own(self):
+        if t := self.own.text().strip():
+            self.search.clear()
+            self.list.scrollToItem(self._add(t, t, True))
+            self.own.clear()
+
+    def _find(self, t):
+        words = t.lower().split()
+        for n in range(self.list.count()):
+            it = self.list.item(n)
+            it.setHidden(not all(w in it.text().lower() for w in words))
+
+    def chosen(self) -> list[str]:
+        items = [self.list.item(n) for n in range(self.list.count())]
+        return list(dict.fromkeys(x.data(Qt.ItemDataRole.UserRole) for x in items if x.checkState() == Qt.CheckState.Checked))
+
+
+def identity(i, sel):
+    d = sel[0]
+    if len(sel) > 1:
+        return
+    box = i._fold("Ausführung", lambda: d.ip or ("SN " + d.serial if d.serial else "offen"))
+    f = i._form(sel)
+    f.text("Seriennummer", "serial")
+    f.text("IP-Adresse", "ip")
+    f.text("MAC-Adresse", "mac")
+    f.text("Firmware", "firmware")
+    box.addLayout(f)
+    box.addWidget(label("Keine Kennwörter eintragen. Die Projektdatei ist nicht verschlüsselt.", "muted", True))
+
+
+# --- Fotos ---
+def read_photo(path: str) -> tuple[bytes, str] | None:
+    r = QImageReader(path)
+    r.setAutoTransform(True)
+    img = r.read()
+    if img.isNull():
+        return None
+    if max(img.width(), img.height()) > 2000:
+        img = img.scaled(2000, 2000, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    return importer.jpeg(img), "jpg"
+
+
+def photos(i, d: Device | None):
+    """Bilder zu einem Gerät, ohne Gerät zur Begehung."""
+    p = i.doc.project
+    own = lambda: [f for f in p.photos if f.device == (d.id if d else "")]
+    box = i._fold("Fotos" if d else "Fotos der Begehung", lambda: str(len(own())) if own() else "keine")
+    lst = QListWidget()
+    lst.setObjectName("photos")
+    lst.setIconSize(QSize(96, 64))
+    lst.setAccessibleName("Fotos")
+    lst.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    kinds = catalog.PHOTO_KINDS if d else {"ort": "Foto"}
+
+    def fill():
+        ph = own()
+        if [f.id for f in ph] == [lst.item(n).data(Qt.ItemDataRole.UserRole) for n in range(lst.count())]:
+            return
+        lst.clear()
+        for f in ph:
+            it = QListWidgetItem(QIcon(QPixmap.fromImage(QImage.fromData(f.image or b"").scaled(192, 128, Qt.AspectRatioMode.KeepAspectRatio))),
+                                 f.caption or kinds.get(f.kind, ""))
+            it.setData(Qt.ItemDataRole.UserRole, f.id)
+            lst.addItem(it)
+        lst.setFixedHeight(min(len(ph), 4) * 70 + 4)
+        lst.setVisible(bool(ph))
+    i._refresh.append(fill)
+    box.addWidget(lst)
+
+    def add(kind):
+        files, _ = QFileDialog.getOpenFileNames(i, "Fotos hinzufügen", "", IMAGES)
+        for path in files:
+            got = read_photo(path)
+            if got is None:
+                QMessageBox.warning(i, "Fotos", f"„{Path(path).name}“ lässt sich nicht lesen.")
+                continue
+            i.doc.add_photo(Photo(device=d.id if d else "", kind=kind, caption="" if d else Path(path).stem, image=got[0], image_ext=got[1]))
+
+    def current():
+        it = lst.currentItem()
+        return next((f for f in p.photos if it and f.id == it.data(Qt.ItemDataRole.UserRole)), None)
+
+    def rename():
+        if f := current():
+            t, ok = QInputDialog.getText(i, "Beschriftung", "Text unter dem Foto:", text=f.caption)
+            if ok:
+                f.caption = t.strip()
+                lst.currentItem().setText(f.caption or kinds.get(f.kind, ""))
+                i.doc.touch()
+
+    def drop():
+        if f := current():
+            p.photos.remove(f)
+            i.doc.touch()
+            i.doc.commit()
+    row = QHBoxLayout()
+    b = QToolButton()
+    b.setText("Hinzufügen")
+    m = QMenu(b)
+    for k, t in kinds.items():
+        m.addAction(t + " …", lambda k=k: add(k))
+    b.setMenu(m)
+    b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+    row.addWidget(b)
+    row.addWidget(button("Beschriften", rename)), row.addWidget(button("Entfernen", drop))
+    row.addStretch()
+    box.addLayout(row)
+    lst.itemDoubleClicked.connect(lambda _: rename())
+
+
+# --- Rekorder, Switch, USV ---
+def hardware_box(i, sel):
+    d, p = sel[0], i.doc.project
+    if d.type in ("nvr", "switch"):
+        row = QHBoxLayout()
+        b = QToolButton()
+        b.setText("Axis-Modell wählen")
+        m = QMenu(b)
+        for h in hardware.all_hardware():
+            if h.kind == d.type:
+                m.addAction(h.name, lambda h=h: ([hardware.apply(h, x) for x in sel], i.doc.touch(), i.doc.commit(), i.rebuild()))
+        b.setMenu(m)
+        b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        row.addWidget(b), row.addStretch()
+        i.box.addLayout(row)
+    if d.type == "nvr":
+        i._section("Rekorder")
+        f = i._form(sel)
+        f.integer("Kanäle", "channels", 0, 1024)
+        f.integer("Festplatten", "disks", 0, 64)
+        f.number("Größe je Platte", "disk_tb", 0, 100, 2, 1, "TB")
+        h = hardware.find(d.product)
+        f.choice("RAID", "raid", [(r, "Ohne" if r == "ohne" else r) for r in catalog.RAID if not h or not h.raid_options or r in h.raid_options or r == d.raid])
+        f.number("Höchste Datenrate", "max_mbit", 0, 10000, 10, 0, "Mbit/s").setSpecialValueText("offen")
+        i.box.addLayout(f)
+
+        def load():
+            x = calc.recorder_load(p, d)
+            if not x.members:
+                return "Noch keine Kamera zugeordnet. Kameras markieren und unter „Anschluss“ den Rekorder wählen.", True
+            t = f"{_names(i, x.members)}\n{_num(x.need_tb, 2)} TB nötig, {_num(x.usable_tb, 1)} TB nutzbar, {_num(x.mbit)} Mbit/s"
+            return "\n".join([t, *x.problems]), not x.problems
+        i.box.addWidget(_result(i, load))
+        assign(i, d, "recorder", lambda x: catalog.is_camera(x))
+    if d.type in ("switch", "nvr"):
+        i._section("Anschlüsse")
+        f = i._form(sel)
+        f.integer("PoE-Anschlüsse", "ports", 0, 256)
+        f.number("PoE-Budget", "poe_budget", 0, 3000, 10, 0, "W")
+        i.box.addLayout(f)
+
+        def ports():
+            x = calc.switch_load(p, d)
+            if not x.members:
+                return ("Noch kein Gerät angeschlossen." if d.type == "switch" else ""), True
+            t = f"{_names(i, x.members)}\n{_num(x.poe_w)} W von {_num(d.poe_budget)} W" + (f", {len(x.members)} von {d.ports} Anschlüssen" if d.ports else "")
+            return "\n".join([t, *x.problems]), not x.problems
+        i.box.addWidget(_result(i, ports))
+        assign(i, d, "switch", lambda x: x.poe_w > 0 and x.type not in ("switch", "nvr", "ups"))
+    if d.type == "ups":
+        i._section("Notstrom")
+        f = i._form(sel)
+        f.number("Kapazität", "ups_wh", 0, 100000, 50, 0, "Wh")
+        f.number("Geforderte Laufzeit", "ups_min", 0, 1440, 5, 0, "min").setSpecialValueText("offen")
+        i.box.addLayout(f)
+
+        def run():
+            m = calc.ups_minutes(p, d)
+            if not m:
+                return "Noch kein Gerät mit Verbrauch zugeordnet.", True
+            ok = not d.ups_min or m >= d.ups_min
+            return f"{_num(calc.ups_load_w(p, d))} W Last, hält etwa {m:.0f} min" + ("" if ok else f", gefordert sind {d.ups_min:.0f} min"), ok
+        i.box.addWidget(_result(i, run))
+        assign(i, d, "ups", lambda x: x.type in ("switch", "nvr", "monitor", "ap") or x.mains_w > 0)
+
+
+def assign(i, hub: Device, attr: str, fits):
+    """Alle passenden Geräte des Projekts ankreuzen."""
+    def choose():
+        ds = [x for x in i.doc.project.devices() if x.id != hub.id and fits(x)]
+        names = {x.id: x.name for x in i.doc.project.devices()}
+        dlg = QDialog(i)
+        dlg.setWindowTitle(f"{hub.name} zuordnen")
+        dlg.resize(420, 480)
+        box = QVBoxLayout(dlg)
+        lst = QListWidget()
+        for x in ds:
+            now = getattr(x, attr)
+            it = QListWidgetItem(x.name + (f", {x.product}" if x.product else "") + (f" (jetzt {names[now]})" if now and now != hub.id and now in names else ""))
+            it.setData(Qt.ItemDataRole.UserRole, x.id)
+            it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Checked if now == hub.id else Qt.CheckState.Unchecked)
+            lst.addItem(it)
+        box.addWidget(lst)
+        every = QCheckBox("Alle")
+        every.toggled.connect(lambda on: [lst.item(n).setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked) for n in range(lst.count())])
+        box.addWidget(every)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.button(QDialogButtonBox.StandardButton.Ok).setText("Zuordnen")
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        bb.accepted.connect(dlg.accept), bb.rejected.connect(dlg.reject)
+        box.addWidget(bb)
+        if dlg.exec():
+            on = {lst.item(n).data(Qt.ItemDataRole.UserRole) for n in range(lst.count()) if lst.item(n).checkState() == Qt.CheckState.Checked}
+            set_members(ds, hub, attr, on)
+            i.doc.touch()
+            i.doc.commit()
+    i.box.addWidget(button("Geräte zuordnen …", choose), 0, Qt.AlignmentFlag.AlignLeft)
+
+
+def set_members(ds, hub, attr, on: set[str]):
+    for x in ds:
+        if x.id in on and getattr(x, attr) != hub.id:
+            setattr(x, attr, hub.id)
+            if attr == "switch":
+                x.port = 0
+        elif x.id not in on and getattr(x, attr) == hub.id:
+            setattr(x, attr, "")
+            if attr == "switch":
+                x.port = 0
+
+
+# --- Projekt ---
+def revisions(i):
+    p = i.doc.project
+    box = i._fold("Änderungsstand", lambda: f"Stand {p.revisions[-1].index}" if p.revisions else "noch keiner")
+    lst = label("", wrap=True)
+    box.addWidget(lst)
+    i._refresh.append(lambda: (lst.setText("\n".join(f"{r.index}, {r.date}: {r.text}" for r in p.revisions[-6:])), lst.setVisible(bool(p.revisions))))
+
+    def add():
+        nxt = next_index([r.index for r in p.revisions])
+        t, ok = QInputDialog.getText(i, "Neuer Stand", f"Stand {nxt}. Was wurde geändert?", text="" if p.revisions else "Erste Ausgabe")
+        if ok and t.strip():
+            p.revisions.append(Revision(nxt, date.today().strftime("%d.%m.%Y"), t.strip(), p.author))
+            i.doc.touch()
+            i.doc.commit()
+
+    def drop():
+        if p.revisions:
+            p.revisions.pop()
+            i.doc.touch()
+            i.doc.commit()
+    row = QHBoxLayout()
+    row.addWidget(button("Neuer Stand …", add))
+    b = button("Letzten entfernen", drop)
+    i._refresh.append(lambda: b.setEnabled(bool(p.revisions)))
+    row.addWidget(b), row.addStretch()
+    box.addLayout(row)
+
+
+def next_index(old: list[str]) -> str:
+    """A bis Z, danach AA, AB …"""
+    n = len(old) + 1
+    s = ""
+    while n:
+        n, r = divmod(n - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def variants(i):
+    p = i.doc.project
+    box = i._fold("Varianten", lambda: p.variant if p.variants else "keine")
+    f = i._form([p])
+    f.text("Diese Variante", "variant")
+    box.addLayout(f)
+    for v in p.variants:
+        row = QHBoxLayout()
+        row.addWidget(label(v.name, "", True), 1)
+        row.addWidget(button("Öffnen", lambda v=v: i.doc.use_variant(v.id)))
+
+        def drop(v=v):
+            if QMessageBox.question(i, "Variante löschen", f"„{v.name}“ mit allen Plänen löschen?") == QMessageBox.StandardButton.Yes:
+                p.variants.remove(v)
+                i.doc.touch()
+                i.doc.commit()
+                i.rebuild()
+        row.addWidget(button("Löschen", drop))
+        box.addLayout(row)
+
+    def new():
+        t, ok = QInputDialog.getText(i, "Neue Variante", "Der jetzige Stand bleibt erhalten. Name der Kopie:", text=f"Variante {len(p.variants) + 2}")
+        if ok and t.strip():
+            i.doc.store_variant(t.strip())
+            i.rebuild()
+    b = button("Kopie als neue Variante …", new)
+    b.setEnabled(bool(p.sheets))
+    box.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
+
+
+def prices(i):
+    """Preise für Zubehör und Kabel. Gerätepreise stehen am Gerät."""
+    p = i.doc.project
+    box = i._fold("Preise für Material", lambda: f"{sum(1 for v in p.prices.values() if v)} eingetragen" if p.prices else "keine")
+
+    def edit():
+        items = [x for x in calc.bom(p)]
+        own = {d.product or catalog.get(d.type).label for d in p.devices()}
+        items = [x for x in items if x.name not in own]
+        dlg = QDialog(i)
+        dlg.setWindowTitle("Preise für Zubehör und Kabel")
+        dlg.resize(560, 480)
+        v = QVBoxLayout(dlg)
+        t = QTableWidget(len(items), 3)
+        t.setHorizontalHeaderLabels(["Artikel", "Menge", "Einzelpreis in €"])
+        t.verticalHeader().hide()
+        t.horizontalHeader().setStretchLastSection(True)
+        t.setColumnWidth(0, 270)
+        for r, x in enumerate(items):
+            for c, s in enumerate((x.name, f"{x.qty:.0f} {x.unit}", _num(p.prices.get(x.name, 0) or 0, 2) if p.prices.get(x.name) else "")):
+                it = QTableWidgetItem(s)
+                if c < 2:
+                    it.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                t.setItem(r, c, it)
+        v.addWidget(t if items else label("Noch kein Zubehör und keine Kabel geplant.", "muted"))
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.button(QDialogButtonBox.StandardButton.Ok).setText("Übernehmen")
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        bb.accepted.connect(dlg.accept), bb.rejected.connect(dlg.reject)
+        v.addWidget(bb)
+        if dlg.exec():
+            from ..docs.auto import parse
+            t.setCurrentCell(-1, -1)
+            for r, x in enumerate(items):
+                p.prices[x.name] = parse(t.item(r, 2).text())
+            p.prices = {k: x for k, x in p.prices.items() if x}
+            i.doc.touch()
+            i.doc.commit()
+    box.addWidget(button("Preise bearbeiten …", edit), 0, Qt.AlignmentFlag.AlignLeft)
+
+
+def issues_html(p, colors: dict) -> str:
+    """Offene Punkte für die Auswertung. Verweise führen zum Gerät."""
+    items = calc.check(p)
+    if not items:
+        return ""
+    row = lambda x: (f"<a href='geraet:{x.device}' style='color:{colors['accent']}'>{escape(x.text)}</a>" if x.device else escape(x.text))
+    out = []
+    for title, must in (("Zu klären", True), ("Hinweise", False)):
+        got = [x for x in items if x.must == must]
+        if got:
+            out.append(f"<h3>{title} ({len(got)})</h3>" + "".join(f"<p style='margin:3px 0'>{row(x)}</p>" for x in got[:40])
+                       + (f"<p style='color:{colors['muted']}'>und {len(got) - 40} weitere, siehe Dokument „Planungsprüfung“</p>" if len(got) > 40 else ""))
+    return "".join(out)

@@ -105,6 +105,8 @@ QDockWidget { titlebar-close-icon: none; }
 #doclist::item:selected { background: %(soft)s; color: %(accent)s; } #doclist::item:disabled { color: %(muted)s; background: transparent; }
 #preview, #preview > QWidget > QWidget { background: %(desk)s; }
 QDateEdit { background: %(field)s; border: 1px solid %(line)s; border-radius: 5px; padding: 4px 7px; min-height: 19px; }
+#grid { gridline-color: %(line)s; border: 1px solid %(line)s; } #grid QComboBox { border: none; border-radius: 0; background: transparent; }
+QCheckBox[inline="true"] { padding-top: 6px; }
 QToolButton[plain="true"]::menu-indicator { image: none; }
 #empty { background: %(panel)s; border: 1px solid %(line)s; border-radius: 8px; }
 

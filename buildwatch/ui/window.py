@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QDockWidget, QFileDialog, QFrame, Q
 
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, products, scale, store
 from ..model import Note, Obstacle, Project, new_id
-from . import icons, render, report, theme
+from . import details, icons, render, report, theme
 from .canvas import Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
@@ -26,7 +26,7 @@ from .render import num
 from .widgets import Spin, button, commit_input, label
 
 FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
-PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf);;Alle Dateien (*)"
+PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf *.dxf *.dwg);;Alle Dateien (*)"
 
 TOOLS = [("select", "Auswahl", "V"), ("scale", "Maßstab", "M"), ("measure", "Messen", "L"), None,
          ("wall", "Wand", "W"), ("glass", "Glas", "G"), ("hedge", "Hecke", "H"), ("building", "Gebäude", "B"), None,
@@ -265,6 +265,8 @@ class MainWindow(QMainWindow):
         self.table.itemSelectionChanged.connect(self._table_select)
         self.report_view = QTextBrowser()
         self.report_view.document().setDocumentMargin(14)
+        self.report_view.setOpenLinks(False)
+        self.report_view.anchorClicked.connect(lambda u: self.show_device(u.toString().removeprefix("geraet:")))
         self.side = QTabWidget()
         self.side.setDocumentMode(True)
         self.side.tabBar().setDrawBase(False)
@@ -512,6 +514,7 @@ class MainWindow(QMainWindow):
                          + escape(zone_text(self.doc, z, r)).replace("\n", "<br>") + "</p>")
         if not zones:
             h.append("<p>Noch keine Zonen. Mit „Zone“ festlegen, was überwacht werden soll, und mit „Privat“, was nicht ins Bild darf.</p>")
+        h.append(details.issues_html(self.doc.project, t))
         h.append("<h3>Gesamtes Projekt</h3><table width='100%' cellspacing=0 cellpadding=4>")
         h += [f"<tr><td style='color:{t["muted"]}'>{escape(a)}</td><td><b>{escape(b)}</b></td></tr>" for a, b in report.summary_rows(self.doc)]
         h.append("</table>")
@@ -636,6 +639,12 @@ class MainWindow(QMainWindow):
                         imp = importer.load_pdf(f, page)
                     finally:
                         QApplication.restoreOverrideCursor()
+                elif ext in ("dxf", "dwg"):
+                    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+                    try:
+                        imp = importer.load_dxf(f) if ext == "dxf" else importer.load_dwg(f)
+                    finally:
+                        QApplication.restoreOverrideCursor()
                 else:
                     imp = importer.load_image(f)
                 self._add(imp)
@@ -651,7 +660,10 @@ class MainWindow(QMainWindow):
     def _add(self, imp: importer.Imported):
         self._pdf_info[imp.sheet.id] = (imp.pdf_m_per_px, imp.pdf_text)
         self.doc.add_sheet(imp.sheet)
-        self.detect_scale(False)
+        if imp.sheet.m_per_px:
+            self.banner.show_text(f"Maßstab {imp.sheet.scale_source}. Mit „Messen“ an einer bekannten Strecke prüfen.", [("Schließen", lambda: None)])
+        else:
+            self.detect_scale(False)
 
     def open_map(self):
         from .mapdialog import MapDialog

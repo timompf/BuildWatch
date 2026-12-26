@@ -21,6 +21,8 @@ from .widgets import Combo, button, label
 WHOLE = "gesamt"
 GROUPS = ("Kundendokumentation", "Protokolle", "Datenschutz")
 RESULTS = (("", "Offen"), ("ok", "In Ordnung"), ("nok", "Mangel"), ("na", "Entfällt"))
+SHORT = {"uebergabe": "Übergabe und Abnahme", "verzeichnis": "Verarbeitungsverzeichnis", "dsfa": "Folgenabschätzung prüfen",
+         "infoblatt": "Informationsblatt", "anlagenbeschreibung": "Anlagenbeschreibung"}
 ANSWERS = (("", "Offen"), ("ja", "Ja"), ("nein", "Nein"), ("na", "Entfällt"))
 KINDS = (("text", "Kurzer Text"), ("long", "Langer Text"), ("date", "Datum"), ("choice", "Ja oder Nein"))
 Item = Qt.ItemDataRole.UserRole
@@ -126,7 +128,7 @@ class Grid(QTableWidget):
         self.widths = widths
         self.setHorizontalHeaderLabels(heads)
         self.verticalHeader().hide()
-        self.setShowGrid(False)
+        self.setObjectName("grid")
         self.setWordWrap(True)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -486,7 +488,7 @@ class DocWindow(QWidget):
             for d in DOCUMENTS:
                 if d.group == g:
                     n = sum(len(book.missing(d, r)) for r in book.runs(d)) if d.multi else len(book.missing(d))
-                    add(d.key, d.title, 0 if d.optional and not self._touched(d) else n)
+                    add(d.key, SHORT.get(d.key, d.title), 0 if d.optional and not self._touched(d) else n)
         self.list.blockSignals(False)
 
     def _touched(self, d: Document) -> bool:
@@ -659,8 +661,8 @@ class DocWindow(QWidget):
             if f.must:
                 cell.addWidget(self._label(f.label, f.help) if not wide else label(f.label, "", True), 1 if wide else 0)
             else:
-                c = QCheckBox()
-                c.setText("" if not wide else f.label)
+                c = QCheckBox("" if not wide else f.label)
+                c.setProperty("inline", not wide)
                 c.setChecked(shown)
                 c.setToolTip("Haken entfernen, dann entfällt der Punkt. Leere Punkte entfallen von selbst.")
                 c.setAccessibleName(f"{f.label} drucken")

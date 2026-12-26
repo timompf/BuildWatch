@@ -6,3 +6,4 @@ opencv-python-headless==5.1.0.95
 tesserocr==2.13.0
 pypdfium2==5.16.1
 pillow==13.0.0
+ezdxf==1.4.5

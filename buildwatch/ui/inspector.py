@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 
 from .. import calc, catalog, coverage, optics, products
 from ..model import Cable, Device, Note, Obstacle, Zone
+from . import details
 from .devices import facts
 from .doc import Doc
 from .render import num
@@ -130,6 +131,8 @@ class Inspector(QScrollArea):
             sl.setAccessibleName("Plan abblenden")
             sl.valueChanged.connect(lambda v: (setattr(s, "dim", v / 100), self.doc.touch()))
             f.row("Abblenden", sl)
+            f.number("Norden", "north", -1, 359, 5, 0, "°", empty="oben, laut Karte" if s.geo else "unbekannt",
+                     tip="Richtung von Norden im Plan, 0° zeigt nach oben. Damit prüft BuildWatch das Gegenlicht.")
             self.box.addLayout(f)
 
         box = self._fold("Bewertung", lambda: catalog.NORMS[st.norm][0], True)
@@ -153,11 +156,16 @@ class Inspector(QScrollArea):
         box = self._fold("Projekt", lambda: p.name, True)
         f = self._form([p])
         f.text("Name", "name")
+        f.text("Projektnummer", "number")
         f.text("Kunde", "customer")
         f.text("Adresse", "address")
         f.text("Bearbeiter", "author")
         f.long_text("Notiz", "note")
         box.addLayout(f)
+        details.revisions(self)
+        details.variants(self)
+        details.photos(self, None)
+        details.prices(self)
 
     # --- Geräte ---
     def _device(self, sel: list[Device]):
@@ -183,11 +191,18 @@ class Inspector(QScrollArea):
             f.number("Reichweite", "range_m", 0.5, 200, 1, 1, "m")
             f.check("Bereich anzeigen", "show_area")
             self.box.addLayout(f)
+        if same and not camera:
+            details.hardware_box(self, sel)
+        if same:
+            details.connection(self, sel, camera)
+            details.identity(self, sel)
+            if len(sel) == 1:
+                details.photos(self, d)
         box = self._fold("Technik und Kosten", lambda: f"{num(d.poe_w, 0 if d.poe_w % 1 == 0 else 1)} W" + (f", {num(d.price, 2)} €" if d.price else ""), not camera)
         f = self._form(sel)
         f.number("Leistung (PoE)", "poe_w", 0, 200, 1, 1, "W")
-        if d.type == "switch":
-            f.number("PoE-Budget", "poe_budget", 0, 3000, 10, 0, "W")
+        if not camera:
+            f.number("Leistung am Netz", "mains_w", 0, 5000, 5, 0, "W", tip="Ohne die Geräte, die über PoE versorgt werden")
         f.number("Preis", "price", 0, 99999, 10, 2, "€")
         f.long_text("Notiz", "note")
         box.addLayout(f)
@@ -242,6 +257,7 @@ class Inspector(QScrollArea):
         f.check("Sichtbereich anzeigen", "show_area")
         self.box.addLayout(f)
 
+        details.task(self, sel)
         box = self._fold("Objektiv und Neigung", lambda: f"{num(d.focal)} mm, {num(tilt.value(), 0)}°")
         f = self._form(sel)
         lo, hi = (d.zoom[0], d.zoom[1]) if d.zoom else (0.8, 300)
@@ -295,6 +311,10 @@ class Inspector(QScrollArea):
         f.number("Aufnahmezeit", "record_share", 0, 100, 10, 0, "%", tip="Anteil des Tages, zum Beispiel bei Aufnahme nur nach Bewegung")
         box.addLayout(f)
         self._refresh.append(lambda: rate.setSpecialValueText(f"geschätzt {num(calc.bitrate_mbit(d))} Mbit/s") if d.bitrate is None else None)
+        details.recording(self, box, sel)
+        details.lpr(self, sel)
+        details.site(self, sel)
+        details.accessories(self, sel)
 
     # --- Übriges ---
     def _obstacle(self, sel):
@@ -336,6 +356,10 @@ class Inspector(QScrollArea):
         f = self._form(sel)
         f.text("Name", "name")
         f.choice("Art", "kind", [(k, v[0]) for k, v in catalog.CABLES.items()])
+        ends = [("", "offen")] + [(d.id, d.name) for d in self.doc.project.devices()]
+        f.choice("Von", "start", ends)
+        f.choice("Nach", "end", ends)
+        f.text("Verlegung", "route", tip="z. B. „Kabelkanal, Brandschott Achse C“")
         f.number("Zuschlag", "extra_m", 0, 500, 1, 1, "m", tip="Senkrechte Wege und Anschlusslängen")
         self.box.addLayout(f)
         res = label("", wrap=True)

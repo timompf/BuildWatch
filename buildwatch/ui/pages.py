@@ -128,14 +128,15 @@ class Layout:
                 self.title(b, title)
                 self.toc.append((level, title, len(self.pages) - 1))
             elif isinstance(b, Heading):
-                self.head(b, nxt)
+                last = blocks[i + 2] if i + 2 < len(blocks) else None
+                self.head(b, nxt, self.pairs_height(nxt) + 78 if isinstance(nxt, Pairs) and isinstance(last, Sign) else 0)
                 if b.level == 2:
                     self.toc.append((level + 1, b.text, len(self.pages) - 1))
             elif isinstance(b, Text):
                 self.paragraph(b.text, color=MUTED if b.muted else INK, px=8.5 if b.muted else 9.5)
             elif isinstance(b, Pairs):
                 if isinstance(nxt, Sign):  # Unterschriften nicht allein auf eine Seite setzen
-                    self.need(min(sum(max(len(wrap(v, 9.5, self.width - 150)), 1) * 13 + 7 for _, v in b.rows), 300) + 78)
+                    self.need(self.pairs_height(b) + 78)
                 self.pairs(b)
             elif isinstance(b, Table):
                 self.table(b)
@@ -164,11 +165,15 @@ class Layout:
         self.rule(LEFT, self.y, LEFT + self.width, self.y, BRAND, 1.6)
         self.y += 10
 
-    def head(self, b: Heading, nxt):
+    def pairs_height(self, b: Pairs) -> float:
+        return min(sum(max(len(wrap(v, 9.5, self.width - 150)), 1) * 13 + 9 for _, v in b.rows), 300)
+
+    def head(self, b: Heading, nxt, keep: float = 0):
         px = {2: 13, 3: 10.5}.get(b.level, 13)
         follow = 0 if nxt is None else 60 if isinstance(nxt, (Table, Card)) else 30
         if isinstance(nxt, Images):
             follow = 190
+        follow = max(follow, keep)
         first = self.y < TOP + 90
         self.y += 0 if first and b.level == 2 else 10 if b.level == 2 else 5
         self.need(px * 1.4 + follow)
