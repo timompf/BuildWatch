@@ -69,7 +69,9 @@ class Device(_Base):
     tilt: float = 25.0
     tilt_auto: bool = True
     range_m: float | None = None  # None = bis zur niedrigsten Qualitätsstufe
-    ir_m: float = 30.0
+    ir_m: float | None = 30.0  # 0 = keine Beleuchtung, None = Hersteller nennt keinen Wert
+    zoom: list | None = None  # laut Datenblatt: [Brennweite min, max, Winkel weit, tele]
+    heads: list = field(default_factory=lambda: [0.0])  # Blickrichtungen je Kopf, bezogen auf bearing
     pan_range: float = 0.0  # Schwenkbereich, 0 = feststehend
     fps: int = 15
     codec: str = "H.265"

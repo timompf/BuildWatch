@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 
+from shapely.geometry import Point
+
 from .. import catalog, coverage, optics
 from ..model import Sheet, Settings
 from . import icons
@@ -24,6 +26,7 @@ class Options:
     coverage: bool = True
     labels: bool = True
     zones: bool = True
+    zone_labels: bool = True
     cables: bool = True
     obstacles: bool = True
     gaps: bool = True
@@ -152,7 +155,7 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
         p.restore()
         if opt.labels and d.name:
             plate(p, d.x, d.y + SYMBOL * 0.62 * u, d.name, u)
-    if opt.zones and opt.labels:
+    if opt.zones and opt.labels and opt.zone_labels:
         res = {r.id: r for r in zones or []}
         for z in sheet.zones:
             if len(z.points) < 3:
@@ -247,7 +250,7 @@ def _coverage(p, d, cov, st, mpp, u, sel):
             continue
         c = QColor(lev.color)
         p.setPen(_pen(c, 1.1 * u))
-        c.setAlpha(120 if sel else 92)
+        c.setAlpha(118 if sel else 78)
         p.setBrush(c)
         p.drawPath(to_path(band, mpp))
     p.setBrush(Qt.BrushStyle.NoBrush)
@@ -261,8 +264,9 @@ def level_marks(d, cov, st, mpp):
     dx, dy = coverage.direction(d.bearing)
     for lev in catalog.levels(st.norm):
         g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens), d.height - st.target_h)
-        if cov.near < g <= cov.reach + 0.01:
-            out.append((lev, g, d.x + dx * g / mpp, d.y + dy * g / mpp))
+        x, y = d.x * mpp + dx * g, d.y * mpp + dy * g
+        if cov.near < g <= cov.reach + 0.01 and cov.visible.distance(Point(x, y)) < 0.4:
+            out.append((lev, g, x / mpp, y / mpp))
     return out
 
 
@@ -271,7 +275,7 @@ def scale_bar(max_px: float, m_per_out: float) -> tuple[float, str]:
     m = max_px * m_per_out
     e = 10 ** math.floor(math.log10(m))
     v = next(k * e for k in (5, 2, 1) if k * e <= m)
-    return v / m_per_out, (f"{v:g} m" if v >= 1 else f"{v * 100:g} cm").replace(".", ",")
+    return v / m_per_out, (f"{v / 1000:g} km" if v >= 1000 else f"{v:g} m" if v >= 1 else f"{v * 100:g} cm").replace(".", ",")
 
 
 def draw_scale_bar(p: QPainter, x: float, y: float, max_px: float, m_per_out: float, fg="#1A2A37", s: float = 1.0):

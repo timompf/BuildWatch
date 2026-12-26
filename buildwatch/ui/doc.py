@@ -1,0 +1,206 @@
+"""Offenes Projekt: aktueller Plan, Auswahl, Rückgängig, berechnete Sichtbereiche."""
+from __future__ import annotations
+
+import copy
+import json
+from dataclasses import astuple
+
+from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtGui import QImage
+
+from .. import coverage
+from ..model import Project, Sheet
+from .render import Background
+
+
+class Doc(QObject):
+    changed = Signal()  # Inhalt geändert
+    replaced = Signal()  # anderes Projekt, anderer Plan oder Rückgängig
+    selection_changed = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self._idle = QTimer(self, singleShot=True, interval=500)
+        self._idle.timeout.connect(self.commit)
+        self._later = QTimer(self, singleShot=True, interval=120)
+        self._later.timeout.connect(self._analyse)
+        self.reset(Project())
+
+    # --- Projekt ---
+    def reset(self, project: Project, path: str | None = None) -> None:
+        self.project, self.path = project, path
+        self.index = 0
+        self.selection: set[str] = set()
+        self._images: dict[str, bytes] = {s.id: s.image for s in project.sheets}
+        self._bg: dict = {}
+        self._cov: dict = {}
+        self.zone_results: list = []
+        self._undo, self._redo = [], []
+        self._state = self._snapshot()
+        self._saved = self._state
+        self._analyse(emit=False)
+        self.replaced.emit()
+        self.selection_changed.emit()
+
+    @property
+    def sheet(self) -> Sheet | None:
+        s = self.project.sheets
+        return s[min(self.index, len(s) - 1)] if s else None
+
+    def set_index(self, i: int) -> None:
+        if 0 <= i < len(self.project.sheets) and i != self.index:
+            self.commit()
+            self.index = i
+            self.selection = set()
+            self._analyse(emit=False)
+            self.replaced.emit()
+            self.selection_changed.emit()
+
+    def add_sheet(self, sheet: Sheet) -> None:
+        self.project.sheets.append(sheet)
+        self._images[sheet.id] = sheet.image
+        self.index = len(self.project.sheets) - 1
+        self.selection = set()
+        self.commit()
+        self._analyse(emit=False)
+        self.replaced.emit()
+        self.selection_changed.emit()
+
+    def remove_sheet(self, i: int) -> None:
+        del self.project.sheets[i]
+        self.index = max(0, min(self.index, len(self.project.sheets) - 1))
+        self.selection = set()
+        self.commit()
+        self._analyse(emit=False)
+        self.replaced.emit()
+        self.selection_changed.emit()
+
+    def background(self, sheet: Sheet) -> Background | None:
+        key = (sheet.id, sheet.gray)
+        if key not in self._bg:
+            for k in [k for k in self._bg if k[0] == sheet.id]:
+                del self._bg[k]
+            img = QImage.fromData(sheet.image) if sheet.image else QImage()
+            self._bg[key] = None if img.isNull() else Background(img, sheet.gray)
+        return self._bg[key]
+
+    # --- Auswahl ---
+    def select(self, ids) -> None:
+        ids = set(ids)
+        if ids != self.selection:
+            self.selection = ids
+            self.selection_changed.emit()
+
+    def selected(self) -> list:
+        return [e for e in self.sheet.elements() if e.id in self.selection] if self.sheet else []
+
+    # --- Änderungen ---
+    def touch(self) -> None:
+        """Nach jeder Änderung. Mehrere kurz hintereinander werden ein Rückgängig-Schritt."""
+        self._idle.start()
+        self._later.start()
+        self.changed.emit()
+
+    def _snapshot(self) -> str:
+        return json.dumps(self.project.to_dict(), ensure_ascii=False)
+
+    def commit(self) -> None:
+        self._idle.stop()
+        now = self._snapshot()
+        if now != self._state:
+            self._undo.append(self._state)
+            del self._undo[:-200]
+            self._redo.clear()
+            self._state = now
+            self.changed.emit()
+
+    def _restore(self, state: str) -> None:
+        self._state = state
+        self.project = Project.from_dict(json.loads(state))
+        for s in self.project.sheets:
+            s.image = self._images.get(s.id)
+        self.index = max(0, min(self.index, len(self.project.sheets) - 1))
+        ids = {e.id for e in self.sheet.elements()} if self.sheet else set()
+        self.selection &= ids
+        self._analyse(emit=False)
+        self.replaced.emit()
+        self.selection_changed.emit()
+
+    def undo(self) -> None:
+        self.commit()
+        if self._undo:
+            self._redo.append(self._state)
+            self._restore(self._undo.pop())
+
+    def redo(self) -> None:
+        self.commit()
+        if self._redo:
+            self._undo.append(self._state)
+            self._restore(self._redo.pop())
+
+    @property
+    def can_undo(self) -> bool:
+        return bool(self._undo) or self._idle.isActive()
+
+    @property
+    def can_redo(self) -> bool:
+        return bool(self._redo)
+
+    @property
+    def dirty(self) -> bool:
+        return self._snapshot() != self._saved
+
+    def mark_saved(self, path: str) -> None:
+        self.commit()
+        self.path = path
+        self._saved = self._state
+        self.changed.emit()
+
+    # --- Sichtbereiche ---
+    def coverages(self, sheet: Sheet | None = None) -> dict:
+        sheet = sheet or self.sheet
+        if not sheet:
+            return {}
+        st = self.project.settings
+        env = (sheet.m_per_px, st.norm, st.target_h, st.night,
+               repr([(o.kind, o.points, o.height, o.closed, o.solid) for o in sheet.obstacles]),
+               repr([z.points for z in sheet.zones if z.kind == "private" and z.masked]))
+        old = self._cov.get(sheet.id, {})
+        new = {}
+        for d in sheet.devices:
+            key = (env, astuple(d))
+            hit = old.get(d.id)
+            new[d.id] = hit if hit and hit[0] == key else (key, coverage.compute(sheet, d, st))
+        self._cov[sheet.id] = new
+        return {k: v[1] for k, v in new.items()}
+
+    def analyse(self, sheet: Sheet) -> list:
+        return coverage.analyse_zones(sheet, self.coverages(sheet), self.project.settings)
+
+    def _analyse(self, emit: bool = True) -> None:
+        self.zone_results = self.analyse(self.sheet) if self.sheet else []
+        if emit:
+            self.changed.emit()
+
+    def duplicate(self, items: list, shift: float) -> set[str]:
+        from ..model import Cable, Device, Note, Obstacle, Zone, new_id
+        from ..catalog import next_name
+        lists = {Device: "devices", Obstacle: "obstacles", Zone: "zones", Cable: "cables", Note: "notes"}
+        ids = set()
+        for e in items:
+            c = copy.deepcopy(e)
+            c.id = new_id()
+            if hasattr(c, "points"):
+                c.points = [(x + shift, y + shift) for x, y in c.points]
+                if getattr(c, "holes", None):
+                    c.holes = [[(x + shift, y + shift) for x, y in h] for h in c.holes]
+            else:
+                c.x, c.y = c.x + shift, c.y + shift
+            if isinstance(c, Device):
+                c.name = next_name(self.project, c.type)
+            getattr(self.sheet, lists[type(c)]).append(c)
+            ids.add(c.id)
+        self.touch()
+        self.commit()
+        self.select(ids)
+        return ids

@@ -13,10 +13,15 @@ RECT_MAX = 130.0
 
 SENSORS = {  # Bezeichnung -> aktive Breite in mm (16:9)
     '1/3"': 4.80,
+    '1/2.9"': 5.20,
     '1/2.8"': 5.60,
     '1/2.7"': 5.37,
     '1/2.5"': 5.76,
+    '1/2.3"': 6.20,
+    '1/2"': 6.40,
     '1/1.8"': 7.68,
+    '1/1.7"': 7.60,
+    '1/1.6"': 8.10,
     '1/1.2"': 11.14,
     '4/3"': 17.30,
 }
@@ -32,6 +37,26 @@ def hfov_from_focal(focal_mm: float, sensor_w_mm: float) -> float:
 
 def focal_from_hfov(hfov: float, sensor_w_mm: float) -> float:
     return sensor_w_mm / (2 * math.tan(math.radians(min(max(hfov, 0.5), 170) / 2)))
+
+
+def zoom_hfov(focal: float, f_min: float, f_max: float, wide: float, tele: float) -> float:
+    """Winkel eines Zoomobjektivs zwischen den beiden Datenblattwerten.
+
+    Die wirksame Sensorbreite 2·f·tan(w/2) ändert sich durch Verzeichnung, dazwischen gleitend.
+    """
+    if f_max <= f_min:
+        return wide
+    a, b = (2 * f * math.tan(math.radians(w) / 2) for f, w in ((f_min, wide), (f_max, tele)))
+    t = math.log(min(max(focal, f_min), f_max) / f_min) / math.log(f_max / f_min)
+    return math.degrees(2 * math.atan((a * (b / a) ** t) / (2 * min(max(focal, f_min), f_max))))
+
+
+def zoom_focal(hfov: float, f_min: float, f_max: float, wide: float, tele: float) -> float:
+    lo, hi = f_min, f_max
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if zoom_hfov(mid, f_min, f_max, wide, tele) > hfov else (lo, mid)
+    return (lo + hi) / 2
 
 
 def _pixels_per_unit(res_w: float, hfov: float, lens: str) -> float:
@@ -52,9 +77,8 @@ def distance_for(px_per_m: float, res_w: float, hfov: float, lens: str = "rect")
 
 
 def vfov(hfov: float, res_w: float, res_h: float, lens: str = "rect") -> float:
-    if effective_lens(lens, hfov) == "ftheta":
-        return min(hfov * res_h / res_w, 180.0)
-    return math.degrees(2 * math.atan(math.tan(math.radians(hfov) / 2) * res_h / res_w))
+    """Senkrechter Bildwinkel. Datenblätter folgen dem Seitenverhältnis fast genau, auch im Weitwinkel."""
+    return min(hfov * res_h / res_w, 180.0)
 
 
 def vertical_limits(h: float, t: float, tilt: float, vfov_deg: float) -> tuple[float, float] | None:

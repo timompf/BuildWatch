@@ -1,6 +1,7 @@
 """Gerätekatalog. Ein neues Gewerk entsteht durch neue Einträge hier."""
 from __future__ import annotations
 
+import copy
 import re
 from dataclasses import dataclass, field
 
@@ -73,6 +74,9 @@ _T = [
     DeviceType("cam_pano", "180°-Panoramakamera", "video", "K", "pano", "camera",
                {"res_w": 4096, "res_h": 1800, "hfov": 180.0, "lens": "ftheta", "focal": 2.8,
                 "fov_locked": True, "ir_m": 20.0, "poe_w": 13.0}),
+    DeviceType("cam_multi", "Mehrfachsensor-Kamera", "video", "K", "multi", "camera",
+               {"res_w": 2592, "res_h": 1944, "hfov": 98.0, "focal": 3.2, "sensor": '1/2.7"', "ir_m": 15.0,
+                "height": 4.0, "poe_w": 25.5, "heads": [0.0, 90.0, 180.0, 270.0]}),
     DeviceType("cam_door", "Türstation mit Kamera", "video", "TS", "door", "camera",
                {"res_w": 1920, "res_h": 1080, "height": 1.4, "tilt": 0.0, "tilt_auto": False,
                 "hfov": 104.0, "focal": 2.2, "ir_m": 5.0, "poe_w": 7.0}),
@@ -114,7 +118,7 @@ def get(key: str) -> DeviceType:
 
 
 def create(key: str, x: float, y: float) -> Device:
-    return Device(type=key, x=x, y=y, **get(key).defaults)
+    return Device(type=key, x=x, y=y, **copy.deepcopy(get(key).defaults))
 
 
 def next_name(project: Project, key: str) -> str:

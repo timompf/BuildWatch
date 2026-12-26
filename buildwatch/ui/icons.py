@@ -26,7 +26,7 @@ def draw_device(p: QPainter, type_key: str, size: float, bearing: float = 90.0, 
     if t.icon in DIRECTED:  # Nase in Blickrichtung
         p.save()
         p.rotate(bearing)
-        p.setPen(QPen(QColor("white"), 3, join=Qt.PenJoinStyle.RoundJoin))
+        p.setPen(QPen(QColor("white"), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.setBrush(color)
         nose = _poly((-7, -11), (0, -21), (7, -11))
         p.drawPolygon(nose)
@@ -65,6 +65,11 @@ def _glyph(p: QPainter, icon: str, bearing: float) -> None:
     elif icon == "fisheye":
         p.drawEllipse(QPointF(0, 0), 7.5, 7.5)
         p.drawEllipse(QPointF(0, 0), 3.5, 3.5)
+    elif icon == "multi":
+        p.rotate(bearing)
+        for a in range(4):
+            p.drawEllipse(QPointF(0, -5.5), 2.2, 2.2)
+            p.rotate(90)
     elif icon == "pano":
         p.rotate(bearing)
         p.drawChord(R(-8, -8, 16, 16), 0, 180 * 16)
@@ -120,7 +125,7 @@ def device_icon(type_key: str, size: int = 26) -> QIcon:
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.translate(size * 1.5, size * 1.5)
-    draw_device(p, type_key, size * 2.0, 45)
+    draw_device(p, type_key, size * 2.3, 45)
     p.end()
     return QIcon(pm)
 

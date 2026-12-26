@@ -29,6 +29,7 @@ def font(px: float, weight=QFont.Weight.Medium) -> QFont:
     f = QFont(FAMILY)
     f.setPixelSize(max(int(round(px)), 1))
     f.setWeight(weight)
+    f.setFeature(QFont.Tag("calt"), 0)  # sonst sind Doppelpunkt und Klammern in der PDF nicht durchsuchbar
     return f
 
 
@@ -54,7 +55,7 @@ def apply(app, mode: str = "auto") -> dict:
     for role in (P.ColorRole.WindowText, P.ColorRole.Text, P.ColorRole.ButtonText):
         pal.setColor(P.ColorGroup.Disabled, role, QColor(t["muted"]))
     app.setPalette(pal)
-    app.setStyleSheet(QSS % t)
+    app.setStyleSheet(QSS % {**t, "data": DATA.as_posix()})
     return t
 
 
@@ -83,10 +84,22 @@ QDockWidget { titlebar-close-icon: none; }
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit { background: %(field)s; border: 1px solid %(line)s;
   border-radius: 3px; padding: 4px 6px; min-height: 18px; selection-background-color: %(accent)s; selection-color: %(accent_text)s; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus { border-color: %(accent)s; }
+QSpinBox::up-button, QDoubleSpinBox::up-button { subcontrol-position: top right; width: 18px; border: none; margin: 2px 2px 0 0; }
+QSpinBox::down-button, QDoubleSpinBox::down-button { subcontrol-position: bottom right; width: 18px; border: none; margin: 0 2px 2px 0; }
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover { background: %(hover)s; }
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url("%(data)s/up.svg"); width: 11px; height: 11px; }
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url("%(data)s/down.svg"); width: 11px; height: 11px; }
+QComboBox::drop-down { border: none; width: 22px; }
+QComboBox::down-arrow { image: url("%(data)s/down.svg"); width: 12px; height: 12px; }
+QTabBar::close-button { image: url("%(data)s/x.svg"); } QTabBar::close-button:hover { background: %(hover)s; border-radius: 3px; }
+QCheckBox::indicator { width: 15px; height: 15px; border: 1px solid %(muted)s; border-radius: 3px; background: %(field)s; }
+QCheckBox::indicator:checked { background: #1D4F91; border-color: #1D4F91; image: url("%(data)s/check.svg"); }
+QTextBrowser { background: %(panel)s; border: none; }
 QComboBox QAbstractItemView { background: %(field)s; border: 1px solid %(line)s; }
 QPushButton { background: %(field)s; border: 1px solid %(line)s; border-radius: 4px; padding: 6px 14px; }
 QPushButton:hover { background: %(hover)s; } QPushButton:disabled { color: %(muted)s; }
 QPushButton[primary="true"] { background: %(accent)s; color: %(accent_text)s; border-color: %(accent)s; font-weight: 600; }
+QPushButton[primary="true"]:hover { background: %(accent)s; } QPushButton[primary="true"]:disabled { background: %(line)s; color: %(muted)s; border-color: %(line)s; }
 QTabWidget::pane { border: none; border-top: 1px solid %(line)s; }
 QTabBar::tab { padding: 7px 12px; color: %(muted)s; border-bottom: 2px solid transparent; }
 QTabBar::tab:selected { color: %(text)s; border-bottom-color: %(accent)s; }

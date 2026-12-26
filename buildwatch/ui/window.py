@@ -1,0 +1,1010 @@
+"""Hauptfenster."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from PySide6.QtCore import QMimeData, QObject, QRunnable, QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtGui import QAction, QActionGroup, QDrag, QGuiApplication, QImage, QKeySequence, QPageSize
+from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFrame, QHBoxLayout,
+                               QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QTabBar,
+                               QTableWidget, QTableWidgetItem, QTabWidget, QTextBrowser, QToolBar, QTreeWidget, QTreeWidgetItem,
+                               QVBoxLayout, QWidget)
+
+from .. import APP_NAME, __version__, catalog, detect, geo, importer, products, scale, store
+from ..model import Note, Obstacle, Project
+from . import icons, render, report, theme
+from .canvas import Canvas
+from .doc import Doc
+from .inspector import Inspector, zone_text
+from .render import num
+from .widgets import Spin, button, label
+
+FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
+PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf);;Alle Dateien (*)"
+MIME = "application/x-buildwatch-device"
+
+TOOLS = [("select", "Auswahl", "V"), ("scale", "Maßstab", "M"), ("measure", "Messen", "L"), None,
+         ("wall", "Wand", "W"), ("glass", "Glas", "G"), ("hedge", "Hecke / Zaun", "H"), ("building", "Gebäude", "B"), None,
+         ("watch", "Zone", "Z"), ("private", "Privat", "P"), ("cable", "Kabel", "K"), ("note", "Text", "T")]
+
+
+class _Signals(QObject):
+    done = Signal(object, object)
+
+
+class Job(QRunnable):
+    """Rechnet im Hintergrund, damit die Oberfläche bedienbar bleibt."""
+
+    def __init__(self, fn, *args):
+        super().__init__()
+        self.fn, self.args = fn, args
+        self.signals = _Signals()
+        self.setAutoDelete(False)
+
+    def run(self):
+        try:
+            self.signals.done.emit(self.fn(*self.args), None)
+        except Exception as e:
+            self.signals.done.emit(None, e)
+
+
+class Palette(QTreeWidget):
+    chosen = Signal(str, dict)
+
+    def __init__(self):
+        super().__init__()
+        self.setHeaderHidden(True)
+        self.setIndentation(14)
+        self.setDragEnabled(True)
+        self.setIconSize(QSize(26, 26))
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.itemClicked.connect(self._pick)
+        self.itemActivated.connect(self._pick)
+        self._last = None
+
+    def fill(self, templates: list[dict], text: str = "") -> None:
+        self.clear()
+        words = text.lower().split()
+
+        def match(t):
+            return all(w in t.lower() for w in words)
+
+        def group(title, entries, open_):
+            if not entries:
+                return
+            g = QTreeWidgetItem([title])
+            f = g.font(0)
+            f.setBold(True)
+            g.setFont(0, f)
+            self.addTopLevelItem(g)
+            for name, key, tpl, tip in entries:
+                it = QTreeWidgetItem([name])
+                it.setIcon(0, icons.device_icon(key))
+                it.setData(0, Qt.ItemDataRole.UserRole, (key, tpl))
+                it.setToolTip(0, tip)
+                g.addChild(it)
+            g.setExpanded(open_ or bool(words))
+        group("Eigene Vorlagen", [(t["name"], t["type"], t["werte"], t["name"]) for t in templates if match(t["name"])], True)
+        for key, title in catalog.GROUPS.items():
+            group(title, [(t.label, t.key, {}, t.label) for t in catalog.TYPES.values() if t.group == key and match(t.label)],
+                  key == "video")
+            if key == "video":
+                hits = products.search(text)
+                for form, form_name in products.FORMS.items():
+                    group(f"Axis {form_name}", [(p.name.removeprefix("Axis "), p.type_key, {"katalog": p.name}, f"{p.name}\n{p.summary}")
+                                                for p in hits if p.form == form], False)
+
+    def _pick(self, item, _=0):
+        v = item.data(0, Qt.ItemDataRole.UserRole)
+        if v:
+            self.chosen.emit(v[0], v[1])
+        elif item.childCount():
+            item.setExpanded(not item.isExpanded())
+
+    def startDrag(self, _):
+        it = self.currentItem()
+        v = it and it.data(0, Qt.ItemDataRole.UserRole)
+        if not v:
+            return
+        m = QMimeData()
+        m.setData(MIME, json.dumps({"type": v[0], "template": v[1]}).encode())
+        d = QDrag(self)
+        d.setMimeData(m)
+        d.setPixmap(it.icon(0).pixmap(32, 32))
+        d.setHotSpot(d.pixmap().rect().center())
+        d.exec(Qt.DropAction.CopyAction)
+
+
+class ProductDialog(QDialog):
+    def __init__(self, parent, current: str = ""):
+        super().__init__(parent)
+        self.setWindowTitle("Axis-Modell wählen")
+        self.resize(760, 560)
+        self.search = QLineEdit(placeholderText="Modell, Bauform oder Zahl, z. B. P32 LVE", clearButtonEnabled=True)
+        self.search.textChanged.connect(self.fill)
+        self.table = QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels(["Modell", "Bauform", "Auflösung", "Bildwinkel", "IR", "Außen"])
+        self.table.verticalHeader().hide()
+        self.table.setShowGrid(False)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.itemDoubleClicked.connect(lambda _: self.accept())
+        self.table.setColumnWidth(0, 210)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.button(QDialogButtonBox.StandardButton.Ok).setText("Modell übernehmen")
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        box = QVBoxLayout(self)
+        box.addWidget(self.search)
+        box.addWidget(self.table, 1)
+        box.addWidget(label("Daten: Axis-Produktvergleichstabellen DACH, Q4 2026. Vor der Bestellung im Datenblatt prüfen.", "muted", True))
+        box.addWidget(bb)
+        self.fill("")
+        for r in range(self.table.rowCount()):
+            if self.table.item(r, 0).data(Qt.ItemDataRole.UserRole).name == current:
+                self.table.selectRow(r)
+
+    def fill(self, text: str):
+        hits = products.search(text)
+        self.table.setRowCount(len(hits))
+        for r, p in enumerate(hits):
+            a, b = p.hfov
+            ir = "–" if p.ir == 0 else "ja" if p.ir is None else f"{p.ir:g} m"
+            heads = f"{p.heads} × " if p.heads > 1 else ""
+            for c, t in enumerate([p.name.removeprefix("Axis "), products.FORMS[p.form], f"{heads}{p.res[0]} × {p.res[1]}",
+                                   (f"{a:g}°" if a == b else f"{a:g}° bis {b:g}°").replace(".", ","), ir, "ja" if p.outdoor else "–"]):
+                it = QTableWidgetItem(t)
+                it.setData(Qt.ItemDataRole.UserRole, p)
+                self.table.setItem(r, c, it)
+        if hits:
+            self.table.selectRow(0)
+
+    def product(self):
+        r = self.table.currentRow()
+        return self.table.item(r, 0).data(Qt.ItemDataRole.UserRole) if r >= 0 and self.table.item(r, 0) else None
+
+
+class Banner(QFrame):
+    """Hinweis über dem Plan mit Knöpfen."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setObjectName("banner")
+        self.row = QHBoxLayout(self)
+        self.row.setContentsMargins(14, 8, 8, 8)
+        self.hide()
+
+    def show_text(self, text: str, actions=()):
+        while self.row.count():
+            w = self.row.takeAt(0).widget()
+            if w:
+                w.hide()
+                w.deleteLater()
+        t = QLabel(text)
+        t.setWordWrap(True)
+        t.setMinimumWidth(min(480, max(self.parent().width() - 420, 160)))
+        self.row.addWidget(t, 1)
+        for i, (name, slot) in enumerate(actions):
+            self.row.addWidget(button(name, lambda slot=slot: (self.hide(), slot()), primary=i == 0 and len(actions) > 1))
+        for i in range(self.row.count()):  # verborgene Bausteine zählen im Layout nicht
+            self.row.itemAt(i).widget().show()
+        self.show()
+        self.place()
+
+    def place(self):
+        self.ensurePolished()
+        self.row.activate()
+        w = min(self.row.sizeHint().width(), self.parent().width() - 24)
+        h = max(self.row.minimumSize().height(), self.row.heightForWidth(w))
+        self.setGeometry((self.parent().width() - w) // 2, 12, w, h)
+        self.raise_()
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, open_path: str | None = None):
+        super().__init__()
+        self.settings = QSettings()
+        self.doc = Doc()
+        self.canvas = Canvas(self.doc)
+        self.pool = QThreadPool(self)
+        self._jobs: set = set()
+        self._pdf_info: dict = {}
+        self._clip: list = []
+        self._report_html = ""
+        self.data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.autosave_path = self.data_dir / "sicherung.buildwatch"
+        self.templates = self._load_templates()
+        self.setWindowIcon(icons.app_icon())
+        self.resize(1480, 900)
+        self._center()
+        self._docks()
+        self._actions()
+        self._style()
+        self.statusBar().setSizeGripEnabled(False)
+        self.pos_label, self.scale_label = QLabel(), QLabel()
+        self.statusBar().addWidget(self.pos_label, 1)
+        self.statusBar().addPermanentWidget(self.scale_label)
+        self.doc.changed.connect(self._sync)
+        self.doc.replaced.connect(self._sheets)
+        self.doc.replaced.connect(self._sync)
+        self.canvas.status.connect(self.pos_label.setText)
+        self.canvas.scale_drawn.connect(self.ask_length)
+        self.canvas.note_placed.connect(self.edit_note)
+        self.canvas.files_dropped.connect(self.open_files)
+        self.canvas.image_dropped.connect(lambda i: self.add_image(QImage(i), "Bild"))
+        self.canvas.context.connect(self._context)
+        self.canvas.tool_changed.connect(self._tool_changed)
+        QGuiApplication.styleHints().colorSchemeChanged.connect(lambda _: self._style())
+        self._save_timer = QTimer(self, interval=60_000)
+        self._save_timer.timeout.connect(self.autosave)
+        self._save_timer.start()
+        geom = self.settings.value("fenster/lage")
+        if geom:
+            self.restoreGeometry(geom)
+        self._sheets()
+        self._sync()
+        if open_path:
+            QTimer.singleShot(0, lambda: self.open_files([open_path]))
+        elif self.autosave_path.exists():
+            QTimer.singleShot(0, self._offer_restore)
+
+    # --- Aufbau ---
+    def _center(self):
+        body = QWidget()
+        box = QVBoxLayout(body)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(0)
+        self.tabs = QTabBar()
+        self.tabs.setExpanding(False)
+        self.tabs.setDrawBase(False)
+        self.tabs.setTabsClosable(True)
+        self.tabs.currentChanged.connect(lambda i: self.doc.set_index(i))
+        self.tabs.tabCloseRequested.connect(self.close_sheet)
+        self.tabs.tabBarDoubleClicked.connect(self.rename_sheet)
+        box.addWidget(self.tabs)
+        box.addWidget(self.canvas, 1)
+        self.setCentralWidget(body)
+        self.banner = Banner(self.canvas)
+        self.empty = QFrame(self.canvas)
+        self.empty.setObjectName("empty")
+        e = QVBoxLayout(self.empty)
+        e.setContentsMargins(28, 24, 28, 24)
+        e.setSpacing(12)
+        e.addWidget(label("Womit soll die Planung beginnen?", "heading"))
+        e.addWidget(label("Ein Haus auf der Karte suchen, dann stimmt der Maßstab sofort. Oder einen Grundriss als Bild "
+                          "oder PDF laden, hierher ziehen oder mit Strg+V einfügen.", "muted", True))
+        row = QHBoxLayout()
+        row.addWidget(button("Auf der Karte suchen", self.open_map, primary=True))
+        row.addWidget(button("Plan laden", self.import_dialog))
+        row.addWidget(button("Projekt öffnen", self.open_dialog))
+        e.addLayout(row)
+        self.empty.setFixedWidth(500)
+        self.canvas.installEventFilter(self)
+
+    def eventFilter(self, o, e):
+        if o is self.canvas and e.type() == e.Type.Resize:
+            self._place_overlays()
+        return False
+
+    def _place_overlays(self):
+        self.empty.adjustSize()
+        self.empty.move((self.canvas.width() - self.empty.width()) // 2, (self.canvas.height() - self.empty.height()) // 2)
+        if self.banner.isVisible():
+            self.banner.place()
+
+    def _docks(self):
+        self.palette_tree = Palette()
+        self.palette_tree.chosen.connect(self._choose_device)
+        self.search = QLineEdit(placeholderText="Gerät oder Axis-Modell suchen", clearButtonEnabled=True)
+        self.search.textChanged.connect(lambda t: self.palette_tree.fill(self.templates, t))
+        left = QWidget()
+        left.setObjectName("side")
+        box = QVBoxLayout(left)
+        box.setContentsMargins(10, 10, 4, 4)
+        box.addWidget(self.search)
+        box.addWidget(self.palette_tree, 1)
+        self.palette_tree.fill(self.templates)
+        self.left = self._dock("Geräte", left, Qt.DockWidgetArea.LeftDockWidgetArea, 250)
+
+        self.inspector = Inspector(self.doc)
+        self.inspector.save_template.connect(self.save_template)
+        self.inspector.measure_scale.connect(lambda: self.canvas.set_tool("scale"))
+        self.inspector.detect_scale.connect(lambda: self.detect_scale(True))
+        self.inspector.find_walls.connect(self.find_walls)
+        self.inspector.pick_product.connect(self.pick_product)
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(["Name", "Gerät", "Produkt", "Bis (m)"])
+        self.table.verticalHeader().hide()
+        self.table.setShowGrid(False)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setColumnWidth(0, 58)
+        self.table.setColumnWidth(1, 120)
+        self.table.setColumnWidth(2, 90)
+        self.table.itemSelectionChanged.connect(self._table_select)
+        self.report_view = QTextBrowser()
+        self.report_view.document().setDocumentMargin(14)
+        self.side = QTabWidget()
+        self.side.setDocumentMode(True)
+        self.side.addTab(self.inspector, "Eigenschaften")
+        self.side.addTab(self.table, "Liste")
+        self.side.addTab(self.report_view, "Auswertung")
+        self.side.currentChanged.connect(lambda _: self._sync())
+        self.right = self._dock("Eigenschaften", self.side, Qt.DockWidgetArea.RightDockWidgetArea, 340)
+        self.doc.selection_changed.connect(self._selection)
+
+    def _dock(self, title, w, area, width):
+        d = QDockWidget(title, self)
+        d.setObjectName(title)
+        d.setTitleBarWidget(QWidget())
+        d.setFeatures(QDockWidget.DockWidgetFeature.NoDockWidgetFeatures)
+        d.setWidget(w)
+        w.setMinimumWidth(width)
+        self.addDockWidget(area, d)
+        return d
+
+    def _act(self, text, slot, key=None, icon=None, check=False, menu=None):
+        a = QAction(text, self)
+        if key:
+            a.setShortcut(QKeySequence(key))
+        a.setCheckable(check)
+        (a.toggled if check else a.triggered).connect(slot if check else lambda *_: slot())
+        a.icon_name = icon
+        self.icon_actions.append(a)
+        if menu is not None:
+            menu.addAction(a)
+        return a
+
+    def _actions(self):
+        self.icon_actions: list[QAction] = []
+        mb = self.menuBar()
+        S = QKeySequence.StandardKey
+        m = mb.addMenu("Datei")
+        self._act("Neues Projekt", self.new_project, S.New, menu=m)
+        a_open = self._act("Projekt öffnen …", self.open_dialog, S.Open, "open", menu=m)
+        self.recent = m.addMenu("Zuletzt geöffnet")
+        self.recent.aboutToShow.connect(self._fill_recent)
+        a_save = self._act("Speichern", self.save, S.Save, "save", menu=m)
+        self._act("Speichern unter …", self.save_as, "Ctrl+Shift+S", menu=m)
+        m.addSeparator()
+        a_map = self._act("Plan von der Karte …", self.open_map, "Ctrl+M", "map", menu=m)
+        a_plan = self._act("Plan laden …", self.import_dialog, "Ctrl+I", "image", menu=m)
+        m.addSeparator()
+        a_pdf = self._act("Als PDF ausgeben …", self.export_pdf, "Ctrl+P", "pdf", menu=m)
+        self._act("Plan als Bild ausgeben …", self.export_png, menu=m)
+        self._act("Gerätelisten als CSV ausgeben …", self.export_csv, menu=m)
+        m.addSeparator()
+        self._act("Beenden", self.close, "Ctrl+Q", menu=m)
+        m = mb.addMenu("Bearbeiten")
+        self.a_undo = self._act("Rückgängig", self.doc.undo, S.Undo, "undo", menu=m)
+        self.a_redo = self._act("Wiederholen", self.doc.redo, "Ctrl+Shift+Z", "redo", menu=m)
+        m.addSeparator()
+        self._act("Kopieren", self.copy, S.Copy, menu=m)
+        self._act("Einfügen", self.paste, S.Paste, menu=m)
+        self._act("Duplizieren", lambda: self.doc.selection and self.doc.duplicate(self.doc.selected(), 24), "Ctrl+D", menu=m)
+        self._act("Löschen", self.delete, S.Delete, menu=m)
+        self._act("Alles auswählen", lambda: self.doc.sheet and self.doc.select(e.id for e in self.doc.sheet.elements()), S.SelectAll, menu=m)
+        m = mb.addMenu("Plan")
+        self._act("Maßstab automatisch erkennen", lambda: self.detect_scale(True), menu=m)
+        self._act("Maßstab mit Strecke anlegen", lambda: self.canvas.set_tool("scale"), menu=m)
+        self._act("Maßstab aus Google-Maps-Link …", self.scale_from_link, menu=m)
+        m.addSeparator()
+        self._act("Wände im Plan erkennen", self.find_walls, menu=m)
+        self._act("Plan umbenennen …", lambda: self.rename_sheet(self.doc.index), "F2", menu=m)
+        self._act("Plan entfernen", lambda: self.close_sheet(self.doc.index), menu=m)
+        m = mb.addMenu("Ansicht")
+        a_fit = self._act("Ganzen Plan zeigen", self.canvas.fit, "Ctrl+0", "fit", menu=m)
+        self._act("Vergrößern", lambda: self.canvas.zoom_at(1.25), S.ZoomIn, menu=m)
+        self._act("Verkleinern", lambda: self.canvas.zoom_at(0.8), S.ZoomOut, menu=m)
+        m.addSeparator()
+        self.a_night = self._act("Nacht", self._night, "N", "night", check=True, menu=m)
+        for text, attr in (("Sichtbereiche", "coverage"), ("Beschriftungen", "labels"), ("Zonen", "zones"), ("Lücken in Zonen", "gaps"),
+                           ("Hindernisse", "obstacles"), ("Kabel", "cables"), ("Weitere Gewerke", "other")):
+            a = self._act(text, lambda on, attr=attr: (setattr(self.canvas.opt, attr, on), self.canvas.update()), check=True, menu=m)
+            a.setChecked(True)
+        m.addSeparator()
+        t = m.addMenu("Farben")
+        g = QActionGroup(self)
+        for text, mode in (("Wie das System", "auto"), ("Hell", "light"), ("Dunkel", "dark")):
+            a = QAction(text, self, checkable=True)
+            a.setChecked(self.settings.value("ansicht/farben", "auto") == mode)
+            a.triggered.connect(lambda _, mode=mode: (self.settings.setValue("ansicht/farben", mode), self._style()))
+            g.addAction(a)
+            t.addAction(a)
+        m = mb.addMenu("Hilfe")
+        self._act("Bedienung", self.help, "F1", menu=m)
+        self._act(f"Über {APP_NAME}", self.about, menu=m)
+
+        bar = QToolBar("Werkzeuge")
+        bar.setObjectName("werkzeuge")
+        bar.setMovable(False)
+        bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        self.addToolBar(bar)
+        for a, short in ((a_open, "Öffnen"), (a_save, "Speichern"), (a_map, "Karte"), (a_plan, "Plan laden")):
+            a.setIconText(short)
+            bar.addAction(a)
+        bar.addSeparator()
+        bar.addAction(self.a_undo)
+        self.a_undo.setIconText("Zurück")
+        self.a_redo.setIconText("Vor")
+        bar.addAction(self.a_redo)
+        bar.addSeparator()
+        self.tool_actions = {}
+        group = QActionGroup(self)
+        for t in TOOLS:
+            if not t:
+                bar.addSeparator()
+                continue
+            a = QAction(t[1], self, checkable=True)
+            a.setShortcut(QKeySequence(t[2]))
+            a.setToolTip(f"{t[1]} ({t[2]})")
+            a.icon_name = t[0]
+            a.triggered.connect(lambda _, k=t[0]: self._pick_tool(k))
+            group.addAction(a)
+            bar.addAction(a)
+            self.icon_actions.append(a)
+            self.tool_actions[t[0]] = a
+        group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
+        self.tool_actions["select"].setChecked(True)
+        bar.addSeparator()
+        bar.addAction(self.a_night)
+        a_fit.setIconText("Einpassen")
+        bar.addAction(a_fit)
+        a_pdf.setIconText("PDF")
+        bar.addAction(a_pdf)
+
+    def _style(self):
+        app = QApplication.instance()
+        t = theme.apply(app, self.settings.value("ansicht/farben", "auto"))
+        for a in self.icon_actions:
+            if getattr(a, "icon_name", None):
+                a.setIcon(icons.tool_icon(a.icon_name, t["text"], t["accent_text"]))
+        self.canvas.theme = t
+        self.canvas.update()
+
+    # --- Abgleich ---
+    def _sync(self):
+        s, p = self.doc.sheet, self.doc.project
+        name = Path(self.doc.path).name if self.doc.path else p.name
+        self.setWindowTitle(f"{name}[*] – {APP_NAME}")
+        self.setWindowModified(self.doc.dirty)
+        self.a_undo.setEnabled(self.doc.can_undo)
+        self.a_redo.setEnabled(self.doc.can_redo)
+        self.a_night.blockSignals(True)
+        self.a_night.setChecked(p.settings.night)
+        self.a_night.blockSignals(False)
+        self.empty.setVisible(s is None)
+        self._place_overlays()
+        self.scale_label.setText("" if not s else f"1 Pixel = {num(s.m_per_px * 100, 2)} cm" if s.m_per_px else "Kein Maßstab")
+        if s and self.tabs.count() > self.doc.index and self.tabs.tabText(self.doc.index) != s.name:
+            self.tabs.setTabText(self.doc.index, s.name)
+        i = self.side.currentIndex()
+        if i == 1:
+            self._fill_table()
+        elif i == 2:
+            self._fill_report()
+
+    def _sheets(self):
+        self.tabs.blockSignals(True)
+        while self.tabs.count():
+            self.tabs.removeTab(0)
+        for s in self.doc.project.sheets:
+            self.tabs.addTab(s.name)
+        self.tabs.setCurrentIndex(self.doc.index)
+        self.tabs.blockSignals(False)
+        self.tabs.setVisible(self.tabs.count() > 0)
+
+    def _fill_table(self):
+        s = self.doc.sheet
+        devs = s.devices if s else []
+        covs = self.doc.coverages()
+        self.table.blockSignals(True)
+        self.table.setRowCount(len(devs))
+        for r, d in enumerate(devs):
+            cov = covs.get(d.id)
+            for c, t in enumerate([d.name, catalog.get(d.type).label, d.product, num(cov.reach) if cov else ""]):
+                it = QTableWidgetItem(t)
+                it.setData(Qt.ItemDataRole.UserRole, d.id)
+                it.setToolTip(t)
+                self.table.setItem(r, c, it)
+        self.table.clearSelection()
+        self.table.setSelectionMode(QTableWidget.SelectionMode.MultiSelection)
+        for r, d in enumerate(devs):
+            if d.id in self.doc.selection:
+                self.table.selectRow(r)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
+        self.table.blockSignals(False)
+
+    def _table_select(self):
+        self.doc.select({i.data(Qt.ItemDataRole.UserRole) for i in self.table.selectedItems()})
+
+    def _selection(self):
+        if self.side.currentIndex() == 1:
+            self._fill_table()
+        elif self.doc.selection:
+            self.side.setCurrentIndex(0)
+
+    def _fill_report(self):
+        from html import escape
+        t = self.canvas.theme
+        h = ["<h3>Zonen in diesem Plan</h3>"]
+        s = self.doc.sheet
+        zones = {z.id: z for z in s.zones} if s else {}
+        for r in self.doc.zone_results:
+            if r.id in zones:
+                z = zones[r.id]
+                h.append(f"<p><b>{escape(z.name)}</b><br><span style='color:{t['good' if r.ok else 'bad']}'>"
+                         + escape(zone_text(self.doc, z, r)).replace("\n", "<br>") + "</span></p>")
+        if not zones:
+            h.append("<p>Noch keine Zonen. Mit „Zone“ festlegen, was überwacht werden soll, und mit „Privat“, was nicht ins Bild darf.</p>")
+        h.append("<h3>Gesamtes Projekt</h3><table cellspacing=0 cellpadding=3>")
+        h += [f"<tr><td>{escape(a)}</td><td><b>{escape(b)}</b></td></tr>" for a, b in report.summary_rows(self.doc)]
+        h.append("</table>")
+        html = "".join(h)
+        if html != self._report_html:  # sonst springt die Ansicht beim Lesen
+            self._report_html = html
+            at = self.report_view.verticalScrollBar().value()
+            self.report_view.setHtml(html)
+            self.report_view.verticalScrollBar().setValue(at)
+
+    # --- Werkzeuge ---
+    def _pick_tool(self, key):
+        self.canvas.set_tool(key if self.doc.sheet else "select")
+        self.canvas.setFocus()
+
+    def _tool_changed(self, tool):
+        for k, a in self.tool_actions.items():
+            a.setChecked(k == tool)
+
+    def _choose_device(self, key, template):
+        if not self.doc.sheet:
+            self.banner.show_text("Zuerst einen Plan laden, dann lassen sich Geräte setzen.", [("Schließen", lambda: None)])
+            return
+        self.canvas.set_tool("device:" + key, template)
+        self.canvas.setFocus()
+
+    def _night(self, on):
+        self.doc.project.settings.night = on
+        self.doc.touch()
+
+    def pick_product(self):
+        sel = [d for d in self.doc.selected() if hasattr(d, "product") and catalog.get(d.type).coverage == "camera"]
+        if not sel:
+            return
+        dlg = ProductDialog(self, sel[0].product)
+        if dlg.exec() and dlg.product():
+            for d in sel:
+                products.apply(dlg.product(), d)
+            self.doc.touch()
+            self.doc.commit()
+            self.inspector.rebuild()
+
+    def _context(self, pos):
+        m = QMenu(self)
+        if self.doc.selection:
+            m.addAction("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24))
+            m.addAction("Löschen", self.delete)
+            sel = self.doc.selected()
+            if len(sel) == 1 and hasattr(sel[0], "bearing") and catalog.get(sel[0].type).coverage == "camera":
+                m.addSeparator()
+                m.addAction("Axis-Modell wählen …", self.pick_product)
+                m.addAction("Als Vorlage speichern …", lambda: self.save_template(sel[0]))
+        else:
+            m.addAction("Einfügen", self.paste)
+            m.addAction("Ganzen Plan zeigen", self.canvas.fit)
+        m.exec(pos)
+
+    def delete(self):
+        if self.doc.selection:
+            self.inspector.delete()
+
+    def copy(self):
+        w = QApplication.focusWidget()
+        if isinstance(w, (QLineEdit, QPlainTextEdit)):
+            w.copy()
+            return
+        self._clip = list(self.doc.selected())
+        if self._clip:
+            QGuiApplication.clipboard().setText(", ".join(getattr(e, "name", "") or "Element" for e in self._clip))
+
+    def paste(self):
+        w = QApplication.focusWidget()
+        if isinstance(w, (QLineEdit, QPlainTextEdit)):
+            w.paste()
+            return
+        m = QGuiApplication.clipboard().mimeData()
+        if m.hasImage():
+            self.add_image(QGuiApplication.clipboard().image(), "Zwischenablage")
+        elif m.hasUrls() and any(u.isLocalFile() for u in m.urls()):
+            self.open_files([u.toLocalFile() for u in m.urls() if u.isLocalFile()])
+        elif m.hasText() and scale.parse_maps_url(m.text(), 1000) and self.doc.sheet:
+            self._apply_link(m.text())
+        elif self._clip and self.doc.sheet:
+            self.doc.duplicate(self._clip, 24)
+
+    def edit_note(self, note: Note):
+        text, ok = QInputDialog.getMultiLineText(self, "Text", "Text auf dem Plan:", note.text)
+        if ok and text.strip():
+            note.text = text.strip()
+            if self.doc.sheet.find(note.id) is None:
+                self.doc.sheet.notes.append(note)
+            self.doc.touch()
+            self.doc.commit()
+
+    # --- Pläne ---
+    def import_dialog(self):
+        files, _ = QFileDialog.getOpenFileNames(self, "Plan laden", self.settings.value("ordner/plan", ""), PLANS)
+        if files:
+            self.settings.setValue("ordner/plan", str(Path(files[0]).parent))
+            self.open_files(files)
+
+    def open_files(self, files: list[str]):
+        for f in files:
+            ext = Path(f).suffix.lower().lstrip(".")
+            if ext == "buildwatch":
+                self.open_project(f)
+                return
+            try:
+                if ext == "pdf":
+                    n = importer.pdf_pages(f)
+                    page = 0
+                    if n > 1:
+                        page, ok = QInputDialog.getInt(self, "PDF laden", f"„{Path(f).name}“ hat {n} Seiten. Welche Seite?", 1, 1, n)
+                        if not ok:
+                            continue
+                        page -= 1
+                    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+                    try:
+                        imp = importer.load_pdf(f, page)
+                    finally:
+                        QApplication.restoreOverrideCursor()
+                else:
+                    imp = importer.load_image(f)
+                self._add(imp)
+            except (importer.ImportFailed, OSError) as e:
+                QMessageBox.warning(self, "Plan laden", str(e))
+
+    def add_image(self, img: QImage, name: str):
+        try:
+            self._add(importer.from_image(img, name))
+        except importer.ImportFailed as e:
+            QMessageBox.warning(self, "Plan laden", str(e))
+
+    def _add(self, imp: importer.Imported):
+        self._pdf_info[imp.sheet.id] = (imp.pdf_m_per_px, imp.pdf_text)
+        self.doc.add_sheet(imp.sheet)
+        self.detect_scale(False)
+
+    def open_map(self):
+        from .mapdialog import MapDialog
+        dlg = MapDialog(self)
+        if dlg.exec() and dlg.image is not None:
+            self.add_map(dlg)
+
+    def add_map(self, dlg):
+        imp = importer.from_image(dlg.image, dlg.place_name or "Karte")
+        s = imp.sheet
+        s.m_per_px = dlg.m_per_px
+        s.scale_source = "aus der Karte"
+        s.attribution = dlg.attribution
+        s.geo = [dlg.georef.x, dlg.georef.y, dlg.georef.per_px]
+        s.obstacles = [Obstacle(kind="building", points=pts, height=h, closed=True, solid=True) for pts, h in dlg.buildings]
+        if dlg.place_name and not self.doc.project.address:
+            self.doc.project.address = dlg.place_name
+        self.doc.add_sheet(s)
+        extra = f" {len(s.obstacles)} Gebäude sind als Hindernisse eingezeichnet." if s.obstacles else ""
+        self.banner.show_text(f"Der Maßstab stammt aus der Karte.{extra}", [("Schließen", lambda: None)])
+
+    def close_sheet(self, i: int):
+        if not 0 <= i < len(self.doc.project.sheets):
+            return
+        s = self.doc.project.sheets[i]
+        n = len(list(s.elements()))
+        if n and QMessageBox.question(self, "Plan entfernen", f"„{s.name}“ mit {n} Elementen entfernen?") != QMessageBox.StandardButton.Yes:
+            return
+        self.doc.remove_sheet(i)
+
+    def rename_sheet(self, i: int):
+        if not 0 <= i < len(self.doc.project.sheets):
+            return
+        s = self.doc.project.sheets[i]
+        t, ok = QInputDialog.getText(self, "Plan umbenennen", "Name:", text=s.name)
+        if ok and t.strip():
+            s.name = t.strip()
+            self.doc.touch()
+            self._sheets()
+
+    def _run(self, fn, args, done):
+        j = Job(fn, *args)
+        self._jobs.add(j)
+
+        def finish(r, e):
+            self._jobs.discard(j)
+            done(r, e)
+        j.signals.done.connect(finish)
+        self.pool.start(j)
+
+    # --- Maßstab ---
+    def set_scale(self, m_per_px: float, source: str):
+        s = self.doc.sheet
+        if s and 1e-6 < m_per_px < 1000:
+            s.m_per_px, s.scale_source = m_per_px, source
+            self.canvas.highlight = None
+            self.doc.touch()
+            self.doc.commit()
+            self.banner.hide()
+
+    def detect_scale(self, asked: bool):
+        s = self.doc.sheet
+        if not s:
+            return
+        self.banner.show_text("Maßstab wird gesucht …")
+        img = QImage.fromData(s.image)
+        self._run(detect.detect, (importer.to_array(img), *self._pdf_info.get(s.id, (None, ""))),
+                  lambda r, e: self._detected(s.id, r or [], e, asked))
+
+    def _detected(self, sheet_id, found, error, asked):
+        s = self.doc.sheet
+        if not s or s.id != sheet_id:
+            return
+        own = ("Strecke anlegen", lambda: (setattr(self.canvas, "highlight", None), self.canvas.set_tool("scale")))
+        if not found:
+            why = "Die Erkennung ist fehlgeschlagen." if error else "Kein Maßstab im Bild gefunden."
+            self.banner.show_text(f"{why} Eine Strecke mit bekannter Länge anlegen, zum Beispiel eine Hauswand oder ein Parkfeld.",
+                                  [own, ("Später", lambda: None)])
+            return
+        c = found[0]
+        self.canvas.highlight = c.line
+        self.canvas.update()
+        sure = "" if c.confidence >= 0.8 else " Bitte prüfen, die Erkennung ist unsicher."
+        self.banner.show_text(f"Maßstab erkannt: 1 Pixel = {num(c.m_per_px * 100, 2)} cm. {c.method}: {c.detail}.{sure}",
+                              [("Übernehmen", lambda: self.set_scale(c.m_per_px, c.method)), own,
+                               ("Verwerfen", lambda: (setattr(self.canvas, "highlight", None), self.canvas.update()))])
+
+    def ask_length(self, a, b):
+        import math
+        n = math.dist(a, b)
+        s = self.doc.sheet
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Maßstab anlegen")
+        box = QVBoxLayout(dlg)
+        box.addWidget(label("Wie lang ist die eingezeichnete Strecke in Wirklichkeit?"))
+        spin = Spin()
+        spin.setRange(0.01, 100000)
+        spin.setDecimals(3)
+        spin.setSuffix(" m")
+        spin.setValue(n * s.m_per_px if s.m_per_px else 5.0)
+        spin.selectAll()
+        box.addWidget(spin)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.button(QDialogButtonBox.StandardButton.Ok).setText("Maßstab setzen")
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        box.addWidget(bb)
+        if dlg.exec():
+            self.set_scale(spin.value() / n, "Strecke angelegt")
+
+    def scale_from_link(self):
+        if not self.doc.sheet:
+            return
+        t, ok = QInputDialog.getText(self, "Maßstab aus Google-Maps-Link",
+                                     "Link aus der Adresszeile zu genau diesem Ausschnitt.\nDer Screenshot muss die ganze Karte "
+                                     "in Originalgröße zeigen:")
+        if ok:
+            self._apply_link(t)
+
+    def _apply_link(self, text):
+        s = self.doc.sheet
+        ratio = self.devicePixelRatioF()
+        v = scale.parse_maps_url(text, s.height)
+        if not v:
+            QMessageBox.warning(self, "Maßstab", "Der Link enthält keine Zoomstufe (@Breite,Länge,20z) und keine Höhe (…,150m).")
+            return
+        if "z" in text.split("@")[1].split("/")[0].split(",")[2] and ratio > 1:
+            v /= ratio  # Bildschirmfoto mit vergrößerter Anzeige
+        self.set_scale(v, "Google-Maps-Link")
+        self.banner.show_text(f"Maßstab aus dem Link: 1 Pixel = {num(v * 100, 2)} cm. Mit „Messen“ an einer bekannten Strecke prüfen.",
+                              [("Schließen", lambda: None)])
+
+    def find_walls(self):
+        s = self.doc.sheet
+        if not s:
+            return
+        self.banner.show_text("Wände werden gesucht …")
+        self._run(detect.detect_walls, (importer.to_array(QImage.fromData(s.image)), s.m_per_px),
+                  lambda r, e: self._walls(s.id, r or []))
+
+    def _walls(self, sheet_id, walls):
+        s = self.doc.sheet
+        if not s or s.id != sheet_id:
+            return
+        if not walls:
+            self.banner.show_text("Keine dick gezeichneten Wände gefunden. Mit „Wand“ lassen sie sich nachzeichnen.", [("Schließen", lambda: None)])
+            return
+        new = [Obstacle(kind="wall", points=o, holes=[list(h) for h in hs], closed=True, solid=True, height=2.5) for o, hs in walls]
+        s.obstacles += new
+        self.doc.touch()
+        self.doc.commit()
+        self.doc.select(o.id for o in new)
+        self.banner.show_text(f"{len(new)} Wandflächen übernommen. Türen und Fenster bleiben offen, wenn der Plan sie ohne Füllung zeigt.",
+                              [("Behalten", lambda: None), ("Rückgängig", self.doc.undo)])
+
+    # --- Projektdatei ---
+    def _may_discard(self) -> bool:
+        if not self.doc.dirty:
+            return True
+        B = QMessageBox.StandardButton
+        box = QMessageBox(QMessageBox.Icon.Question, APP_NAME, f"Änderungen an „{self.doc.project.name}“ speichern?",
+                          B.Save | B.Discard | B.Cancel, self)
+        box.button(B.Save).setText("Speichern")
+        box.button(B.Discard).setText("Verwerfen")
+        box.button(B.Cancel).setText("Abbrechen")
+        r = box.exec()
+        return r == B.Discard or (r == B.Save and self.save())
+
+    def new_project(self):
+        if self._may_discard():
+            self.canvas.set_tool("select")
+            self.doc.reset(Project())
+
+    def open_dialog(self):
+        f, _ = QFileDialog.getOpenFileName(self, "Projekt öffnen", self.settings.value("ordner/projekt", ""), FILTER + ";;Alle Dateien (*)")
+        if f:
+            self.open_project(f)
+
+    def open_project(self, path: str):
+        if not self._may_discard():
+            return
+        try:
+            p = store.load(path)
+        except store.StoreError as e:
+            QMessageBox.warning(self, "Projekt öffnen", str(e))
+            return
+        self.canvas.set_tool("select")
+        self.banner.hide()
+        self.doc.reset(p, str(path))
+        self._remember(path)
+
+    def _remember(self, path):
+        self.settings.setValue("ordner/projekt", str(Path(path).parent))
+        old = self.settings.value("zuletzt", []) or []
+        old = [old] if isinstance(old, str) else list(old)
+        self.settings.setValue("zuletzt", [str(path), *[o for o in old if o != str(path)]][:8])
+
+    def _fill_recent(self):
+        self.recent.clear()
+        old = self.settings.value("zuletzt", []) or []
+        for f in [old] if isinstance(old, str) else old:
+            if os.path.exists(f):
+                self.recent.addAction(Path(f).name, lambda f=f: self.open_project(f)).setToolTip(f)
+        if self.recent.isEmpty():
+            self.recent.addAction("Noch keine Projekte").setEnabled(False)
+
+    def save(self) -> bool:
+        return self._write(self.doc.path) if self.doc.path else self.save_as()
+
+    def save_as(self) -> bool:
+        f = self._ask_file("Projekt speichern", self.doc.project.name + ".buildwatch", FILTER, ".buildwatch")
+        return bool(f) and self._write(f)
+
+    def _ask_file(self, title, name, flt, ext) -> str:
+        name = name.replace("/", "-")
+        f, _ = QFileDialog.getSaveFileName(self, title, str(Path(self.settings.value("ordner/projekt", "") or Path.home()) / name), flt)
+        return f if not f or f.lower().endswith(ext) else f + ext
+
+    def _write(self, path) -> bool:
+        self.doc.commit()
+        try:
+            store.save(self.doc.project, path)
+        except OSError as e:
+            QMessageBox.warning(self, "Projekt speichern", f"Speichern nicht möglich: {e.strerror or e}")
+            return False
+        self.doc.mark_saved(str(path))
+        self._remember(path)
+        self.autosave_path.unlink(missing_ok=True)
+        self.statusBar().showMessage("Gespeichert", 2500)
+        return True
+
+    def autosave(self):
+        if self.doc.dirty and self.doc.project.sheets:
+            try:
+                store.save(self.doc.project, self.autosave_path)
+            except OSError:
+                self.statusBar().showMessage("Automatische Sicherung nicht möglich", 5000)
+
+    def _offer_restore(self):
+        def restore():
+            try:
+                p = store.load(self.autosave_path)
+            except store.StoreError as e:
+                QMessageBox.warning(self, "Sicherung", str(e))
+                return
+            self.doc.reset(p)
+            self.doc._saved = ""  # gilt als ungespeichert
+            self._sync()
+        self.banner.show_text("Vom letzten Mal gibt es eine ungespeicherte Planung.",
+                              [("Wiederherstellen", restore), ("Verwerfen", lambda: self.autosave_path.unlink(missing_ok=True))])
+
+    def closeEvent(self, e):
+        if not self._may_discard():
+            e.ignore()
+            return
+        self.autosave_path.unlink(missing_ok=True)
+        self.settings.setValue("fenster/lage", self.saveGeometry())
+        self.pool.waitForDone(3000)
+        e.accept()
+
+    # --- Vorlagen ---
+    def _load_templates(self) -> list[dict]:
+        try:
+            v = json.loads((self.data_dir / "vorlagen.json").read_text("utf-8"))
+            return [t for t in v if isinstance(t, dict) and {"name", "type", "werte"} <= set(t)]
+        except (OSError, ValueError):
+            return []
+
+    def save_template(self, d):
+        name, ok = QInputDialog.getText(self, "Als Vorlage speichern", "Name der Vorlage:", text=d.product or catalog.get(d.type).label)
+        if not ok or not name.strip():
+            return
+        skip = {"id", "x", "y", "name", "bearing", "note", "type"}
+        entry = {"name": name.strip(), "type": d.type, "werte": {k: v for k, v in d.to_dict().items() if k not in skip}}
+        self.templates = sorted([t for t in self.templates if t["name"] != entry["name"]] + [entry], key=lambda t: t["name"].lower())
+        (self.data_dir / "vorlagen.json").write_text(json.dumps(self.templates, ensure_ascii=False, indent=1), "utf-8")
+        self.palette_tree.fill(self.templates, self.search.text())
+
+    # --- Ausgabe ---
+    def _export(self, title, ext, flt, write):
+        if not self.doc.sheet:
+            self.banner.show_text("Es gibt noch keinen Plan zum Ausgeben.", [("Schließen", lambda: None)])
+            return
+        self.doc.commit()
+        f = self._ask_file(title, self.doc.project.name + ext, flt, ext)
+        if not f:
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            write(f)
+        except OSError as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, title, f"Ausgabe nicht möglich: {e.strerror or e}")
+            return
+        QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage(f"Ausgegeben: {f}", 6000)
+
+    def export_pdf(self):
+        self._export("Als PDF ausgeben", ".pdf", "PDF (*.pdf)", lambda f: report.write_pdf(self.doc, f, self.canvas.opt, QPageSize.PageSizeId.A3))
+
+    def export_png(self):
+        def write(f):
+            if not report.sheet_image(self.doc, self.doc.sheet, self.canvas.opt).save(f):
+                raise OSError("Datei nicht schreibbar")
+        self._export("Plan als Bild ausgeben", ".png", "PNG (*.png)", write)
+
+    def export_csv(self):
+        self._export("Gerätelisten ausgeben", ".csv", "CSV (*.csv)", lambda f: report.write_csv(self.doc, f))
+
+    # --- Hilfe ---
+    def help(self):
+        QMessageBox.information(self, "Bedienung", HELP)
+
+    def about(self):
+        QMessageBox.about(self, f"Über {APP_NAME}", f"<b>{APP_NAME} {__version__}</b><p>Planung von Videoanlagen und weiterer Sicherheitstechnik."
+                          "<p>Karten: © OpenStreetMap-Mitwirkende, © GeoBasis-DE / BKG und die Vermessungsverwaltungen der Länder."
+                          "<br>Schrift Barlow (OFL), Qt für Python (LGPL), OpenCV, Tesseract, Shapely, PDFium."
+                          "<p>Sichtbereiche sind Planungswerte. Sie ersetzen keine Probeaufnahme vor Ort.")
+
+
+HELP = """<b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
+<p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
+<p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
+<p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Strg+0 zeigt den ganzen Plan.
+<p><b>Verdeckung</b><br>Wände, Hecken und Gebäude werfen Sichtschatten nach ihrer Höhe. Glas ist am Tag durchsichtig und sperrt nachts, weil es das IR-Licht spiegelt."""

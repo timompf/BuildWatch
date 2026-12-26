@@ -1,0 +1,375 @@
+import json
+import math
+
+import numpy as np
+import pytest
+from PySide6.QtCore import QPoint, QPointF, QSettings, QStandardPaths, Qt
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+from buildwatch import catalog, geo, importer, products, store
+from buildwatch.model import Obstacle, Project, Sheet, Zone
+from buildwatch.ui import report
+
+
+@pytest.fixture
+def win(qtbot, tmp_path, monkeypatch):
+    QStandardPaths.setTestModeEnabled(True)
+    QApplication.setApplicationName("bw-test")
+    QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, str(tmp_path))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: messages.append(a[2]))
+    messages = []
+    from buildwatch.ui.window import MainWindow
+    w = MainWindow()
+    w.messages = messages
+    w.autosave_path = tmp_path / "sicherung.buildwatch"
+
+    def settle(w):  # sonst fragt das Schließen nach dem Speichern
+        w.pool.waitForDone(20000)
+        w.doc.mark_saved("")
+    qtbot.addWidget(w, before_close_func=settle)
+    w.resize(1300, 800)
+    w.show()
+    return w
+
+
+def plan(w=1000, h=800):
+    img = QImage(w, h, QImage.Format.Format_RGB32)
+    img.fill(0xFFFFFFFF)
+    return img
+
+
+def with_plan(win, mpp=0.02):
+    win.add_image(plan(), "EG")
+    win.doc.sheet.m_per_px = mpp
+    win.canvas.fit()
+    win.doc.touch()
+    win.doc.commit()
+    return win.doc.sheet
+
+
+def click(qtbot, win, x, y, dbl=False, mod=Qt.KeyboardModifier.NoModifier, btn=Qt.MouseButton.LeftButton):
+    p = win.canvas.to_win(x, y).toPoint()
+    (qtbot.mouseDClick if dbl else qtbot.mouseClick)(win.canvas, btn, mod, p)
+
+
+def drag(qtbot, win, a, b):
+    a, b = (win.canvas.to_win(*q).toPoint() if isinstance(q, tuple) else q for q in (a, b))
+    qtbot.mousePress(win.canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, a)
+    for t in (0.3, 0.7, 1):
+        qtbot.mouseMove(win.canvas, a + (b - a) * t)
+    qtbot.mouseRelease(win.canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, b)
+
+
+def test_starts_empty_and_hides_the_start_card_with_a_plan(win, qtbot):
+    assert win.empty.isVisible()
+    with_plan(win)
+    assert not win.empty.isVisible()
+
+
+def test_place_aim_undo_redo(win, qtbot):
+    s = with_plan(win)
+    win.palette_tree.chosen.emit("cam_bullet", {})
+    drag(qtbot, win, (300, 300), (500, 300))
+    d = s.devices[0]
+    assert d.name == "K01" and d.bearing == pytest.approx(90, abs=1)
+    assert win.canvas.tool == "select"
+    assert win.doc.coverages()[d.id].visible.area > 10
+    aim = win.canvas._handles()[0][1].toPoint()
+    c = win.canvas.to_win(300, 300).toPoint()
+    drag(qtbot, win, aim, c + QPoint(0, 150))
+    assert win.doc.sheet.devices[0].bearing == pytest.approx(180, abs=1)
+    win.doc.undo()
+    assert win.doc.sheet.devices[0].bearing == pytest.approx(90, abs=1)
+    win.doc.undo()
+    assert win.doc.sheet.devices == []
+    win.doc.redo()
+    assert len(win.doc.sheet.devices) == 1
+    assert win.doc.sheet.image
+
+
+def test_device_without_scale(win, qtbot):
+    win.add_image(plan(), "EG")
+    win.canvas.place_device("cam_dome", 100, 100)
+    win.canvas.grab()
+    assert win.doc.coverages()[win.doc.sheet.devices[0].id] is None
+    texts = [w.text() for w in win.inspector.findChildren(type(win.pos_label))]
+    assert any("Maßstab" in t for t in texts)
+
+
+def test_axis_model_from_palette_and_dialog(win, qtbot):
+    with_plan(win)
+    win.search.setText("p3285 29")
+    tree = win.palette_tree
+    items = [tree.topLevelItem(i).child(j) for i in range(tree.topLevelItemCount()) for j in range(tree.topLevelItem(i).childCount())]
+    assert [i.text(0) for i in items] == ["P3285-LVE 29 mm"]
+    tree._pick(items[0])
+    click(qtbot, win, 400, 400)
+    d = win.doc.sheet.devices[0]
+    assert (d.product, d.hfov, d.res_w) == ("Axis P3285-LVE 29 mm", 29.1, 1920)
+    from buildwatch.ui.window import ProductDialog
+    dlg = ProductDialog(win, d.product)
+    qtbot.addWidget(dlg)
+    assert dlg.product().name == d.product
+    dlg.search.setText("P3738")
+    assert dlg.product().heads == 4
+    dlg.search.setText("xxxx")
+    assert dlg.product() is None
+
+
+def test_draw_wall_zone_cable(win, qtbot):
+    s = with_plan(win)
+    win._pick_tool("wall")
+    click(qtbot, win, 100, 100)
+    click(qtbot, win, 400, 100)
+    qtbot.keyClick(win.canvas, Qt.Key.Key_Return)
+    assert len(s.obstacles) == 1 and len(s.obstacles[0].points) == 2 and not s.obstacles[0].closed
+    win._pick_tool("watch")
+    for q in ((500, 500), (700, 500), (700, 700)):
+        click(qtbot, win, *q)
+    click(qtbot, win, 500, 700)
+    click(qtbot, win, 500, 700, dbl=True)
+    assert len(s.zones) == 1 and len(s.zones[0].points) == 4
+    win._pick_tool("cable")
+    click(qtbot, win, 100, 600)
+    click(qtbot, win, 300, 600)
+    qtbot.keyClick(win.canvas, Qt.Key.Key_Escape)
+    assert s.cables == []
+    win.canvas.grab()
+
+
+def test_select_move_delete(win, qtbot):
+    s = with_plan(win)
+    d = win.canvas.place_device("nvr", 200, 200)
+    win.doc.select([])
+    drag(qtbot, win, (200, 200), (300, 260))
+    assert (d.x, d.y) == (pytest.approx(300, abs=3), pytest.approx(260, abs=3))
+    win.delete()
+    assert s.devices == []
+
+
+def test_scale_by_reference(win, qtbot):
+    with_plan(win, None)
+    got = []
+    win.canvas.scale_drawn.disconnect()
+    win.canvas.scale_drawn.connect(lambda a, b: got.append(math.dist(a, b)))
+    win._pick_tool("scale")
+    click(qtbot, win, 100, 100)
+    click(qtbot, win, 600, 100)
+    assert got[0] == pytest.approx(500, abs=3)
+    win.set_scale(5 / got[0], "Strecke")
+    assert win.doc.sheet.m_per_px == pytest.approx(0.01, rel=0.01)
+
+
+def test_inspector_edits(win, qtbot):
+    from buildwatch.ui.widgets import Spin
+    s = with_plan(win)
+    d = win.canvas.place_device("cam_bullet", 200, 200)
+    spins = {w.accessibleName(): w for w in win.inspector.findChildren(Spin)}
+    spins["Brennweite"].setValue(6)
+    assert d.hfov == pytest.approx(50.0, abs=0.2)
+    spins["Öffnungswinkel"].setValue(90)
+    assert d.focal == pytest.approx(2.8, abs=0.01)
+    spins["Reichweite"].setValue(12)
+    assert d.range_m == 12
+    spins["Reichweite"].setValue(0)
+    assert d.range_m is None
+    spins["IR-Reichweite"].setValue(-1)
+    assert d.ir_m is None
+    win.canvas.grab()
+
+
+def test_zone_level_survives_norm_change(win):
+    s = with_plan(win)
+    s.zones.append(Zone(points=[(0, 0), (100, 0), (100, 100)], level=6))
+    win.doc.project.settings.norm = "iec"
+    win.doc.touch()
+    win.doc.project.settings.norm = "en"
+    win.doc.touch()
+    win.doc.select([s.zones[0].id])
+    win.canvas.grab()
+
+
+def test_save_open_and_broken_file(win, tmp_path, qtbot):
+    with_plan(win)
+    win.canvas.place_device("cam_ptz", 10, 10)
+    f = tmp_path / "x.buildwatch"
+    assert win.doc.dirty
+    assert win._write(str(f)) and not win.doc.dirty
+    win.doc.reset(Project())
+    win.open_files([str(f)])
+    assert len(win.doc.sheet.devices) == 1
+    bad = tmp_path / "kaputt.buildwatch"
+    bad.write_bytes(b"PK\x03\x04quatsch")
+    win.open_files([str(bad)])
+    assert win.messages and len(win.doc.sheet.devices) == 1
+    txt = tmp_path / "a.png"
+    txt.write_text("kein Bild")
+    win.open_files([str(txt)])
+    assert len(win.messages) == 2 and len(win.doc.project.sheets) == 1
+
+
+def test_exports(win, tmp_path):
+    s = with_plan(win)
+    win.canvas.place_device("cam_bullet", 200, 200).note = "=HYPERLINK(1)"
+    s.zones.append(Zone(points=[(300, 100), (500, 100), (500, 300)], name="Tor"))
+    s.attribution = "© Quelle"
+    win.add_image(plan(200, 2000), "OG")  # Hochformat ohne Maßstab
+    win.canvas.place_device("smoke", 20, 20)
+    pdf, csv = tmp_path / "a.pdf", tmp_path / "a.csv"
+    report.write_pdf(win.doc, str(pdf), win.canvas.opt)
+    import pypdfium2
+    doc = pypdfium2.PdfDocument(str(pdf))
+    assert len(doc) == 3
+    text = doc[0].get_textpage().get_text_bounded()
+    assert "Bildqualit" in text and "K01" in text and "1:" in text
+    report.write_csv(win.doc, str(csv))
+    t = csv.read_text("utf-8-sig")
+    assert "K01;Bullet-Kamera" in t and "'=HYPERLINK" in t
+    assert report.sheet_image(win.doc, s, win.canvas.opt).width() == 2400
+    with pytest.raises(OSError):
+        report.write_pdf(win.doc, "/gibtsnicht/a.pdf", win.canvas.opt)
+
+
+def test_autosave_and_restore(win):
+    with_plan(win)
+    win.canvas.place_device("cam_dome", 50, 50)
+    win.doc.commit()
+    win.autosave()
+    assert len(store.load(win.autosave_path).sheets[0].devices) == 1
+
+
+def test_detection_banner(win, qtbot):
+    import sys
+    sys.path.insert(0, "tests")
+    from test_scale import floorplan
+    a = np.asarray(floorplan("m").convert("RGB")).copy()
+    img = QImage(a.data, a.shape[1], a.shape[0], a.strides[0], QImage.Format.Format_RGB888).copy()
+    win.add_image(img, "Grundriss")
+    qtbot.waitUntil(lambda: win.canvas.highlight is not None, timeout=30000)
+    from PySide6.QtWidgets import QPushButton
+    win.banner.findChildren(QPushButton)[0].click()
+    assert win.doc.sheet.m_per_px == pytest.approx(0.01, rel=0.02)
+    win.find_walls()
+    qtbot.waitUntil(lambda: len(win.doc.sheet.obstacles) > 0, timeout=30000)
+
+
+def test_array_conversion_keeps_pixels():
+    img = QImage(7, 3, QImage.Format.Format_RGB32)  # ungerade Breite: Zeilen werden aufgefüllt
+    img.fill(0xFF102030)
+    a = importer.to_array(img)
+    assert a.shape == (3, 7, 3) and (a == [0x10, 0x20, 0x30]).all()
+
+
+def test_map_dialog(win, qtbot, monkeypatch):
+    from buildwatch.ui import mapdialog
+    monkeypatch.setattr(mapdialog.MapView, "_fetch", lambda self: None)
+    dlg = mapdialog.MapDialog(win)
+    qtbot.addWidget(dlg)
+    dlg.show()
+    dlg.view.zoom = 6
+    dlg._update_info()
+    assert not dlg.accept_btn.isEnabled()
+    dlg._go(geo.Place("12, Marktplatz, München, Bayern", 48.137, 11.575, "DE-BY"))
+    assert dlg.place_name == "Marktplatz 12"
+    assert dlg.view.zoom == 19 and dlg.accept_btn.isEnabled() and dlg.aerial.isEnabled()
+    dlg._to_aerial()
+    assert dlg.view.source.key == "dop-by"
+    dlg.view._load.stop()
+    tile = QImage(512, 512, QImage.Format.Format_RGB32)
+    tile.fill(0xFF336699)
+    for k in dlg.view._visible():
+        dlg.view.tiles[k] = tile
+    dlg.with_buildings.setChecked(False)
+    dlg.take()
+    assert dlg.image.width() == 2 * dlg.view.width()
+    lat = geo.unproject(*dlg.view.center)[0]
+    assert dlg.m_per_px == pytest.approx(geo.ground_m_per_px(lat, 19) / 2)
+    assert dlg.image.pixelColor(5, 5).name() == "#336699"
+    dlg.buildings = [([(10, 10), (100, 10), (100, 100)], 6.0)]
+    win.add_map(dlg)
+    s = win.doc.sheet
+    assert s.m_per_px and s.attribution and s.obstacles[0].solid and win.doc.project.address == "Marktplatz 12"
+    win.canvas.grab()
+
+
+def test_map_zoom_keeps_point_under_cursor(win, qtbot, monkeypatch):
+    from buildwatch.ui import mapdialog
+    monkeypatch.setattr(mapdialog.MapView, "_fetch", lambda self: None)
+    v = mapdialog.MapView(mapdialog.Net(win))
+    qtbot.addWidget(v)
+    v.resize(800, 600)
+    v.go(48.0, 11.0, 15)
+    pos = QPointF(620, 130)
+
+    def world():
+        r = v.ref()
+        return r.x + pos.x() * r.per_px, r.y - pos.y() * r.per_px
+    before = world()
+    v.zoom_by(1, pos)
+    assert world() == pytest.approx(before)
+
+
+def test_templates(win, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QInputDialog
+    win.data_dir = tmp_path
+    with_plan(win)
+    d = products.create(products.find("Axis P1488-LE"), 5, 5)
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Hofkamera", True))
+    win.save_template(d)
+    assert json.loads((tmp_path / "vorlagen.json").read_text())[0]["name"] == "Hofkamera"
+    t = win._load_templates()[0]
+    e = win.canvas.place_device(t["type"], 9, 9, t["werte"])
+    assert e.product == "Axis P1488-LE" and e.name == "K01" and (e.x, e.y) == (9, 9)
+
+
+def test_copies_do_not_share_lists(win):
+    with_plan(win)
+    a = products.create(products.find("Axis P3738-PLE"), 5, 5)
+    win.doc.sheet.devices.append(a)
+    win.doc.duplicate([a], 10)
+    b = win.doc.sheet.devices[1]
+    assert b.heads is not a.heads and b.id != a.id
+    assert catalog.create("cam_multi", 0, 0).heads is not catalog.create("cam_multi", 0, 0).heads
+
+
+def test_drag_from_palette_and_context_free_paste(win, qtbot):
+    """Einfügen: Bild wird Plan, Kopie eines Geräts bekommt neuen Namen."""
+    QApplication.clipboard().setImage(plan(400, 300))
+    win.canvas.setFocus()
+    win.paste()
+    assert win.doc.sheet.width == 400
+    win.canvas.place_device("cam_dome", 50, 50)
+    win.copy()
+    win.paste()
+    assert [d.name for d in win.doc.sheet.devices] == ["K01", "K02"]
+
+
+def test_huge_plan_is_limited(monkeypatch):
+    monkeypatch.setattr(importer, "MAX_PIXELS", 10_000)
+    s = importer.from_image(plan(1000, 500), "x").sheet
+    assert s.width * s.height <= 10_000 and s.width == pytest.approx(2 * s.height, abs=2)
+
+
+def test_pdf_import_with_scale(tmp_path, win, qtbot):
+    from PySide6.QtCore import QMarginsF
+    from PySide6.QtGui import QPageSize, QPainter, QPdfWriter
+    f = tmp_path / "plan.pdf"
+    w = QPdfWriter(str(f))
+    w.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    w.setPageMargins(QMarginsF(0, 0, 0, 0))
+    p = QPainter(w)
+    p.drawText(2000, 2000, "Erdgeschoss Maßstab 1:100")
+    w.newPage()
+    p.drawText(2000, 2000, "Seite zwei")
+    p.end()
+    assert importer.pdf_pages(f) == 2
+    imp = importer.load_pdf(f, 0)
+    from buildwatch import detect
+    c = detect.detect(importer.to_array(imp.image), imp.pdf_m_per_px, imp.pdf_text)
+    # A4 ist 0,21 m breit, bei 1:100 also 21 m
+    assert c[0].m_per_px * imp.sheet.width == pytest.approx(21, rel=0.005)
+    bad = tmp_path / "x.pdf"
+    bad.write_bytes(b"%PDF-kaputt")
+    with pytest.raises(importer.ImportFailed):
+        importer.pdf_pages(bad)

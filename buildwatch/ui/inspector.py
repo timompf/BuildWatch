@@ -1,0 +1,348 @@
+"""Rechte Seite: Eigenschaften der Auswahl oder des Projekts."""
+from __future__ import annotations
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QSlider, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+
+from .. import calc, catalog, coverage, optics, products
+from ..model import Cable, Device, Note, Obstacle, Zone
+from .doc import Doc
+from .render import num
+from .widgets import Form, button, label
+
+RESOLUTIONS = [(1920, 1080, "2 MP (1920 × 1080)"), (2560, 1440, "4 MP (2560 × 1440)"), (2688, 1520, "4 MP (2688 × 1520)"),
+               (2880, 1620, "5 MP (2880 × 1620)"), (2960, 1668, "5 MP (2960 × 1668)"), (3200, 1800, "6 MP (3200 × 1800)"),
+               (3840, 2160, "8 MP / 4K (3840 × 2160)"), (4000, 3000, "12 MP (4000 × 3000)"), (2992, 2992, "9 MP Fisheye (2992 × 2992)"),
+               (4096, 1800, "7 MP Panorama (4096 × 1800)"), (1280, 720, "1 MP (1280 × 720)")]
+
+
+class Inspector(QScrollArea):
+    save_template = Signal(object)
+    measure_scale = Signal()
+    detect_scale = Signal()
+    find_walls = Signal()
+    pick_product = Signal()
+
+    def __init__(self, doc: Doc):
+        super().__init__()
+        self.doc = doc
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.forms: list[Form] = []
+        self._refresh = []
+        doc.selection_changed.connect(self.rebuild)
+        doc.replaced.connect(self.rebuild)
+        doc.changed.connect(self.refresh)
+        self.rebuild()
+
+    def _form(self, targets) -> Form:
+        f = Form(self.doc.touch)
+        f.targets = targets
+        self.forms.append(f)
+        return f
+
+    def refresh(self):
+        for f in self.forms:
+            f.refresh()
+        for r in self._refresh:
+            r()
+
+    def rebuild(self):
+        self.forms, self._refresh = [], []
+        body = QWidget()
+        body.setObjectName("side")
+        self.box = QVBoxLayout(body)
+        self.box.setContentsMargins(14, 12, 14, 14)
+        self.box.setSpacing(8)
+        sel = self.doc.selected()
+        kinds = {type(e) for e in sel}
+        if not sel:
+            self._project()
+        elif len(kinds) > 1:
+            self.box.addWidget(label(f"{len(sel)} Elemente ausgewählt", "heading"))
+            self.box.addWidget(label("Verschieben, duplizieren oder löschen. Eigenschaften gibt es für Elemente gleicher Art.", "muted", True))
+        else:
+            {Device: self._device, Obstacle: self._obstacle, Zone: self._zone, Cable: self._cable,
+             Note: self._note}[kinds.pop()](sel)
+        if sel:
+            row = QHBoxLayout()
+            row.addWidget(button("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24)))
+            row.addWidget(button("Löschen", self.delete))
+            row.addStretch()
+            self.box.addSpacing(6)
+            self.box.addLayout(row)
+        self.box.addStretch()
+        self.setWidget(body)
+        self.refresh()
+
+    def delete(self):
+        self.doc.sheet.remove(set(self.doc.selection))
+        self.doc.select([])
+        self.doc.touch()
+        self.doc.commit()
+
+    def _section(self, text):
+        self.box.addWidget(label(text, "section"))
+
+    # --- Projekt und Plan ---
+    def _project(self):
+        p, s, st = self.doc.project, self.doc.sheet, self.doc.project.settings
+        if s:
+            self.box.addWidget(label("Plan", "heading"))
+            f = self._form([s])
+            f.text("Name", "name")
+            self.box.addLayout(f)
+            info = label("", wrap=True)
+            self.box.addWidget(info)
+
+            def scale_text():
+                if s.m_per_px:
+                    src = f" ({s.scale_source})" if s.scale_source else ""
+                    info.setText(f"Maßstab: 1 Pixel = {num(s.m_per_px * 100, 2)} cm{src}\n"
+                                 f"Planfläche: {num(s.width * s.m_per_px)} × {num(s.height * s.m_per_px)} m")
+                    info.setObjectName("")
+                else:
+                    info.setText("Kein Maßstab. Ohne ihn lassen sich keine Sichtbereiche berechnen.")
+                    info.setObjectName("bad")
+                info.style().polish(info)
+            self._refresh.append(scale_text)
+            row = QHBoxLayout()
+            row.addWidget(button("Anlegen", self.measure_scale.emit))
+            row.addWidget(button("Erkennen", self.detect_scale.emit))
+            row.addStretch()
+            self.box.addLayout(row)
+            self.box.addWidget(button("Wände im Plan erkennen", self.find_walls.emit), 0, Qt.AlignmentFlag.AlignLeft)
+            f = self._form([s])
+            f.check("Plan in Graustufen", "gray")
+            sl = QSlider(Qt.Orientation.Horizontal)
+            sl.setRange(0, 90)
+            sl.setValue(int(s.dim * 100))
+            sl.setAccessibleName("Plan abblenden")
+            sl.valueChanged.connect(lambda v: (setattr(s, "dim", v / 100), self.doc.touch()))
+            f.addRow("Abblenden", sl)
+            self.box.addLayout(f)
+
+        self.box.addWidget(label("Bewertung", "heading"))
+        f = self._form([st])
+        f.choice("Norm", "norm", [(k, v[0]) for k, v in catalog.NORMS.items()], after=lambda _: self.doc.select([]))
+        f.number("Zielhöhe", "target_h", 0, 10, 0.1, 2, "m", tip="Höhe, in der eine Person erfasst werden soll, meist das Gesicht")
+        f.check("Nachtansicht", "night", tip="Sichtweite höchstens bis zur IR-Reichweite. Glas spiegelt das IR-Licht und sperrt.")
+        self.box.addLayout(f)
+        self.box.addWidget(label("Technik", "heading"))
+        f = self._form([st])
+        f.number("Speicherdauer", "retention_days", 0.5, 365, 1, 1, "Tage",
+                 tip="Die deutschen Datenschutzbehörden gehen meist von höchstens 72 Stunden aus.")
+        f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
+        self.box.addLayout(f)
+        self.box.addWidget(label("Projekt", "heading"))
+        f = self._form([p])
+        f.text("Name", "name")
+        f.text("Kunde", "customer")
+        f.text("Adresse", "address")
+        f.text("Bearbeiter", "author")
+        f.long_text("Notiz", "note")
+        self.box.addLayout(f)
+
+    # --- Geräte ---
+    def _device(self, sel: list[Device]):
+        d = sel[0]
+        t = catalog.get(d.type)
+        same = all(catalog.get(e.type).coverage == t.coverage for e in sel)
+        self.box.addWidget(label(t.label if len(sel) == 1 else f"{len(sel)} Geräte", "heading"))
+        f = self._form(sel)
+        if len(sel) == 1:
+            f.text("Kennzeichen", "name")
+        f.text("Produkt", "product", tip="Hersteller und Modell")
+        f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
+        self.box.addLayout(f)
+        if same and t.coverage == "camera":
+            self._camera(sel)
+        elif same and t.coverage == "sector":
+            self._section("Erfassungsbereich")
+            f = self._form(sel)
+            f.number("Ausrichtung", "bearing", 0, 359.9, 5, 1, "°").setWrapping(True)
+            f.number("Winkel", "hfov", 1, 360, 5, 0, "°")
+            f.number("Reichweite", "range_m", 0.5, 200, 1, 1, "m")
+            f.check("Bereich anzeigen", "show_area")
+            self.box.addLayout(f)
+        self._section("Technik")
+        f = self._form(sel)
+        f.number("Leistung (PoE)", "poe_w", 0, 200, 1, 1, "W")
+        if d.type == "switch":
+            f.number("PoE-Budget", "poe_budget", 0, 3000, 10, 0, "W")
+        f.number("Preis", "price", 0, 99999, 10, 2, "€")
+        f.long_text("Notiz", "note")
+        self.box.addLayout(f)
+
+    def _camera(self, sel: list[Device]):
+        d = sel[0]
+
+        def from_focal(c):
+            products.set_focal(c, c.focal)
+
+        def from_angle(c):
+            products.set_hfov(c, c.hfov)
+
+        prod = products.find(d.product)
+        if prod:
+            self.box.addWidget(label(f"{products.FORMS[prod.form]}, {prod.summary}", "muted", True))
+        self.box.addWidget(button("Modell wechseln …" if prod else "Axis-Modell wählen …", self.pick_product.emit),
+                           0, Qt.AlignmentFlag.AlignLeft)
+        facts = label("", wrap=True)
+        self.box.addWidget(facts)
+
+        def show_facts():
+            sheet = self.doc.sheet
+            cov = self.doc.coverages().get(d.id) if sheet else None
+            if not sheet or not sheet.m_per_px:
+                facts.setText("Der Sichtbereich erscheint, sobald der Plan einen Maßstab hat.")
+                return
+            if not cov or cov.visible.is_empty:
+                facts.setText("Kein Ziel in dieser Höhe im Bild. Neigung, Montagehöhe oder IR-Reichweite prüfen.")
+                return
+            lines = [f"Sichtbar ab {num(cov.near)} m bis {num(cov.reach)} m, {cov.visible.area:.0f} m²"]
+            for lev in catalog.levels(self.doc.project.settings.norm):
+                g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens),
+                                    d.height - self.doc.project.settings.target_h)
+                if g > cov.near:
+                    lines.append(f"<span style='color:{lev.color}'>■</span> {lev.name.split(' (')[0]}: bis {num(min(g, cov.reach))} m")
+            if self.doc.project.settings.night and d.ir_m is None:
+                lines.append("IR-Reichweite unbekannt, der Nachtbereich ist deshalb nicht begrenzt.")
+            facts.setText("<br>".join(lines))
+        self._refresh.append(show_facts)
+
+        self._section("Blickfeld")
+        f = self._form(sel)
+        f.number("Ausrichtung", "bearing", 0, 359.9, 5, 1, "°", tip="0° zeigt im Plan nach oben").setWrapping(True)
+        lo, hi = (d.zoom[3], d.zoom[2]) if d.zoom else (1, 360)
+        ang = f.number("Öffnungswinkel", "hfov", lo, hi, 1, 1, "°", after=from_angle, tip="Waagerechter Bildwinkel")
+        lo, hi = (d.zoom[0], d.zoom[1]) if d.zoom else (0.8, 300)
+        foc = f.number("Brennweite", "focal", lo, hi, 0.1, 2, "mm", after=from_focal)
+        if d.zoom:
+            fixed = d.zoom[0] == d.zoom[1]
+            ang.setEnabled(not fixed)
+            foc.setEnabled(not fixed)
+        else:
+            f.check("Winkel laut Datenblatt festhalten", "fov_locked", tip="Brennweite und Sensor ändern den Winkel dann nicht mehr")
+        f.number("Reichweite", "range_m", 0, 1000, 1, 1, "m", empty="automatisch",
+                 tip="Automatisch: bis zur niedrigsten Qualitätsstufe")
+        f.number("IR-Reichweite", "ir_m", -1, 500, 5, 0, "m", empty="nicht angegeben",
+                 tip="0 bedeutet keine Beleuchtung. Ohne Angabe zeigt die Nachtansicht die volle Reichweite.")
+        f.check("Neigung automatisch", "tilt_auto", tip="Oberer Bildrand trifft das Ende der Reichweite")
+        tilt = f.number("Neigung", "tilt", -45, 90, 1, 1, "°", tip="Nach unten, 90° blickt senkrecht nach unten")
+
+        def show_tilt():
+            tilt.setEnabled(not d.tilt_auto)
+            cov = self.doc.coverages().get(d.id)
+            if d.tilt_auto and cov:
+                tilt.blockSignals(True)
+                tilt.setValue(cov.tilt)
+                tilt.blockSignals(False)
+        self._refresh.append(show_tilt)
+        f.number("Schwenkbereich", "pan_range", 0, 360, 10, 0, "°", tip="Nur für PTZ-Kameras, sonst 0")
+        f.check("Sichtbereich anzeigen", "show_area")
+        self.box.addLayout(f)
+
+        self._section("Bild")
+        f = self._form(sel)
+        res = [(w, h, n) for w, h, n in RESOLUTIONS]
+        if (d.res_w, d.res_h) not in [(w, h) for w, h, _ in res]:
+            res.insert(0, (d.res_w, d.res_h, f"{d.res_w} × {d.res_h}"))
+        heights = {w: h for w, h, _ in res}
+
+        def set_height(c):
+            c.res_h = heights.get(c.res_w, c.res_h)
+        f.choice("Auflösung", "res_w", [(w, n) for w, h, n in res], after=set_height)
+        f.choice("Sensor", "sensor", [(k, f"{k}, {num(v, 2)} mm breit") for k, v in optics.SENSORS.items()], after=from_focal)
+        f.choice("Objektiv", "lens", [("rect", "Normal"), ("ftheta", "Fisheye / Panorama")])
+        self.box.addLayout(f)
+
+        self._section("Aufzeichnung")
+        f = self._form(sel)
+        f.integer("Bildrate", "fps", 1, 120, 5, "B/s")
+        f.choice("Codec", "codec", [(k, k) for k in calc.CODECS])
+        rate = f.number("Datenrate", "bitrate", 0, 200, 0.5, 1, "Mbit/s", empty="automatisch")
+        f.number("Aufnahmezeit", "record_share", 0, 100, 10, 0, "%", tip="Anteil des Tages, zum Beispiel bei Aufnahme nur nach Bewegung")
+        self.box.addLayout(f)
+        self._refresh.append(lambda: rate.setSpecialValueText(f"geschätzt {num(calc.bitrate_mbit(d))} Mbit/s") if d.bitrate is None else None)
+        if len(sel) == 1:
+            self.box.addWidget(button("Als Vorlage speichern", lambda: self.save_template.emit(d)), 0, Qt.AlignmentFlag.AlignLeft)
+
+    # --- Übriges ---
+    def _obstacle(self, sel):
+        self.box.addWidget(label(catalog.OBSTACLES.get(sel[0].kind, "Hindernis") if len(sel) == 1 else f"{len(sel)} Hindernisse", "heading"))
+        f = self._form(sel)
+        f.choice("Art", "kind", list(catalog.OBSTACLES.items()))
+        f.number("Höhe", "height", 0.1, 200, 0.1, 2, "m",
+                 tip="Niedrige Hindernisse verdecken nur einen Teil des Bereichs dahinter")
+        f.check("Umriss geschlossen", "closed")
+        self.box.addLayout(f)
+
+    def _zone(self, sel):
+        z = sel[0]
+        lv = catalog.levels(self.doc.project.settings.norm)
+        private = z.kind == "private"
+        self.box.addWidget(label("Privatbereich" if private else "Überwachungszone", "heading"))
+        f = self._form(sel)
+        f.text("Name", "name")
+        if private:
+            f.check("In den Kameras maskieren", "masked", tip="Der Bereich wird aus allen Kamerabildern ausgeblendet")
+        else:
+            top = len(lv) - 1
+            for e in sel:
+                e.level = min(e.level, top)
+            f.choice("Mindestens", "level", [(i, f"{v.name} ({num(v.px_m, 0 if v.px_m % 1 == 0 else 1)} px/m)") for i, v in enumerate(lv)])
+        self.box.addLayout(f)
+        res = label("", wrap=True)
+        self.box.addWidget(res)
+
+        def show():
+            r = next((r for r in self.doc.zone_results if r.id == z.id), None)
+            if r:
+                res.setText(zone_text(self.doc, z, r))
+                res.setObjectName("good" if r.ok else "bad")
+                res.style().polish(res)
+        self._refresh.append(show)
+
+    def _cable(self, sel):
+        c = sel[0]
+        self.box.addWidget(label("Kabel", "heading"))
+        f = self._form(sel)
+        f.text("Name", "name")
+        f.choice("Art", "kind", [(k, v[0]) for k, v in catalog.CABLES.items()])
+        f.number("Zuschlag", "extra_m", 0, 500, 1, 1, "m", tip="Senkrechte Wege und Anschlusslängen")
+        self.box.addLayout(f)
+        res = label("", wrap=True)
+        self.box.addWidget(res)
+
+        def show():
+            n = calc.cable_length(self.doc.sheet, c, self.doc.project.settings.cable_reserve)
+            limit = catalog.CABLES.get(c.kind, ("", 0))[1]
+            bad = n is not None and limit and n > limit
+            res.setText("Länge erst mit Maßstab" if n is None else
+                        f"Länge mit Reserve: {num(n)} m" + (f"\nÜber {limit:.0f} m. Switch dazwischen oder Glasfaser einplanen." if bad else ""))
+            res.setObjectName("bad" if bad else "")
+            res.style().polish(res)
+        self._refresh.append(show)
+
+    def _note(self, sel):
+        self.box.addWidget(label("Text", "heading"))
+        f = self._form(sel[:1])
+        f.long_text("Inhalt", "text")
+        self.box.addLayout(f)
+
+
+def zone_text(doc, z, r, sheet=None) -> str:
+    names = {d.id: d.name for d in (sheet or doc.sheet).devices}
+    cams = ", ".join(names.get(i, "?") for i in r.devices)
+    if not r.area:
+        return "Ohne Maßstab keine Auswertung."
+    if z.kind == "private":
+        if z.masked:
+            return "Maskiert, wird nicht aufgezeichnet."
+        return f"{num(r.area_seen)} m² im Bild von {cams}. Kamera drehen oder Bereich maskieren." if r.devices else "In keinem Kamerabild."
+    lv = catalog.levels(doc.project.settings.norm)
+    name = lv[min(z.level, len(lv) - 1)].name.split(" (")[0]
+    return (f"{num(r.area)} m², davon {r.share * 100:.0f} % mit Stufe {name}\n{r.share_any * 100:.0f} % überhaupt sichtbar"
+            + (f"\nKameras: {cams}" if cams else "\nKeine Kamera erfasst diese Zone."))

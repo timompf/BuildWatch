@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import shapely
@@ -161,6 +161,23 @@ def _shadows(x, y, h, t, reach, blockers, mpp):
 
 
 def compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
+    if len(d.heads) <= 1 or catalog.get(d.type).coverage != "camera":
+        return _compute(sheet, d, st)
+    parts = [_compute(sheet, replace(d, heads=[0.0], bearing=(d.bearing + a) % 360), st) for a in d.heads]
+    if parts[0] is None:
+        return None
+    # Überlappen sich Köpfe, zählt die bessere Stufe
+    bands, better = [], EMPTY
+    for i in reversed(range(len(parts[0].bands))):
+        level = unary_union([p.bands[i] for p in parts])
+        bands.insert(0, level.difference(better))
+        better = better.union(level)
+    weak = unary_union([p.weak for p in parts]).difference(better)
+    return Coverage(visible=unary_union([p.visible for p in parts]), bands=bands, weak=weak,
+                    near=parts[0].near, reach=parts[0].reach, tilt=parts[0].tilt)
+
+
+def _compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
     mpp = sheet.m_per_px
     kind = catalog.get(d.type).coverage
     if not mpp or kind == "none":
@@ -175,7 +192,7 @@ def compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
     else:
         slant = optics.distance_for(lv[0].px_m, d.res_w, d.hfov, d.lens)
         reach = d.range_m or ground(slant, dh)
-        if st.night:
+        if st.night and d.ir_m is not None:
             reach = min(reach, ground(d.ir_m, dh))
         v = optics.vfov(d.hfov, d.res_w, d.res_h, d.lens)
         tilt = d.tilt

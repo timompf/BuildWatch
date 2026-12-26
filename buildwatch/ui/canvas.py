@@ -1,0 +1,630 @@
+"""Zeichenfläche: Zoomen, Platzieren, Zeichnen, Ausrichten."""
+from __future__ import annotations
+
+import math
+from dataclasses import replace
+
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import QWidget
+
+from .. import catalog, coverage, products
+from ..model import Cable, Note, Obstacle, Zone
+from . import render
+from .doc import Doc
+from .theme import LIGHT, MARK, font
+
+POLY_TOOLS = {"wall", "glass", "hedge", "building", "watch", "private", "cable"}
+LINE_TOOLS = {"scale", "measure"}
+AREA_TOOLS = {"building", "watch", "private"}
+HINTS = {
+    "scale": "Strecke mit bekannter Länge anklicken: Anfang, dann Ende",
+    "measure": "Zwei Punkte anklicken, um die Entfernung zu messen",
+    "wall": "Punkte anklicken. Doppelklick oder Eingabetaste beendet die Wand, Umschalt hält den Winkel",
+    "glass": "Punkte anklicken. Doppelklick oder Eingabetaste beendet die Glasfläche",
+    "hedge": "Punkte anklicken. Doppelklick oder Eingabetaste beendet die Hecke",
+    "building": "Ecken des Gebäudes anklicken. Doppelklick schließt den Umriss",
+    "watch": "Ecken der Überwachungszone anklicken. Doppelklick schließt die Fläche",
+    "private": "Ecken des Privatbereichs anklicken. Doppelklick schließt die Fläche",
+    "cable": "Kabelweg anklicken. Doppelklick oder Eingabetaste beendet das Kabel",
+    "note": "Stelle für den Text anklicken",
+}
+
+
+class Canvas(QWidget):
+    tool_changed = Signal(str)
+    scale_drawn = Signal(tuple, tuple)
+    note_placed = Signal(object)
+    status = Signal(str)
+    files_dropped = Signal(list)
+    image_dropped = Signal(object)
+    context = Signal(object)
+
+    def __init__(self, doc: Doc):
+        super().__init__()
+        self.doc = doc
+        self.tool = "select"
+        self.device_template: dict = {}
+        self.opt = render.Options()
+        self.theme = LIGHT
+        self.zoom = 1.0  # Ausgabepunkte je Bildpixel
+        self.origin = QPointF(0, 0)  # Lage der Bildecke im Fenster
+        self.points: list[tuple[float, float]] = []
+        self.cursor_pos: tuple[float, float] | None = None
+        self.measures: list = []
+        self.highlight = None  # Fundstelle eines Maßstabsvorschlags
+        self._drag = None
+        self._fit_sheet = None
+        self.setMouseTracking(True)
+        self.setAcceptDrops(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setMinimumSize(320, 240)
+        self.setAccessibleName("Plan")
+        doc.changed.connect(self.update)
+        doc.selection_changed.connect(self.update)
+        doc.replaced.connect(self._replaced)
+
+    # --- Ansicht ---
+    @property
+    def u(self) -> float:
+        return 1 / self.zoom
+
+    def to_img(self, pos) -> tuple[float, float]:
+        return (pos.x() - self.origin.x()) / self.zoom, (pos.y() - self.origin.y()) / self.zoom
+
+    def to_win(self, x, y) -> QPointF:
+        return QPointF(x * self.zoom + self.origin.x(), y * self.zoom + self.origin.y())
+
+    def fit(self) -> None:
+        s = self.doc.sheet
+        if not s or not s.width:
+            return
+        m = 24
+        self.zoom = max(min((self.width() - 2 * m) / s.width, (self.height() - 2 * m) / s.height), 0.01)
+        self.origin = QPointF((self.width() - s.width * self.zoom) / 2, (self.height() - s.height * self.zoom) / 2)
+        self._fit_sheet = s.id
+        self.update()
+
+    def zoom_at(self, factor: float, pos: QPointF | None = None) -> None:
+        pos = pos or QPointF(self.width() / 2, self.height() / 2)
+        x, y = self.to_img(pos)
+        self.zoom = min(max(self.zoom * factor, 0.02), 40)
+        self.origin = QPointF(pos.x() - x * self.zoom, pos.y() - y * self.zoom)
+        self.update()
+
+    def _replaced(self) -> None:
+        self.points = []
+        self._drag = None
+        s = self.doc.sheet
+        if s and s.id != self._fit_sheet:
+            self.measures, self.highlight = [], None
+            self.fit()
+        self.update()
+
+    def resizeEvent(self, e):
+        old, new = e.oldSize(), e.size()
+        if old.width() <= 0:
+            self.fit()
+        else:
+            self.origin += QPointF((new.width() - old.width()) / 2, (new.height() - old.height()) / 2)
+
+    # --- Werkzeuge ---
+    def set_tool(self, tool: str, template: dict | None = None) -> None:
+        self.points = []
+        self.tool = tool
+        self.device_template = template or {}
+        self.setCursor(Qt.CursorShape.ArrowCursor if tool == "select" else Qt.CursorShape.CrossCursor)
+        if tool != "select":
+            self.doc.select([])
+        self.tool_changed.emit(tool)
+        self.update()
+
+    def place_device(self, type_key: str, x: float, y: float, template: dict | None = None):
+        d = catalog.create(type_key, x, y)
+        template = dict(template or {})
+        if p := products.find(template.pop("katalog", "")):
+            products.apply(p, d)
+        for k, v in template.items():
+            setattr(d, k, v)
+        d.name = catalog.next_name(self.doc.project, type_key)
+        self.doc.sheet.devices.append(d)
+        self.doc.touch()
+        self.doc.commit()
+        self.doc.select([d.id])
+        return d
+
+    def finish(self) -> None:
+        """Begonnene Linie oder Fläche abschließen."""
+        pts, tool, s = self._clean(self.points), self.tool, self.doc.sheet
+        self.points = []
+        if s and len(pts) >= (3 if tool in AREA_TOOLS else 2):
+            if tool == "cable":
+                e = Cable(points=pts, name=f"Kabel {len(s.cables) + 1}")
+                s.cables.append(e)
+            elif tool in ("watch", "private"):
+                n = sum(z.kind == tool for z in s.zones) + 1
+                e = Zone(kind=tool, points=pts, name=f"{'Zone' if tool == 'watch' else 'Privat'} {n}")
+                s.zones.append(e)
+            else:
+                closed = tool == "building" or (len(pts) > 3 and math.dist(pts[0], pts[-1]) < 10 * self.u)
+                if closed and tool != "building":
+                    pts = pts[:-1]
+                e = Obstacle(kind=tool, points=pts, closed=closed, solid=tool == "building",
+                             height=catalog.OBSTACLE_HEIGHT[tool])
+                s.obstacles.append(e)
+            self.doc.touch()
+            self.doc.commit()
+        self.update()
+
+    def _clean(self, pts):
+        out = []
+        for q in pts:
+            if not out or math.dist(out[-1], q) > 2 * self.u:
+                out.append(q)
+        return out
+
+    def _snap(self, pos, mods) -> tuple[float, float]:
+        x, y = self.to_img(pos)
+        if self.points and mods & Qt.KeyboardModifier.ShiftModifier:  # Raster von 45°
+            px, py = self.points[-1]
+            r, a = math.hypot(x - px, y - py), math.atan2(y - py, x - px)
+            a = round(a / (math.pi / 4)) * math.pi / 4
+            return px + r * math.cos(a), py + r * math.sin(a)
+        if self.tool in POLY_TOOLS and self.doc.sheet:  # an vorhandene Ecken heften
+            best, dist = None, 9 * self.u
+            for o in [*self.doc.sheet.obstacles, *self.doc.sheet.zones]:
+                for q in o.points:
+                    if (n := math.dist(q, (x, y))) < dist:
+                        best, dist = q, n
+            if self.points and math.dist(self.points[0], (x, y)) < dist:
+                best = self.points[0]
+            if best:
+                return tuple(best)
+        return x, y
+
+    # --- Treffer ---
+    def _handles(self):
+        """Griffe der einzelnen ausgewählten Sache: (Art, Fensterposition, Zusatz)."""
+        sel = self.doc.selected()
+        if len(sel) != 1:
+            return []
+        e = sel[0]
+        if hasattr(e, "points"):
+            return [("vertex", self.to_win(*q), i) for i, q in enumerate(e.points)] if len(e.points) <= 60 else []
+        if not hasattr(e, "bearing") or catalog.get(e.type).coverage == "none":
+            return []
+        c = self.to_win(e.x, e.y)
+        cov = self.doc.coverages().get(e.id)
+        mpp = self.doc.sheet.m_per_px
+        reach = max(cov.reach / mpp * self.zoom, 46) if cov and mpp else 90
+        dx, dy = coverage.direction(e.bearing)
+        out = [("aim", QPointF(c.x() + dx * reach, c.y() + dy * reach), None)]
+        if e.hfov < 360:
+            r = max(reach * 0.55, 40)
+            for side in (-1, 1):
+                ax, ay = coverage.direction(e.bearing + side * e.hfov / 2)
+                out.append(("angle", QPointF(c.x() + ax * r, c.y() + ay * r), side))
+        return out
+
+    def _hit(self, pos: QPointF):
+        s = self.doc.sheet
+        if not s:
+            return None
+        x, y = self.to_img(pos)
+        for d in reversed(s.devices):
+            if render._shown(d, self.opt) and math.dist((d.x, d.y), (x, y)) <= render.SYMBOL * 0.62 * self.u:
+                return d
+        if self.opt.labels:
+            for n in reversed(s.notes):
+                if 0 <= (x - n.x) * self.zoom <= 14 + 8 * max((len(t) for t in (n.text or "Text").split("\n")), default=1) \
+                        and 0 <= (y - n.y) * self.zoom <= 20 * (n.text.count("\n") + 1):
+                    return n
+        near = 7 * self.u
+        if self.opt.cables:
+            for c in reversed(s.cables):
+                if _line_dist(c.points, x, y) <= near:
+                    return c
+        if self.opt.obstacles:
+            for o in reversed(s.obstacles):
+                ring = o.points + o.points[:1] if o.closed else o.points
+                if _line_dist(ring, x, y) <= near:
+                    return o
+            for o in reversed(s.obstacles):
+                if o.solid and len(o.points) > 2 and render.polygon(o.points).containsPoint(QPointF(x, y), Qt.FillRule.OddEvenFill) \
+                        and not any(render.polygon(h).containsPoint(QPointF(x, y), Qt.FillRule.OddEvenFill) for h in o.holes):
+                    return o
+        if self.opt.zones:
+            for z in reversed(s.zones):
+                if render.polygon(z.points).containsPoint(QPointF(x, y), Qt.FillRule.OddEvenFill):
+                    return z
+        return None
+
+    # --- Maus ---
+    def mousePressEvent(self, e):
+        self.setFocus()
+        pos = e.position()
+        if e.button() == Qt.MouseButton.MiddleButton or (e.button() == Qt.MouseButton.LeftButton and self._space):
+            self._drag = ("pan", pos, QPointF(self.origin))
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            return
+        s = self.doc.sheet
+        if not s:
+            return
+        if e.button() == Qt.MouseButton.RightButton:
+            if self.points:
+                self.finish()
+            elif self.tool != "select":
+                self.set_tool("select")
+            else:
+                h = self._hit(pos)
+                if h and h.id not in self.doc.selection:
+                    self.doc.select([h.id])
+                self.context.emit(e.globalPosition().toPoint())
+            return
+        if e.button() != Qt.MouseButton.LeftButton:
+            return
+        if self.tool == "select":
+            self._press_select(e, pos)
+            return
+        x, y = self._snap(pos, e.modifiers())
+        if self.tool.startswith("device:"):
+            self.place_device(self.tool[7:], x, y, self.device_template)
+            if not e.modifiers() & Qt.KeyboardModifier.ControlModifier:  # Strg: mehrere nacheinander
+                keep = set(self.doc.selection)
+                self.set_tool("select")
+                self.doc.select(keep)
+                self._drag = ("aim", pos, None)  # gleich weiterziehen richtet aus
+        elif self.tool == "note":
+            n = Note(x=x, y=y)
+            self.set_tool("select")
+            self.note_placed.emit(n)
+        elif self.tool in LINE_TOOLS:
+            self.points.append((x, y))
+            if len(self.points) == 2:
+                a, b = self.points
+                self.points = []
+                if math.dist(a, b) > 3 * self.u:
+                    if self.tool == "scale":
+                        self.set_tool("select")
+                        self.scale_drawn.emit(a, b)
+                    else:
+                        self.measures.append((a, b))
+        else:
+            self.points.append((x, y))
+            if len(self.points) > 3 and self.points[-1] == self.points[0]:
+                if self.tool in AREA_TOOLS:
+                    self.points.pop()
+                self.finish()
+        self.update()
+
+    def _press_select(self, e, pos):
+        for kind, q, extra in self._handles():
+            if (q - pos).manhattanLength() <= 13:
+                self._drag = (kind, pos, extra)
+                return
+        h = self._hit(pos)
+        multi = e.modifiers() & (Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier)
+        if not h:
+            if not multi:
+                self.doc.select([])
+            self._drag = ("rubber", pos, None)
+            return
+        if multi:
+            self.doc.select(self.doc.selection ^ {h.id})
+        elif h.id not in self.doc.selection:
+            self.doc.select([h.id])
+        start = [(d, _pos_of(d)) for d in self.doc.selected()]
+        self._drag = ("move", pos, start)
+
+    def mouseMoveEvent(self, e):
+        pos = e.position()
+        self.cursor_pos = self._snap(pos, e.modifiers()) if self.doc.sheet else None
+        self._emit_status()
+        if not self._drag:
+            if self.points or self.tool != "select":
+                self.update()
+            elif self.doc.sheet and not self._space:
+                over = any((q - pos).manhattanLength() <= 13 for _, q, _ in self._handles())
+                self.setCursor(Qt.CursorShape.PointingHandCursor if over or self._hit(pos) else Qt.CursorShape.ArrowCursor)
+            return
+        kind, start, extra = self._drag
+        if kind == "pan":
+            self.origin = extra + (pos - start)
+            self.update()
+            return
+        if kind == "rubber":
+            self.update()
+            return
+        if (pos - start).manhattanLength() < 4 and not getattr(self, "_moving", False):
+            return
+        self._moving = True
+        x, y = self.to_img(pos)
+        if kind == "move":
+            dx, dy = (pos.x() - start.x()) / self.zoom, (pos.y() - start.y()) / self.zoom
+            for el, p0 in extra:
+                _move_to(el, p0, dx, dy)
+        else:
+            sel = self.doc.selected()
+            if len(sel) != 1:
+                return
+            el = sel[0]
+            if kind == "vertex":
+                pts = list(el.points)
+                pts[extra] = (x, y)
+                el.points = pts
+            elif math.dist((x, y), (el.x, el.y)) > 4 * self.u:
+                a = math.degrees(math.atan2(x - el.x, -(y - el.y))) % 360
+                if kind == "aim":
+                    if e.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                        a = round(a / 15) * 15 % 360
+                    el.bearing = round(a, 1)
+                elif not el.hfov >= 360:
+                    diff = abs((a - el.bearing + 180) % 360 - 180)
+                    a = min(max(2 * diff, 2), 359)
+                    products.set_hfov(el, a) if catalog.get(el.type).coverage == "camera" else setattr(el, "hfov", round(a))
+        self.doc.touch()
+
+    def mouseReleaseEvent(self, e):
+        if not self._drag:
+            return
+        kind, start, _ = self._drag
+        self._drag = None
+        self._moving = False
+        if kind == "pan":
+            self.setCursor(Qt.CursorShape.OpenHandCursor if self._space else
+                           Qt.CursorShape.ArrowCursor if self.tool == "select" else Qt.CursorShape.CrossCursor)
+        elif kind == "rubber":
+            r = QRectF(QPointF(*self.to_img(start)), QPointF(*self.to_img(e.position()))).normalized()
+            if r.width() * self.zoom > 5 or r.height() * self.zoom > 5:
+                ids = {d.id for d in self.doc.sheet.elements()
+                       if all(r.contains(QPointF(*q)) for q in (d.points if hasattr(d, "points") else [(d.x, d.y)]))}
+                self.doc.select(ids | (self.doc.selection if e.modifiers() else set()))
+        else:
+            self.doc.commit()
+        self.update()
+
+    def mouseDoubleClickEvent(self, e):
+        if self.tool in POLY_TOOLS and e.button() == Qt.MouseButton.LeftButton:
+            self.finish()
+            return
+        if self.tool == "select":
+            h = self._hit(e.position())
+            if isinstance(h, Note):
+                self.note_placed.emit(h)
+                return
+        self.mousePressEvent(e)
+
+    def wheelEvent(self, e):
+        dy = e.angleDelta().y()
+        if dy:
+            self.zoom_at(1.0015 ** dy, e.position())
+            e.accept()
+
+    def leaveEvent(self, e):
+        self.cursor_pos = None
+        self.status.emit("")
+        self.update()
+
+    # --- Tastatur ---
+    _space = False
+
+    def event(self, e):
+        if e.type() == QEvent.Type.ShortcutOverride and e.key() in (
+                Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space, Qt.Key.Key_Backspace):
+            e.accept()
+            return True
+        return super().event(e)
+
+    def keyPressEvent(self, e):
+        k = e.key()
+        if k == Qt.Key.Key_Space and not e.isAutoRepeat():
+            self._space = True
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+        elif k == Qt.Key.Key_Escape:
+            if self.points:
+                self.points = []
+            elif self.tool != "select":
+                self.set_tool("select")
+            else:
+                self.measures = []
+                self.doc.select([])
+            self.update()
+        elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.points:
+            self.finish()
+        elif k == Qt.Key.Key_Backspace and self.points:
+            self.points.pop()
+            self.update()
+        elif k in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down) and self.doc.selection:
+            n = (10 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1) * self.u
+            dx = {Qt.Key.Key_Left: -n, Qt.Key.Key_Right: n}.get(k, 0)
+            dy = {Qt.Key.Key_Up: -n, Qt.Key.Key_Down: n}.get(k, 0)
+            for el in self.doc.selected():
+                _move_to(el, _pos_of(el), dx, dy)
+            self.doc.touch()
+        else:
+            super().keyPressEvent(e)
+
+    def keyReleaseEvent(self, e):
+        if e.key() == Qt.Key.Key_Space and not e.isAutoRepeat():
+            self._space = False
+            self.setCursor(Qt.CursorShape.ArrowCursor if self.tool == "select" else Qt.CursorShape.CrossCursor)
+        else:
+            super().keyReleaseEvent(e)
+
+    def focusOutEvent(self, e):
+        self._space = False
+        super().focusOutEvent(e)
+
+    # --- Ziehen und Ablegen ---
+    def dragEnterEvent(self, e):
+        m = e.mimeData()
+        if m.hasUrls() or m.hasImage() or m.hasFormat("application/x-buildwatch-device"):
+            e.acceptProposedAction()
+
+    def dragMoveEvent(self, e):
+        e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        m = e.mimeData()
+        if m.hasFormat("application/x-buildwatch-device"):
+            if self.doc.sheet:
+                import json
+                d = json.loads(bytes(m.data("application/x-buildwatch-device").data()))
+                x, y = self.to_img(e.position())
+                self.set_tool("select")
+                self.place_device(d["type"], x, y, d.get("template"))
+        elif m.hasUrls() and any(q.isLocalFile() for q in m.urls()):
+            self.files_dropped.emit([q.toLocalFile() for q in m.urls() if q.isLocalFile()])
+        elif m.hasImage():
+            self.image_dropped.emit(m.imageData())
+        e.acceptProposedAction()
+
+    # --- Zeichnen ---
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(self.theme["desk"]))
+        s = self.doc.sheet
+        if not s:
+            return
+        p.save()
+        p.translate(self.origin)
+        p.scale(self.zoom, self.zoom)
+        view = QRectF(QPointF(*self.to_img(QPointF(0, 0))), QPointF(*self.to_img(QPointF(self.width(), self.height()))))
+        sel = self.doc.selected()
+        # Bei einer gewählten Kamera stehen dort die Entfernungen
+        opt = replace(self.opt, zone_labels=not (len(sel) == 1 and hasattr(sel[0], "bearing")))
+        render.paint_sheet(p, s, self.doc.project.settings, self.doc.coverages(), self.u, self.doc.background(s),
+                           opt, self.doc.selection, self.doc.zone_results, view)
+        p.restore()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self._paint_selection(p, s)
+        self._paint_tool(p, s)
+        if s.m_per_px:
+            box = QRectF(12, self.height() - 46, 176, 36)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(255, 255, 255, 225))
+            p.drawRoundedRect(box, 4, 4)
+            render.draw_scale_bar(p, 20, self.height() - 17, 150, s.m_per_px * self.u)
+        if s.attribution:
+            p.setFont(font(11))
+            w = p.fontMetrics().horizontalAdvance(s.attribution) + 14
+            r = QRectF(self.width() - w - 8, self.height() - 28, w, 20)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(255, 255, 255, 215))
+            p.drawRoundedRect(r, 3, 3)
+            p.setPen(QColor("#1A2A37"))
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, s.attribution)
+        hint = HINTS.get(self.tool)
+        if self.tool.startswith("device:"):
+            hint = f"{catalog.get(self.tool[7:]).label} setzen: anklicken und in Blickrichtung ziehen. Strg setzt mehrere"
+        if hint:
+            render.plate(p, self.width() / 2, self.height() - 74, hint, 1, bg="#1A2A37", fg="#FFFFFF", px=13)
+
+    def _paint_selection(self, p, s):
+        sel = self.doc.selected()
+        if len(sel) == 1 and hasattr(sel[0], "bearing"):
+            d = sel[0]
+            cov = self.doc.coverages().get(d.id)
+            if cov and catalog.get(d.type).coverage == "camera" and s.m_per_px and self.opt.coverage and d.show_area:
+                last = None
+                for lev, g, x, y in reversed(render.level_marks(d, cov, self.doc.project.settings, s.m_per_px)):
+                    q = self.to_win(x, y)
+                    if last is None or (q - last).manhattanLength() > 34:
+                        name = lev.name.split(" (")[0]
+                        render.plate(p, q.x(), q.y() - 9, f"{name} bis {render.num(g)} m", 1, fg="#1A2A37", px=12)
+                        last = q
+        if self._drag and self._drag[0] == "rubber":
+            pos = self.mapFromGlobal(self.cursor().pos())
+            p.setPen(QPen(QColor(MARK), 1, Qt.PenStyle.DashLine))
+            p.setBrush(QColor(224, 33, 138, 22))
+            p.drawRect(QRectF(self._drag[1], QPointF(pos)).normalized())
+        if self.tool == "select":
+            for kind, q, _ in self._handles():
+                p.setPen(QPen(QColor(MARK), 2))
+                p.setBrush(QColor("white"))
+                if kind == "aim":
+                    p.drawEllipse(q, 7, 7)
+                    p.setBrush(QColor(MARK))
+                    p.drawEllipse(q, 2.5, 2.5)
+                elif kind == "angle":
+                    p.drawPolygon(QPolygonF([q + QPointF(0, -6), q + QPointF(6, 0), q + QPointF(0, 6), q + QPointF(-6, 0)]))
+                else:
+                    p.drawRect(QRectF(q.x() - 4, q.y() - 4, 8, 8))
+
+    def _paint_tool(self, p, s):
+        for a, b in self.measures:
+            self._measure(p, a, b, s)
+        if self.highlight:
+            x0, y0, x1, y1 = self.highlight
+            a, b = self.to_win(x0, y0), self.to_win(x1, y1)
+            p.setPen(QPen(QColor(MARK), 3))
+            p.drawLine(a, b)
+            p.setBrush(QColor(224, 33, 138, 40))
+            p.drawRect(QRectF(a, b).normalized().adjusted(-12, -12, 12, 12))
+        pts = list(self.points)
+        if self.cursor_pos and pts:
+            pts.append(self.cursor_pos)
+        if len(pts) >= 2:
+            if self.tool in LINE_TOOLS:
+                self._measure(p, pts[0], pts[1], s)
+            else:
+                q = [self.to_win(*v) for v in pts]
+                p.setPen(QPen(QColor(MARK), 2.2))
+                if self.tool in AREA_TOOLS:
+                    p.setBrush(QColor(224, 33, 138, 28))
+                    p.drawPolygon(QPolygonF(q))
+                else:
+                    p.drawPolyline(QPolygonF(q))
+                if s.m_per_px:
+                    seg = math.dist(pts[-1], pts[-2]) * s.m_per_px
+                    total = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * s.m_per_px
+                    text = f"{render.num(seg, 2)} m" + (f", gesamt {render.num(total, 2)} m" if len(pts) > 2 else "")
+                    render.plate(p, q[-1].x() + 14, q[-1].y() + 12, text, 1, center=False)
+        for v in self.points:
+            p.setPen(QPen(QColor(MARK), 2))
+            p.setBrush(QColor("white"))
+            p.drawEllipse(self.to_win(*v), 3.5, 3.5)
+
+    def _measure(self, p, a, b, s):
+        qa, qb = self.to_win(*a), self.to_win(*b)
+        p.setPen(QPen(QColor("white"), 5))
+        p.drawLine(qa, qb)
+        p.setPen(QPen(QColor(MARK), 2))
+        p.drawLine(qa, qb)
+        n = math.dist(a, b)
+        m = (qa + qb) / 2
+        render.plate(p, m.x(), m.y() + 6, f"{render.num(n * s.m_per_px, 2)} m" if s.m_per_px else f"{n:.0f} Pixel", 1)
+
+    def _emit_status(self):
+        s = self.doc.sheet
+        if s and self.cursor_pos:
+            x, y = self.cursor_pos
+            if s.m_per_px:
+                self.status.emit(f"x {render.num(x * s.m_per_px, 2)} m   y {render.num(y * s.m_per_px, 2)} m")
+            else:
+                self.status.emit(f"x {x:.0f}   y {y:.0f} Pixel")
+
+
+def _pos_of(e):
+    if hasattr(e, "points"):
+        return list(e.points), [list(h) for h in getattr(e, "holes", [])]
+    return e.x, e.y
+
+
+def _move_to(e, start, dx, dy):
+    if hasattr(e, "points"):
+        e.points = [(x + dx, y + dy) for x, y in start[0]]
+        if start[1]:
+            e.holes = [[(x + dx, y + dy) for x, y in h] for h in start[1]]
+    else:
+        e.x, e.y = start[0] + dx, start[1] + dy
+
+
+def _line_dist(pts, x, y) -> float:
+    best = math.inf
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        lx, ly = bx - ax, by - ay
+        n = lx * lx + ly * ly
+        t = min(max(((x - ax) * lx + (y - ay) * ly) / n, 0), 1) if n else 0
+        best = min(best, math.hypot(ax + t * lx - x, ay + t * ly - y))
+    return best
