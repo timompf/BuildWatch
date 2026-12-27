@@ -16,7 +16,7 @@ function Py($name, $argv, $sec) {
     $null = $p.Handle
     if (-not $p.WaitForExit($sec * 1000)) { $p.Kill(); $script:bad += "$name dauert zu lange" }
     elseif ($p.ExitCode) { $script:bad += "$name meldet $($p.ExitCode)" }
-    Get-Content "$out\$name.txt", "$out\$name-fehler.txt" -Tail 60 -Encoding utf8
+    Get-Content "$out\$name.txt", "$out\$name-fehler.txt" -Tail 200 -Encoding utf8
 }
 function Shot($name) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -37,7 +37,8 @@ Py "summe" @("windows\pruefen.py", "summe", "`"$dir`"") 60
 Write-Host "== Bausteine, Karte, DWG"
 Py "bausteine" @("windows\pruefen.py", "bausteine", "pruefung") 180
 Write-Host "== Tests mit dem installierten Programm"
-Py "tests" @("windows\pruefen.py", "tests") 600
+Py "tests-windows" @("windows\pruefen.py", "tests", "windows") 600
+Py "tests-offscreen" @("windows\pruefen.py", "tests", "offscreen") 600
 
 Write-Host "== Start wie durch den Benutzer, Projektdatei per Doppelklick"
 Copy-Item windows\probe.buildwatch "$env:TEMP\Prüfung Köln.buildwatch"
