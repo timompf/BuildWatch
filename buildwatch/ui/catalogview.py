@@ -283,7 +283,7 @@ class CatalogView(QWidget):
         self.sheets = QStackedLayout()
         for name, build in (("Modell", self._model_page), ("Bild, Reichweite", self._image_page), ("Ausstattung", self._equip_page)):
             self.tabs.addTab(name)
-            sheet = QWidget()
+            sheet = QWidget(page)  # ohne Elternteil blitzt die Seite beim Aufbau als eigenes Fenster auf
             col = QVBoxLayout(sheet)
             col.setContentsMargins(0, 12, 0, 8)
             col.setSpacing(8)
