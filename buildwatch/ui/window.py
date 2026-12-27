@@ -170,6 +170,8 @@ class MainWindow(QMainWindow):
         self.canvas.image_dropped.connect(lambda i: self.add_image(QImage(i), "Bild"))
         self.canvas.context.connect(self._context)
         self.canvas.tool_changed.connect(self._tool_changed)
+        self.canvas.level_clicked.connect(self.toggle_level)
+        self.canvas.level_menu.connect(self._level_menu)
         QGuiApplication.styleHints().colorSchemeChanged.connect(lambda _: self._style())
         self._save_timer = QTimer(self, interval=60_000)
         self._save_timer.timeout.connect(self.autosave)
@@ -379,6 +381,10 @@ class MainWindow(QMainWindow):
                            ("Hindernisse", "obstacles"), ("Kabel", "cables"), ("Weitere Gewerke", "other"), ("Legende", "legend")):
             a = self._act(text, lambda on, attr=attr: (setattr(self.canvas.opt, attr, on), self.canvas.update()), check=True, menu=self.layers)
             a.setChecked(True)
+        self.layers.addSeparator()
+        self.levels = QMenu("Zonen der Sichtbereiche", self)
+        self.layers.addMenu(self.levels)
+        self.levels.aboutToShow.connect(self._fill_levels)
         m.addSeparator()
         t = m.addMenu("Farben")
         g = QActionGroup(self)
@@ -587,6 +593,52 @@ class MainWindow(QMainWindow):
             self.doc.touch()
             self.doc.commit()
             self.inspector.rebuild()
+
+    # --- Zonen der Sichtbereiche ---
+    def hide_levels(self, gone):
+        """Zeichnet die Stufen `gone` (px/m) nicht, auf dem Plan und in jeder Ausgabe."""
+        catalog.hide(self.doc.project.settings, gone)
+        self.doc.touch()
+        names = [v.name.split(" (")[0] for v in reversed(catalog.hidden(self.doc.project.settings))]
+        self.statusBar().showMessage("Ausgeblendet: " + ", ".join(names) if names else "Alle Zonen der Sichtbereiche sichtbar", 6000)
+
+    def toggle_level(self, px: float):
+        self.hide_levels({v.px_m for v in catalog.hidden(self.doc.project.settings)} ^ {px})
+
+    def _fill_levels(self):
+        m, st = self.levels, self.doc.project.settings
+        m.clear()
+        lv = list(reversed(catalog.levels(st.norm)))
+        gone = [v.px_m for v in catalog.hidden(st)]
+        for v in lv:
+            a = m.addAction(v.name.split(" (")[0])
+            a.setCheckable(True)
+            a.setChecked(v.px_m not in gone)
+            a.triggered.connect(lambda _, px=v.px_m: self.toggle_level(px))
+        m.addSeparator()
+        for text, pick in (("Alles weiter weg ausblenden ab", catalog.farther), ("Alles näher ausblenden ab", catalog.closer)):
+            sub = m.addMenu(text)
+            for v in lv:
+                sub.addAction(v.name.split(" (")[0], lambda px=v.px_m, pick=pick: self.hide_levels(pick(st.norm, px)))
+        m.addSeparator()
+        m.addAction("Alle einblenden", lambda: self.hide_levels([])).setEnabled(bool(gone))
+
+    def level_menu(self, px: float) -> QMenu:
+        """Menü einer Zeile der Legende."""
+        m, st = QMenu(self), self.doc.project.settings
+        name = next(v.name.split(" (")[0] for v in catalog.levels(st.norm) if v.px_m == px)
+        gone = [v.px_m for v in catalog.hidden(st)]
+        m.addAction(f"{name} {'einblenden' if px in gone else 'ausblenden'}", lambda: self.toggle_level(px))
+        m.addAction(f"Nur {name} zeigen", lambda: self.hide_levels([v.px_m for v in catalog.levels(st.norm) if v.px_m != px]))
+        m.addSeparator()
+        m.addAction(f"Ab {name} alles weiter weg ausblenden", lambda: self.hide_levels(catalog.farther(st.norm, px)))
+        m.addAction(f"Ab {name} alles näher ausblenden", lambda: self.hide_levels(catalog.closer(st.norm, px)))
+        m.addSeparator()
+        m.addAction("Alle einblenden", lambda: self.hide_levels([])).setEnabled(bool(gone))
+        return m
+
+    def _level_menu(self, px, pos):
+        self.level_menu(px).exec(pos)
 
     def _context(self, pos):
         m = QMenu(self)
@@ -1158,6 +1210,7 @@ class MainWindow(QMainWindow):
 
 HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“. „Filter“ grenzt nach Produktlinie, Serie, Bauform, Öffnungswinkel, Reichweite je Zone und Ausstattung ein. Die Zahl hinter jeder Auswahl nennt die Treffer, ein Klick auf „×“ über der Liste oder im Feld löst einen Filter, „Alle zurücksetzen“ leert alles auf einmal. Ein zweiter Klick auf eine Auswahl schließt sie aus, etwa alle Dome-Kameras, ein dritter hebt sie auf. Daneben wählst du, wonach sortiert wird. Alles bleibt gespeichert, links und beim Modellwechsel getrennt. Ist im Plan nur die Art gesetzt, etwa „Dome-Kamera“, schlägt die Modellwahl Modelle dieser Art vor, ohne die gespeicherten Filter. Ein Klick nimmt sie dazu, Änderungen gelten dann nur in diesem Fenster.
 <p><b>Zonen</b><br>Was Überblicken bis Begutachten bedeutet, steht unter „Hilfe“, „Zonen der Bildqualität“.
+<p><b>Zonen der Sichtbereiche ausblenden</b><br>Ein Klick auf eine Zone in der Legende blendet sie aus oder ein. Rechtsklick blendet ab dieser Zone alles aus, was weiter weg oder näher liegt. Dasselbe steht unter „Ebenen“, „Zonen der Sichtbereiche“. PDF, Bild und Dokumente zeigen dieselbe Auswahl, die Berechnung bleibt gleich.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
 <p><b>Gebäude in einer Zone</b><br>Liegt ein Gebäude in einer Überwachungszone, lässt es sich in den Eigenschaften der Zone abziehen. Fläche und Abdeckung zählen dann ohne seine Grundfläche.

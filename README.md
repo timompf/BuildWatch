@@ -22,6 +22,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 3. Kamera aus der Palette setzen oder ein Axis-Modell wählen, am Griff drehen.
 4. Wände, Hecken und Zonen einzeichnen, Kabel ziehen.
    Innenraum, Etage, Balkon oder Dach: **+ Geschoss** über dem Plan. Jedes Geschoss hat eigene Geräte, Wände und Zonen.
+   Zonen der Sichtbereiche ausblenden: in der Legende anklicken, Rechtsklick blendet alles ab dieser Zone aus.
    Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
 5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
 6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
@@ -66,3 +67,4 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Vorschlag zur geplanten Kameraart: `products.SUGGEST`. Neue Kameraarten dort eintragen.
 - Produktlinien M, P, Q, V: `products.LINES`, nach dem „Product naming structure guide“ von Axis. Axis veröffentlicht keine aktuellen Preiskategorien, BuildWatch leitet deshalb keine ab.
 - Erklärungen der Zonen stehen bei den Stufen in `buildwatch/catalog.py`.
+- Ausgeblendete Zonen der Sichtbereiche stehen in `Settings.hidden_levels` (px/m) und gelten für jede Zeichnung. Berechnung und Auswertung lesen das Feld nicht. Wer Sichtbereiche zeichnet, nimmt `Coverage.without`.

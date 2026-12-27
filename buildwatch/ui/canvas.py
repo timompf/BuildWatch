@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QToolTip, QWidget
 
 from .. import calc, catalog, coverage, notes, products
 from ..model import Cable, Note, Obstacle, Zone
@@ -42,6 +42,8 @@ class Canvas(QWidget):
     image_dropped = Signal(object)
     context = Signal(object)
     zoomed = Signal()
+    level_clicked = Signal(float)  # Stufe in der Legende, px/m
+    level_menu = Signal(float, object)
 
     def __init__(self, doc: Doc):
         super().__init__()
@@ -49,6 +51,7 @@ class Canvas(QWidget):
         self.tool = "select"
         self.device_template: dict = {}
         self.opt = render.Options()
+        self._legend: list[tuple[QRectF, float]] = []  # Zeilen der Legende mit ihrer Stufe
         self.theme = LIGHT
         self.zoom = 1.0  # Ausgabepunkte je Bildpixel
         self.origin = QPointF(0, 0)  # Lage der Bildecke im Fenster
@@ -276,6 +279,12 @@ class Canvas(QWidget):
         s = self.doc.sheet
         if not s:
             return
+        if (px := self.legend_level(pos)) is not None:
+            if e.button() == Qt.MouseButton.LeftButton:
+                self.level_clicked.emit(px)
+            elif e.button() == Qt.MouseButton.RightButton:
+                self.level_menu.emit(px, e.globalPosition().toPoint())
+            return
         if e.button() == Qt.MouseButton.RightButton:
             if self.points:
                 self.finish()
@@ -347,7 +356,11 @@ class Canvas(QWidget):
         self.cursor_pos = self._snap(pos, e.modifiers()) if self.doc.sheet else None
         self._emit_status()
         if not self._drag:
-            if self.points or self.tool != "select":
+            if self.legend_level(pos) is not None:
+                self.setCursor(Qt.CursorShape.PointingHandCursor)
+            elif self.points or self.tool != "select":
+                if self.cursor().shape() == Qt.CursorShape.PointingHandCursor:
+                    self.setCursor(Qt.CursorShape.CrossCursor)
                 self.update()
             elif self.doc.sheet and not self._space:
                 over = any((q - pos).manhattanLength() <= 13 for _, q, _ in self._handles())
@@ -532,6 +545,7 @@ class Canvas(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._paint_selection(p, s)
         self._paint_tool(p, s)
+        self._legend = []
         if s.m_per_px:
             self._paint_legend(p, s)
         if s.attribution:
@@ -559,7 +573,7 @@ class Canvas(QWidget):
         return replace(self.opt, floor=None if self.opt.others else self.doc.floor)
 
     def _paint_legend(self, p, s):
-        """Maßstabsleiste und darüber die Farben der Qualitätsstufen, die nächste zuerst."""
+        """Maßstabsleiste und darüber die Farben der Qualitätsstufen, die nächste zuerst. Ausgeblendete behalten ihre Zeile."""
         cams = self.opt.legend and self.opt.coverage and any(
             d.show_area and catalog.get(d.type).coverage == "camera" for d in s.devices)
         rows = list(reversed(catalog.levels(self.doc.project.settings.norm))) if cams else []
@@ -576,12 +590,29 @@ class Canvas(QWidget):
         p.drawRoundedRect(QRectF(x, y, width, h), 6, 6)
         for i, lev in enumerate(rows):
             top = y + 7 + i * 18
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(lev.color))
-            p.drawRoundedRect(QRectF(x + 10, top + 3, 11, 11), 2, 2)
-            p.setPen(QColor(self.theme["text"]))
+            off = lev.px_m in self.doc.project.settings.hidden_levels
+            self._legend.append((QRectF(x, top, width, 18), lev.px_m))
+            p.setPen(QPen(QColor(lev.color), 1.4))
+            p.setBrush(Qt.BrushStyle.NoBrush if off else QColor(lev.color))
+            p.drawRoundedRect(QRectF(x + 10.5, top + 3.5, 10, 10), 2, 2)
+            p.setPen(QColor(self.theme["muted" if off else "text"]))
+            f = font(12)
+            f.setStrikeOut(off)
+            p.setFont(f)
             p.drawText(QRectF(x + 28, top, width, 18), Qt.AlignmentFlag.AlignVCenter, lev.name.split(" (")[0])
+        p.setFont(font(12))
         render.draw_scale_bar(p, x + 10, y + h - 8, 130, s.m_per_px * self.u, fg=self.theme["text"], bg=self.theme["panel"])
+
+    def legend_level(self, pos) -> float | None:
+        """Stufe der Legendenzeile unter `pos`. Während des Zeichnens gehört der Klick dem Plan."""
+        return None if self.points else next((px for r, px in self._legend if r.contains(QPointF(pos))), None)
+
+    def event(self, e):
+        if e.type() == e.Type.ToolTip:
+            on = self.legend_level(e.pos()) is not None
+            QToolTip.showText(e.globalPos(), "Klick: Zone aus- oder einblenden\nRechtsklick: alles ab dieser Zone" if on else "", self)
+            return True
+        return super().event(e)
 
     def _paint_selection(self, p, s):
         sel = self.doc.selected()

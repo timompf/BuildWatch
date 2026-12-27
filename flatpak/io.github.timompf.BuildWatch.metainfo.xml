@@ -12,6 +12,7 @@
   <launchable type="desktop-id">io.github.timompf.BuildWatch.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.0" date="2026-12-27"><description><p>Einzelne Zonen der Sichtbereiche lassen sich ausblenden, auch alles ab einer Zone. PDF, Bild und Dokumente übernehmen die Auswahl.</p></description></release>
     <release version="0.8.2" date="2026-12-27"><description><p>Katalogfilter: jedes Feld einzeln und alle zusammen zurücksetzen, Kriterien ausschließen.</p></description></release>
     <release version="0.8.1" date="2026-12-27"><description><p>Absturz bei Kameras mit mehreren Köpfen behoben. „Maßstab anlegen“ öffnet wieder das Eingabefenster.</p></description></release>
     <release version="0.8.0" date="2026-12-27"><description><p>Notizen an Geräten und frei im Plan. Ausgabe als Text im Plan oder als Nummer mit Notizliste im Anhang.</p></description></release>

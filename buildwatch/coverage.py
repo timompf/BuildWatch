@@ -48,6 +48,22 @@ class Coverage:
     near: float = 0.0
     reach: float = 0.0
     tilt: float = 0.0
+    at: object = EMPTY  # Standort in Metern
+    _without: dict = field(default_factory=dict, repr=False, compare=False)
+
+    def without(self, gone: tuple[int, ...]):
+        """Fläche und Schwenkbereich ohne die Stufen `gone`, für die Zeichnung. Zur niedrigsten Stufe zählt auch, was darunter liegt."""
+        if not gone or not self.bands:
+            return self.visible, self.swivel
+        if gone not in self._without:
+            parts = [b for i, b in enumerate(self.bands) if i not in gone]
+            area = merge(parts if 0 in gone else [*parts, self.weak])
+            swivel = self.swivel
+            if not swivel.is_empty:
+                far = 0.0 if area.is_empty else shapely.hausdorff_distance(self.at, area)
+                swivel = common(swivel, self.at.buffer(far, quad_segs=48)) if far else EMPTY
+            self._without[gone] = area, swivel
+        return self._without[gone]
 
     def at_least(self, level: int):
         return merge(self.bands[level:]) if self.bands else self.visible
@@ -222,7 +238,7 @@ def _device(sheet: Sheet, d: Device, st: Settings, clip) -> Coverage | None:
         better = merge([better, level])
     weak = minus(merge([p.weak for p in parts]), better)
     return Coverage(visible=merge([p.visible for p in parts]), bands=bands, weak=weak,
-                    near=parts[0].near, reach=parts[0].reach, tilt=parts[0].tilt)
+                    near=parts[0].near, reach=parts[0].reach, tilt=parts[0].tilt, at=parts[0].at)
 
 
 def _lit(sheet: Sheet, st: Settings):
@@ -285,7 +301,7 @@ def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | No
     if dark is not None or clip is not None:
         far = shapely.hausdorff_distance(Point(x, y), visible) if not visible.is_empty else 0.0
         reach = min(reach, float(far))
-    cov = Coverage(visible=visible, near=near, reach=reach, tilt=tilt)
+    cov = Coverage(visible=visible, near=near, reach=reach, tilt=tilt, at=Point(x, y))
     if kind == "camera":
         discs = [Point(x, y).buffer(r, quad_segs=48) if r > 0 else EMPTY for r in radii] + [EMPTY]
         cov.bands = [minus(common(visible, discs[i]), discs[i + 1]) for i in range(len(lv))]

@@ -218,7 +218,7 @@ class Page:
         cams = [d for d in part.devices if catalog.get(d.type).coverage == "camera"]
         if cams:
             section("Bildqualität nach " + catalog.NORMS[st.norm][0] if st.norm in catalog.NORMS else "Bildqualität")
-            for lev in reversed(catalog.levels(st.norm)):
+            for lev in reversed([v for v in catalog.levels(st.norm) if v.px_m not in st.hidden_levels]):
                 c = QColor(lev.color)
                 p.setPen(QPen(c, 0.8))
                 c.setAlpha(110)
@@ -226,6 +226,11 @@ class Page:
                 p.drawRect(QRectF(lx, ly + 1, 12, 9))
                 self.text(QRectF(lx + 18, ly - 0.5, side - 18, 12), f"{lev.name}, ab {num(lev.px_m, 0 if lev.px_m % 1 == 0 else 1)} px/m", 8.2)
                 ly += 13
+            if gone := catalog.hidden(st):
+                text = "Nicht gezeichnet: " + ", ".join(v.name.split(" (")[0] for v in reversed(gone)) + "."
+                h = 11 * (1 + len(text) // 62)
+                self.text(QRectF(lx, ly + 2, side, h), text, 7.5, MUTED)
+                ly += h + 2
             self.text(QRectF(lx, ly + 2, side, 22), f"Bewertet in {num(st.target_h, 2)} m Höhe, {'bei Nacht mit IR' if st.night else 'bei Tag'}.", 7.5, MUTED)
             ly += 24
         kinds = {}

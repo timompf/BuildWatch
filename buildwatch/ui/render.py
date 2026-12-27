@@ -363,28 +363,30 @@ def _obstacle(p, o, u, sel, mpp, faint=False, fill=True):
 
 
 def _coverage(p, d, cov, st, mpp, u, sel, back=False):
+    lv = catalog.levels(st.norm)
+    gone = tuple(i for i, v in enumerate(lv) if v.px_m in st.hidden_levels) if cov.bands else ()
+    visible, swivel = cov.without(gone)
     if back:
         p.setPen(_pen(QColor(34, 49, 61, 130), 1 * u))
         p.setBrush(QColor(80, 110, 140, 34))
-        p.drawPath(to_path(cov.visible, mpp))
+        p.drawPath(to_path(visible, mpp))
         return
     kind = catalog.get(d.type).coverage
-    if not cov.swivel.is_empty:
+    if not swivel.is_empty:
         p.setPen(_pen("#1D4F91", 1.2 * u, Qt.PenStyle.DashLine))
         p.setBrush(QColor(29, 79, 145, 18))
-        p.drawPath(to_path(cov.swivel, mpp))
+        p.drawPath(to_path(swivel, mpp))
     if kind == "sector":
         p.setPen(_pen("#7A3FA0", 1.2 * u))
         p.setBrush(QColor(122, 63, 160, 60))
         p.drawPath(to_path(cov.visible, mpp))
         return
-    if not cov.weak.is_empty:
+    if not cov.weak.is_empty and 0 not in gone:
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(110, 120, 128, 60))
         p.drawPath(to_path(cov.weak, mpp))
-    lv = catalog.levels(st.norm)
-    for lev, band in zip(lv, cov.bands):
-        if band.is_empty:
+    for i, (lev, band) in enumerate(zip(lv, cov.bands)):
+        if band.is_empty or i in gone:
             continue
         c = QColor(lev.color)
         p.setPen(_pen(c, 1.1 * u))
@@ -393,14 +395,16 @@ def _coverage(p, d, cov, st, mpp, u, sel, back=False):
         p.drawPath(to_path(band, mpp))
     p.setBrush(Qt.BrushStyle.NoBrush)
     p.setPen(_pen(MARK if sel else "#22313D", (2 if sel else 1) * u))
-    p.drawPath(to_path(cov.visible, mpp))
+    p.drawPath(to_path(visible, mpp))
 
 
 def level_marks(d, cov, st, mpp):
-    """Entfernung je Stufe auf der Blickachse: (Stufe, Meter, x, y) in Bildpixeln."""
+    """Entfernung je gezeichneter Stufe auf der Blickachse: (Stufe, Meter, x, y) in Bildpixeln."""
     out = []
     dx, dy = coverage.direction(d.bearing)
     for lev in catalog.levels(st.norm):
+        if lev.px_m in st.hidden_levels:
+            continue
         g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens), d.height - st.target_h)
         x, y = d.x * mpp + dx * g, d.y * mpp + dy * g
         if cov.near < g <= cov.reach + 0.01 and cov.visible.distance(Point(x, y)) < 0.4:

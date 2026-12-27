@@ -67,6 +67,26 @@ def levels(norm: str) -> list[Level]:
     return NORMS.get(norm, NORMS["iec"])[1]
 
 
+def hidden(st) -> list[Level]:
+    """Ausgeblendete Stufen der eingestellten Norm. Das betrifft nur die Zeichnung, nie die Berechnung."""
+    return [v for v in levels(st.norm) if v.px_m in st.hidden_levels]
+
+
+def hide(st, gone) -> None:
+    """Blendet genau die Stufen `gone` (px/m) der eingestellten Norm aus."""
+    st.hidden_levels = [v.px_m for v in levels(st.norm) if v.px_m in gone]
+
+
+def farther(norm: str, px_m: float) -> list[float]:
+    """Diese Stufe und alle, die weiter weg liegen."""
+    return [v.px_m for v in levels(norm) if v.px_m <= px_m]
+
+
+def closer(norm: str, px_m: float) -> list[float]:
+    """Diese Stufe und alle, die näher liegen."""
+    return [v.px_m for v in levels(norm) if v.px_m >= px_m]
+
+
 def level_for(norm: str, px_m: float) -> Level | None:
     """Höchste Stufe, die mit dieser Pixeldichte erreicht ist."""
     return next((v for v in reversed(levels(norm)) if px_m >= v.px_m * 0.999), None)
@@ -80,6 +100,7 @@ def goal_level(norm: str, px_m: float) -> Level:
 
 def change_norm(project: Project, old: str, new: str) -> None:
     """Zonen behalten ihre Anforderung in px/m: gleiche oder nächststrengere Stufe der neuen Norm."""
+    project.settings.hidden_levels = []  # die neue Norm hat andere Stufen
     was, lv = levels(old), levels(new)
     for z in (z for s in project.sheets for z in s.zones):
         z.need = z.need or was[min(z.level, len(was) - 1)].px_m

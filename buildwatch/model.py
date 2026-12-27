@@ -319,6 +319,7 @@ class Settings(_Base):
     night: bool = False
     retention_days: float = 3.0
     cable_reserve: float = 10.0  # %
+    hidden_levels: list = field(default_factory=list)  # nicht gezeichnete Qualitätsstufen, als px/m
 
 
 @dataclass
