@@ -7,6 +7,7 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/c
 # Ohne feste Ablage legt avdmanager das Gerät unter ~/.config an und der Emulator sucht es unter ~/.android
 export ANDROID_AVD_HOME=$PWD/app/android/build/avd
 mkdir -p pruefung "$ANDROID_AVD_HOME"
+for h in $(cat app/web/netz.txt); do ( o=$(timeout 10 openssl s_client -connect "$h:443" -servername "$h" -showcerts </dev/null 2>&1 | grep -E "^ *[0-9]? ?[si]:|Verify return|errno|refused|NotAfter|Protocol" | sort -u | tr '\n' '|'); echo "TLS $h: $o" ) & done; wait # vorübergehend
 echo no | avdmanager create avd -f -n vorort -k "system-images;android-35;google_apis;x86_64" -d pixel_6 >/dev/null
 emulator -avd vorort -no-window -no-audio -no-snapshot -no-boot-anim -dns-server 8.8.8.8,1.1.1.1 -gpu swiftshader_indirect >pruefung/emulator.txt 2>&1 &
 trap 'tail -5 pruefung/emulator.txt; timeout 20 adb logcat -d >pruefung/logcat.txt || true; timeout 20 adb emu kill || true' EXIT

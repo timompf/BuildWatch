@@ -234,6 +234,6 @@ export function karte(anschrift) {
         schluss({ blatt, daten, anschrift: ort, ohne });
       } catch { sag("Der Ausschnitt lässt sich nicht speichern."); } finally { wurzel.inert = false; nehmen.disabled = false; delete info.dataset.fest; }
     }
-    if (anschrift) finden(); else suche.focus();
+    if (anschrift) finden();
   });
 }
