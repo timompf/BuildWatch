@@ -428,7 +428,7 @@ class Canvas(QWidget):
         if not self._drag:
             return
         kind, start, _ = self._drag
-        rack = self._drop_rack(e.position())
+        rack = self._target  # der Schrank, der zuletzt hervorgehoben war
         self._drag = self._target = None
         self._moving = False
         if kind == "pan":

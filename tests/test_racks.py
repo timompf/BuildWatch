@@ -127,7 +127,8 @@ def test_drag_onto_the_rack_and_back_with_undo(win, qtbot):  # noqa: F811
     qtbot.mouseMove(win.canvas, at(830, 600))
     qtbot.mouseMove(win.canvas, at(801, 601))
     assert win.canvas._target is ns
-    qtbot.mouseRelease(win.canvas, left, Qt.KeyboardModifier.NoModifier, at(801, 601))
+    # Windows meldet das Loslassen mitunter an anderer Stelle. Es gilt der hervorgehobene Schrank
+    qtbot.mouseRelease(win.canvas, left, Qt.KeyboardModifier.NoModifier, at(700, 500))
     assert sw.rack == ns.id and not render._shown(sw, win.canvas.opt)
     assert win.canvas._hit(win.canvas.to_win(800, 600)) is ns
     w = named(win, "Schrank", Combo)
