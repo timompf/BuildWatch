@@ -126,6 +126,12 @@ def _glyph(p: QPainter, icon: str, bearing: float) -> None:
         p.drawRoundedRect(R(-8.5, -4.5, 17, 9), 1, 1)
         for x in (-4.5, 0, 4.5):
             p.drawRect(R(x - 1, -1, 2, 2))
+    elif icon == "sign":
+        p.drawRoundedRect(R(-8, -8, 16, 16), 2, 2)
+        p.setBrush(white)
+        p.drawRoundedRect(R(-5, -3.5, 6.5, 5), 1, 1)
+        p.drawPolygon(_poly((2.5, -1), (5, -3), (5, 1)))
+        p.drawLine(QPointF(-4, 5), QPointF(4, 5))
     elif icon == "lamp":
         p.drawEllipse(QPointF(0, 0), 3.5, 3.5)
         for a in range(8):

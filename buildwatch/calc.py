@@ -5,7 +5,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import catalog, hardware, optics
+from . import catalog, hardware, optics, signs
 from .model import Cable, Device, Project, Sheet
 
 # Bit je Pixel und Bild, Richtwerte für bewegte Szenen am Tag. H.265 bei 4 MP und 15 B/s: rund 3 Mbit/s.
@@ -252,6 +252,8 @@ def bom(p: Project) -> list[Item]:
     for d in p.devices():
         if d.type == "lamp":  # vorhandene Beleuchtung wird nicht beschafft
             continue
+        if d.type == "sign" and signs.who(p) != "Errichter":  # beschafft der Betreiber
+            continue
         add(d.product or catalog.get(d.type).label, catalog.get(d.type).label, 1, "Stück", d.price, d.name)
         for a in d.accessories:
             add(a, hardware.accessory_kind(a), 1, "Stück", _price(p, a), d.name)
@@ -328,8 +330,10 @@ def check(p: Project) -> list[Issue]:
                     add(f"{d.name}: in {_num(d.goal_dist)} m nur {px:.0f} px/m, gefordert sind {_num(d.goal)} px/m", d, True)
             else:
                 add(f"{d.name}: Abstand zum Ziel fehlt, die Zielstufe ist nicht prüfbar", d)
-            if retention(p, d) > 3 and not d.retention_reason.strip():
-                add(f"{d.name}: Speicherdauer über 72 Stunden ohne Begründung", d, True)
+            if retention(p, d) > signs.limit_days(p) and not d.retention_reason.strip():
+                add(f"{d.name}: Speicherdauer über {days_text(signs.limit_days(p))} ohne Begründung", d, True)
+            if d.purpose.strip().lower().rstrip(".") in signs.VAGE:
+                add(f"{d.name}: Zweck „{d.purpose.strip()}“ ist zu allgemein für Hinweisschild und Nachweis", d)
             if d.audio:
                 add(f"{d.name}: Tonaufnahme ist eingeschaltet. In aller Regel unzulässig (§ 201 StGB)", d, True)
             if has_sw and not d.switch and d.poe_w:
@@ -347,6 +351,9 @@ def check(p: Project) -> list[Issue]:
                 add(f"{c.name}: {_num(n)} m, höchstens {limit:.0f} m", must=True)
             if not (c.start and c.end):
                 add(f"{c.name}: Start oder Ziel fehlt")
+    if any(catalog.is_camera(d) for d in p.devices()):
+        for t, must in signs.problems(p):
+            add(t, must=must)
     for d in p.devices():
         if d.type in ("switch", "nvr"):
             for t in switch_load(p, d).problems:

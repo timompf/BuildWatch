@@ -1,7 +1,7 @@
 """Inhalte, die sich aus der Planung ergeben. Niemand trägt sie im Dokument noch einmal ein."""
 from __future__ import annotations
 
-from .. import calc, catalog, hardware, products
+from .. import calc, catalog, hardware, products, signs
 from ..calc import _num, days_text
 from ..model import Device
 from .engine import BOX, Card, Context, Heading, Images, Pairs, Plan, Table, Text
@@ -32,6 +32,13 @@ def missing(book, key: str, run: str = "") -> list[tuple[str, str]]:
         return [(f"{n} Arbeiten ohne Ergebnis", "")] if n else []
     if k == "unterlagen":
         return []
+    if k == "schildpflicht" and signs.duty(book.p) and signs.who(book.p) == signs.WER[2]:
+        return [("Ein Schild ist vorgeschrieben, vorgesehen ist keines", "")]
+    if k in ("schildpflicht", "schild_aufgabe", "rahmen"):
+        return []  # fehlt nur die Nutzung, und die steht schon als eigene Angabe da
+    if k == "schild_orte":
+        got = signs.signs(book.p)
+        return [(f"{d.name}: Standort fehlt", d.id) for d in got if not d.mount.strip()] or ([] if got else [("Noch kein Hinweisschild im Plan", "")])
     return [] if blocks(book, key, Context(run=run)) else [("Angabe fehlt", "")]
 
 
@@ -40,8 +47,8 @@ _PER_CAMERA = {
     "zwecke": (("Zweck", lambda b, d: d.purpose.strip()),),
     "standorte": (("Montageort", lambda b, d: d.mount.strip()), ("Lichtverhältnisse", lambda b, d: d.light.strip())),
     "interessen": (("Zweck", lambda b, d: d.purpose.strip()), ("Anlass", lambda b, d: d.interest.strip())),
-    "aufzeichnung": (("Begründung für über 72 Stunden", lambda b, d: calc.retention(b.p, d) <= 3 or d.retention_reason.strip()),),
-    "fristen": (("Begründung für über 72 Stunden", lambda b, d: calc.retention(b.p, d) <= 3 or d.retention_reason.strip()),),
+    "aufzeichnung": (("Begründung der Speicherdauer", lambda b, d: calc.retention(b.p, d) <= signs.limit_days(b.p) or d.retention_reason.strip()),),
+    "fristen": (("Begründung der Speicherdauer", lambda b, d: calc.retention(b.p, d) <= signs.limit_days(b.p) or d.retention_reason.strip()),),
     "dauer": (), "geraete": (), "vds": (),
 }
 
@@ -307,7 +314,9 @@ def tests(book) -> list[Test]:
     s("kennwort", "Kennwörter", "Kein Werkszugang mehr aktiv")
     if terms:
         s("export", "Export einer Aufnahme", "Auf fremdem Rechner abspielbar")
-    s("hinweis", "Hinweisschilder", "Vor Betreten des Bereichs lesbar")
+    if signs.planned(p):
+        s("hinweis", "Hinweisschilder", "Vor Betreten des Bereichs lesbar, Angaben zutreffend"
+          + (". Aufgabe des Betreibers" if signs.who(p) == "Betreiber" else ""), signs.duty(p) is not False)
     s("anlauf", "Wiederanlauf nach Stromausfall", "Selbsttätig, ohne Verlust alter Aufnahmen")
     for u in p.devices():
         if u.type == "ups":
@@ -356,7 +365,7 @@ def _tests(group):
 def handover_docs(book) -> list[str]:
     from .engine import bundle_members
     return [k for k in bundle_members(book) if k != "uebergabe" and (not BY_KEY[k].multi or book.runs(BY_KEY[k]))] \
-        + [d.key for d in DOCUMENTS if d.alone]
+        + [d.key for d in DOCUMENTS if d.alone and signs.planned(book.p)]
 
 
 def _papers(book, ctx):
@@ -374,6 +383,55 @@ def _service(book, ctx):
     rows = [[str(r["aufgabe"]), RESULT.get(_dict(got.get(r["aufgabe"])).get("r", ""), ""), str(_dict(got.get(r["aufgabe"])).get("n", ""))]
             for r in plan_tasks(book)]
     return [Table(["Arbeit", "Ergebnis", "Bemerkung"], rows, [56, 14, 30])] if rows else []
+
+
+# --- Hinweisschild ---
+def _duty(book, ctx):
+    p, d = book.p, signs.duty(book.p)
+    if d is None:
+        return [Pairs([("Art der Nutzung", ""), ("Hinweisschild vorgeschrieben", "")])]
+    return [Pairs([("Art der Nutzung", signs.use(p)), *([("Bundesland", signs.land(p))] if signs.land(p) else []),
+                   ("Hinweisschild vorgeschrieben", "Ja" if d else "Nein, aber ratsam"), ("Grund", signs.reason(p))])]
+
+
+def _sign_task(book, ctx):
+    p, w = book.p, signs.who(book.p)
+    if w == signs.WER[2]:
+        return [Pairs([("Aufgabe", "Es ist kein Hinweisschild vereinbart."), ("Grund", signs.reason(p))])]
+    after = "Der Betreiber hält Schild und Informationsblatt lesbar und aktuell. Er bleibt nach DSGVO verantwortlich."
+    if w == "Errichter":
+        return [Pairs([("Aufgabe", "Der Errichter liefert die Hinweisschilder und bringt sie an."), ("Danach", after)])]
+    return [Pairs([("Aufgabe", "Der Errichter übergibt die Aufgabe an den Betreiber. Der Betreiber beschafft die Hinweisschilder, bringt sie vor dem überwachten "
+                               "Bereich an und legt das Informationsblatt aus."),
+                   ("Schild vorgeschrieben", {True: "Ja. ", False: "Nein, aber ratsam. "}.get(signs.duty(p), "") + signs.reason(p)),
+                   *([("Vor dem Betrieb", "Die Kameras nehmen erst auf, wenn die Schilder hängen.")] if signs.duty(p) is not False else []), ("Danach", after)]),
+            Text("Mit der Unterschrift unter diesem Protokoll übernimmt der Betreiber diese Aufgabe.")]
+
+
+def _sign_places(book, ctx):
+    sheet = {d.id: s.name for s in book.p.sheets for d in s.devices}
+    rows = [[d.name, sheet[d.id], d.mount, f"{_num(d.height, 2)} m"] for d in signs.signs(book.p)]
+    return [Table(["Schild", "Plan", "Standort", "Höhe"], rows or [[""] * 4 for _ in range(2)], [12, 26, 50, 12])]
+
+
+def _sign_rules(book, ctx):
+    return [Pairs(signs.rules(book.p))]
+
+
+def _sign_limits(book, ctx):
+    rows = signs.limits(book.p)
+    return [Pairs(rows)] if rows else []
+
+
+def _sign_sources(book, ctx):
+    return [Text(f"Quellen geprüft am {signs.STAND}. Arbeitshilfe, keine Rechtsberatung.", muted=True),
+            Table(["Quelle", "Fundstelle"], [list(r) for r in signs.sources(book.p)], [47, 53])]
+
+
+def _frame(book, ctx):
+    u = signs.use(book.p)
+    text = {signs.AMT: "Öffentlich", signs.EIGEN: "Persönlich oder familiär"}.get(u, "Nicht öffentlich") if u else str(book.values.get("vds.rahmen", "") or "")
+    return [Pairs([("Rechtsrahmen", text)])]
 
 
 # --- Datenschutz ---
@@ -558,5 +616,6 @@ _BLOCKS = {
     "stueckliste": _bom, "pruef_kameras": _tests("pruef_kameras"), "pruef_system": _tests("pruef_system"), "pruef_kabel": _tests("pruef_kabel"),
     "unterlagen": _papers, "wartung": _service, "interessen": _interests, "privat": _private, "zwecke": _purposes, "fristen": _terms,
     "dauer": _duration, "rechte": _rights, "dsfa": _dsfa, "vds": _vds, "montage": _mounting, "preise": _priced, "summe": _sum,
-    "varianten": _variants, "offen": _open,
+    "varianten": _variants, "offen": _open, "schildpflicht": _duty, "schild_aufgabe": _sign_task, "schild_orte": _sign_places,
+    "schild_regeln": _sign_rules, "schild_grenzen": _sign_limits, "schild_quellen": _sign_sources, "rahmen": _frame,
 }

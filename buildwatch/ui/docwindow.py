@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDateEdit, QDialog, QDia
                                QInputDialog, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QScrollArea,
                                QSplitter, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
+from .. import signs
 from ..docs import auto, engine
 from ..docs.engine import Book, Context
 from ..docs.forms import BY_KEY, DOCUMENTS, Document, F, Section
@@ -22,7 +23,7 @@ WHOLE = "gesamt"
 GROUPS = ("Kundendokumentation", "Protokolle", "Datenschutz")
 RESULTS = (("", "Offen"), ("ok", "In Ordnung"), ("nok", "Mangel"), ("na", "Entfällt"))
 SHORT = {"uebergabe": "Übergabe und Abnahme", "verzeichnis": "Verarbeitungsverzeichnis", "dsfa": "Folgenabschätzung prüfen",
-         "infoblatt": "Informationsblatt", "anlagenbeschreibung": "Anlagenbeschreibung"}
+         "infoblatt": "Informationsblatt", "merkblatt": "Merkblatt Hinweisschild", "anlagenbeschreibung": "Anlagenbeschreibung"}
 ANSWERS = (("", "Offen"), ("ja", "Ja"), ("nein", "Nein"), ("na", "Entfällt"))
 KINDS = (("text", "Kurzer Text"), ("long", "Langer Text"), ("date", "Datum"), ("choice", "Ja oder Nein"))
 Item = Qt.ItemDataRole.UserRole
@@ -489,7 +490,7 @@ class DocWindow(QWidget):
             for d in DOCUMENTS:
                 if d.group == g:
                     n = sum(len(book.missing(d, r)) for r in book.runs(d)) if d.multi else len(book.missing(d))
-                    add(d.key, SHORT.get(d.key, d.title), 0 if d.optional and not self._touched(d) else n)
+                    add(d.key, SHORT.get(d.key, d.title), 0 if d.optional and not self._touched(d) or d.alone and not signs.planned(book.p) else n)
         self.list.blockSignals(False)
 
     def _touched(self, d: Document) -> bool:
@@ -544,7 +545,7 @@ class DocWindow(QWidget):
                 c.setChecked(d.key in members)
                 c.toggled.connect(lambda on, k=d.key: toggle(k, on))
                 self.box.addWidget(c)
-        self.box.addWidget(label("Hinweisschild und Informationsblatt sind Aushänge und werden einzeln ausgegeben. "
+        self.box.addWidget(label("Hinweisschild, Informationsblatt und Merkblatt werden einzeln ausgegeben. "
                                  "Interne Unterlagen mit Preisen kommen nie in diese Datei.", "muted", True))
 
     def _form(self, d: Document):

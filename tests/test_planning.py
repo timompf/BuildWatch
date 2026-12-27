@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from buildwatch import calc, catalog, coverage, hardware, products, store
+from buildwatch import calc, catalog, coverage, hardware, products, store, signs
 from buildwatch.model import Cable, Obstacle, Photo, Project, Revision, Sheet, Variant, Zone
 
 
@@ -169,7 +169,8 @@ def test_check_names_missing_duties_and_clears():
     p, s = project()
     d = add(s, "cam_bullet", name="K01", bearing=0.0)
     must = [i.text for i in calc.check(p) if i.must]
-    assert len(must) == 3 and all(t.startswith("K01") for t in must)
+    assert len(must) == 4 and sum(t.startswith("K01") for t in must) == 3
+    p.docs["werte"] = {"schild.nutzung": signs.FIRMA}
     d.purpose, d.area, d.goal, d.goal_dist = "Einbruch", "Hof", 125, 8
     assert not [i for i in calc.check(p) if i.must]
     d.goal_dist = 40

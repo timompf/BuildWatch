@@ -10,8 +10,10 @@ from PySide6.QtGui import QIcon, QImage, QImageReader, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
                                QListWidgetItem, QMenu, QMessageBox, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import calc, catalog, hardware, importer, products
+from .. import calc, catalog, hardware, importer, products, signs
 from ..calc import _num, days_text
+from ..docs.engine import Book
+from ..docs.forms import LAENDER
 from ..model import Device, Photo, Revision
 from .widgets import button, label
 
@@ -73,12 +75,40 @@ def recording(i, box: QVBoxLayout, sel: list[Device]):
     f = i._form(sel)
     f.choice("Betrieb", "rec_mode", list(catalog.REC_MODES.items()))
     days = f.number("Speicherdauer", "retention_days", 0, 365, 1, 1, "Tage", empty="wie Projekt")
-    f.text("Begründung", "retention_reason", tip="Nötig über 72 Stunden")
+    f.text("Begründung", "retention_reason", tip=f"Nötig über {days_text(signs.limit_days(p))}")
     f.check("Tonaufnahme", "audio", tip="In aller Regel unzulässig (§ 201 StGB)")
     box.addLayout(f)
     i._refresh.append(lambda: days.setSpecialValueText(f"Projekt, {days_text(p.settings.retention_days)}"))
-    box.addWidget(_result(i, lambda: ("Über 72 Stunden braucht eine Begründung.", False) if calc.retention(p, d) > 3 and not d.retention_reason.strip()
+    box.addWidget(_result(i, lambda: (f"Über {days_text(signs.limit_days(p))} braucht eine Begründung.", False) if calc.retention(p, d) > signs.limit_days(p) and not d.retention_reason.strip()
                           else ("Tonaufnahme ist in aller Regel unzulässig.", False) if d.audio else (f"Bedarf {_num(calc.storage_tb(p, d), 2)} TB", True)))
+
+
+class _Values:
+    """Macht die Angaben zum Schild für ein Formular zugänglich. Lesen ändert das Projekt nicht."""
+
+    def __init__(self, project):
+        object.__setattr__(self, "project", project)
+
+    def __getattr__(self, key):
+        return {"schild.nutzung": signs.use, "ds.land": signs.land, "schild.wer": signs.who}[key](self.project)
+
+    def __setattr__(self, key, value):
+        Book(self.project).values[key] = value
+
+
+def sign(i):
+    """Pflicht und Zuständigkeit für das Hinweisschild, gilt für das ganze Projekt."""
+    p = i.doc.project
+    box = i._fold("Hinweisschild", lambda: {None: "Pflicht offen", True: "Pflicht", False: "freiwillig"}[signs.duty(p)] + f", {signs.who(p)}")
+    f = i._form([_Values(p)])
+    pick = lambda options: [("", "Bitte wählen")] + [(o, o) for o in options]
+    f.choice("Nutzung", "schild.nutzung", pick(signs.NUTZUNG), tip="Entscheidet, ob ein Schild vorgeschrieben ist")
+    f.choice("Bundesland", "ds.land", pick(LAENDER), tip="Bestimmt Aufsichtsbehörde und übliche Speicherdauer")
+    f.choice("Übernimmt", "schild.wer", [(o, o) for o in signs.WER], tip="Betreiber: Der Errichter übergibt ihm die Aufgabe im Übergabeprotokoll")
+    box.addLayout(f)
+    box.addWidget(_result(i, lambda: ("Nutzung wählen, dann steht hier, ob ein Schild vorgeschrieben ist.", True) if signs.duty(p) is None
+                          else ("Ein Schild ist vorgeschrieben.", False) if signs.duty(p) and signs.who(p) == signs.WER[2]
+                          else (("Vorgeschrieben. " if signs.duty(p) else "Nicht vorgeschrieben. ") + signs.reason(p), True)))
 
 
 def lpr(i, sel):
@@ -103,7 +133,7 @@ def lpr(i, sel):
 
 def connection(i, sel, camera: bool):
     d, p = sel[0], i.doc.project
-    if d.type in ("rack", "patch", "lamp"):
+    if d.type in ("rack", "patch", "lamp", "sign"):
         return
     names = {x.id: x.name for x in p.devices()}
 

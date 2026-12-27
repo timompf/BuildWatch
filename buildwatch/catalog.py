@@ -99,6 +99,7 @@ _T = [
     DeviceType("cam_door", "Türstation mit Kamera", "video", "TS", "door", "camera",
                {"res_w": 1920, "res_h": 1080, "height": 1.4, "tilt": 0.0, "tilt_auto": False,
                 "hfov": 104.0, "focal": 2.2, "ir_m": 5.0, "poe_w": 7.0}),
+    DeviceType("sign", "Hinweisschild", "video", "HS", "sign", defaults={"height": 1.6}),
     DeviceType("nvr", "Rekorder (NVR)", "net", "NVR", "nvr", defaults={"height": 1.0, "channels": 16, "disks": 1, "disk_tb": 8.0, "mains_w": 40.0}),
     DeviceType("switch", "PoE-Switch", "net", "SW", "switch",
                defaults={"height": 1.0, "poe_budget": 120.0, "ports": 8, "mains_w": 15.0}),

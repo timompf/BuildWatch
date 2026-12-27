@@ -150,9 +150,10 @@ class Inspector(QScrollArea):
         box = self._fold("Speicher und Kabel", lambda: f"{num(st.retention_days, 0 if st.retention_days % 1 == 0 else 1)} Tage, {st.cable_reserve:.0f} %")
         f = self._form([st])
         f.number("Speicherdauer", "retention_days", 0.5, 365, 1, 1, "Tage",
-                 tip="Die deutschen Datenschutzbehörden gehen meist von höchstens 72 Stunden aus.")
+                 tip="Übliche Obergrenze der Datenschutzbehörden: 72 Stunden, in Niedersachsen 48 Stunden")
         f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
         box.addLayout(f)
+        details.sign(self)
         box = self._fold("Projekt", lambda: p.name, True)
         f = self._form([p])
         f.text("Name", "name")
@@ -180,6 +181,8 @@ class Inspector(QScrollArea):
         camera = same and t.coverage == "camera"
         if not camera:
             f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
+        if d.type == "sign":
+            f.text("Standort", "mount", tip="z. B. „Zaun neben dem Haupttor“. Vor dem überwachten Bereich, etwa in Augenhöhe")
         self.box.addLayout(f)
         if camera:
             self._camera(sel)
@@ -195,13 +198,17 @@ class Inspector(QScrollArea):
             details.hardware_box(self, sel)
         if same:
             details.connection(self, sel, camera)
-            details.identity(self, sel)
+            if d.type != "sign":
+                details.identity(self, sel)
             if len(sel) == 1:
                 details.photos(self, d)
-        box = self._fold("Technik und Kosten", lambda: f"{num(d.poe_w, 0 if d.poe_w % 1 == 0 else 1)} W" + (f", {num(d.price, 2)} €" if d.price else ""), not camera)
+        powered = d.type != "sign"
+        box = self._fold("Technik und Kosten" if powered else "Kosten", lambda: ", ".join(t for t in (
+            f"{num(d.poe_w, 0 if d.poe_w % 1 == 0 else 1)} W" if powered else "", f"{num(d.price, 2)} €" if d.price else "") if t) or "offen", not camera)
         f = self._form(sel)
-        f.number("Leistung (PoE)", "poe_w", 0, 200, 1, 1, "W")
-        if not camera:
+        if powered:
+            f.number("Leistung (PoE)", "poe_w", 0, 200, 1, 1, "W")
+        if powered and not camera:
             f.number("Leistung am Netz", "mains_w", 0, 5000, 5, 0, "W", tip="Ohne die Geräte, die über PoE versorgt werden")
         f.number("Preis", "price", 0, 99999, 10, 2, "€")
         f.long_text("Notiz", "note")

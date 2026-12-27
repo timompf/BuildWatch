@@ -1116,4 +1116,5 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Kabel</b><br>Beim ersten Gerät beginnen, beim letzten enden. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu.
 <p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.
+<p><b>Hinweisschild</b><br>Ohne Auswahl zeigt die rechte Seite „Hinweisschild“: Nutzung und Bundesland wählen, dann steht dort, ob ein Schild vorgeschrieben ist. „Übernimmt: Betreiber“ übergibt die Aufgabe im Übergabeprotokoll. Das Gerät „Hinweisschild“ markiert die Standorte im Plan.
 <p><b>Verdeckung</b><br>Wände, Hecken und Gebäude werfen Sichtschatten nach ihrer Höhe. Glas ist am Tag durchsichtig und sperrt nachts, weil es das IR-Licht spiegelt."""

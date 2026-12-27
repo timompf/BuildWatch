@@ -23,6 +23,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 ## Dokumente
 
+- Regeln, Nutzungsarten und Quellen zum Hinweisschild: `buildwatch/signs.py`, mit Prüfdatum `STAND`. Bei neuen Vorgaben der Aufsicht dort ändern.
 - Aufbau aller Dokumente: `buildwatch/docs/forms.py`. `must=True` steht immer im Dokument und lässt sich nicht abwählen.
 - Inhalte aus der Planung: `buildwatch/docs/auto.py`. Zusammenstellung ohne Wiederholungen: `docs/engine.py`. Seiten: `ui/pages.py`. Fenster: `ui/docwindow.py`.
 - Gleiche Schlüssel sind dieselbe Angabe. Sie wird einmal eingegeben und in der Gesamtdokumentation einmal gedruckt.

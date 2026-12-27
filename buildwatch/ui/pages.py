@@ -173,6 +173,8 @@ class Layout:
         follow = 0 if nxt is None else 60 if isinstance(nxt, (Table, Card)) else 30
         if isinstance(nxt, Images):
             follow = 190
+        if isinstance(nxt, Pairs) and nxt.rows:  # so viel braucht die erste Zeile, sonst bliebe die Überschrift allein
+            follow = max(follow, 13 * min(max(len(wrap(nxt.rows[0][1], 9.5, self.width - 150)), 1), 3) + 18)
         follow = max(follow, keep)
         first = self.y < TOP + 90
         self.y += 0 if first and b.level == 2 else 10 if b.level == 2 else 5

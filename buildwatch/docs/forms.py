@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from ..signs import EIGEN, NUTZUNG, WER
+
 
 @dataclass(frozen=True)
 class F:
@@ -112,6 +114,16 @@ EMPFAENGER = Section("empfaenger", "Empfänger und Übermittlung", (
     F("ds.auftrag", "Auftragsverarbeiter", "long", help="Dienstleister mit Vertrag nach Art. 28 DSGVO"),
 ))
 
+# Hinweisschild: Pflicht und Zuständigkeit gelten im ganzen Projekt, die Angaben erscheinen in mehreren Protokollen
+_schild = lambda v: v.get("schild.nutzung") != EIGEN or v.get("schild.wer") != WER[2]
+_haengt = lambda v: _schild(v) and v.get("schild.stand") == "Angebracht"
+_offen = lambda v: _schild(v) and v.get("schild.stand") != "Angebracht"
+_nutzung = F("schild.nutzung", "Art der Nutzung", "choice", must=True, quiet=True, options=NUTZUNG, help="Entscheidet, ob ein Schild vorgeschrieben ist")
+_land = F("ds.land", "Bundesland", "choice", must=True, quiet=True, options=tuple(LAENDER), help="Bestimmt Aufsichtsbehörde und übliche Speicherdauer")
+_wer = dict(key="schild.wer", label="Schild übernimmt", kind="choice", must=True, options=WER, default=WER[0],
+            help="Betreiber: Der Errichter übergibt ihm die Aufgabe im Übergabeprotokoll")
+_orte = F("auto.schild_orte", "Standorte der Schilder", "auto", must=True, when=_schild)
+
 # Prüfpunkte der Begehung
 BEGEHUNG = (
     ("strom", "Stromversorgung am Technikstandort", True), ("netz", "Netzwerk und Internetanschluss", True),
@@ -149,7 +161,8 @@ WARTUNG_STD = [
     {"aufgabe": "Uhrzeit, Benutzerkonten und Zugriffsprotokoll prüfen", "intervall": "Halbjährlich", "wer": "Betreiber"},
     {"aufgabe": "Firmware und Sicherheitsupdates einspielen", "intervall": "Halbjährlich", "wer": "Errichter"},
     {"aufgabe": "Festplattenzustand, USV und Wiederanlauf nach Stromausfall prüfen", "intervall": "Jährlich", "wer": "Errichter"},
-    {"aufgabe": "Zweck, Erforderlichkeit und Hinweisschilder prüfen", "intervall": "Jährlich", "wer": "Betreiber"},
+    {"aufgabe": "Hinweisschilder: vorhanden, lesbar, Angaben aktuell", "intervall": "Halbjährlich", "wer": "Betreiber"},
+    {"aufgabe": "Zweck und Erforderlichkeit der Überwachung prüfen", "intervall": "Jährlich", "wer": "Betreiber"},
 ]
 INTERVALLE = ("Monatlich", "Vierteljährlich", "Halbjährlich", "Jährlich", "Alle 2 Jahre", "Bei Bedarf")
 TEILNEHMER = (("name", "Name", 30, ()), ("funktion", "Firma, Funktion", 40, ()))
@@ -223,6 +236,7 @@ DOCUMENTS: tuple[Document, ...] = (
         )),
         Section("standorte", "Kamerastandorte", (F("auto.standorte", "Kamerastandorte", "auto", must=True),)),
         Section("oertlich", "Örtliche Bedingungen", (F("begehung.punkte", "Prüfpunkte", "checks", must=True, options=BEGEHUNG),)),
+        Section("hinweisschild", "Hinweisschild", (_nutzung, _land, F("auto.schildpflicht", "Pflicht", "auto", must=True), F(**_wer), _orte)),
         Section("fotos", "Fotos", (F("auto.fotos", "Fotos", "auto"),)),
         Section("offen", "Offene Punkte", (F("begehung.offen", "Offene Punkte", "table", cols=MAENGEL), F("begehung.bemerkung", "Bemerkungen", "long"))),
         Section("unterschrift", "Unterschriften", (F("begehung.sign", "Unterschriften", "sign", options=("Betreiber", "Errichter")),)),
@@ -263,11 +277,19 @@ DOCUMENTS: tuple[Document, ...] = (
             F("auto.unterlagen", "Unterlagen", "auto", must=True),
             F("uebergabe.sachen", "Außerdem übergeben", "checks", options=(
                 ("zugang", "Zugangsdaten, persönlich und getrennt von dieser Dokumentation", True), ("anleitung", "Bedienungsanleitungen", True),
-                ("schilder", "Hinweisschilder angebracht", True), ("schluessel", "Schlüssel für Schrank und Gehäuse", False),
+                ("schluessel", "Schlüssel für Schrank und Gehäuse", False),
                 ("konfig", "Sicherung der Konfiguration", False), ("ersatz", "Ersatzteile und Zubehör", False))),
         )),
         Section("einweisung", "Einweisung", (F("uebergabe.einweisung", "Eingewiesene Personen", "table", must=True, cols=(
             ("name", "Name", 26, ()), ("funktion", "Funktion", 22, ()), ("themen", "Inhalt", 32, ()), ("sign", "Unterschrift", 20, ("",)))),)),
+        Section("schilduebergabe", "Hinweisschild", (
+            _nutzung, _land, F(**_wer, quiet=True), F("auto.schild_aufgabe", "Aufgabe", "auto", must=True), _orte,
+            F("schild.stand", "Stand bei Übergabe", "choice", must=True, options=("Angebracht", "Noch nicht angebracht"), when=_schild),
+            F("schild.datum", "Angebracht am", "date", must=True, when=_haengt),
+            F("schild.frist", "Anzubringen bis", "date", must=True, when=_offen),
+            F("schild.person", "Zuständige Person beim Betreiber", when=lambda v: v.get("schild.wer") == "Betreiber"),
+            F("schild.bemerkung", "Bemerkung zum Schild", "long"),
+        )),
         Section("abnahme", "Abnahme", (
             F("uebergabe.abnahme", "Ergebnis", "choice", must=True, options=("Abgenommen", "Abgenommen unter Vorbehalt", "Abnahme verweigert")),
             F("uebergabe.vorbehalt", "Vorbehalte oder Gründe", "long", must=True, when=lambda v: v.get("uebergabe.abnahme") not in (None, "", "Abgenommen")),
@@ -332,7 +354,7 @@ DOCUMENTS: tuple[Document, ...] = (
         Section("dsfa_ergebnis", "Ergebnis", (F("auto.dsfa", "Auswertung", "auto", must=True), F("ds.dsfa_grund", "Begründung", "long", must=True),
                                               F("ds.dsfa_sign", "Unterschrift", "sign", options=("Betreiber",)))),
     )),
-    Document("schild", "Hinweisschild", "Datenschutz", alone=True, basis="Art. 13 DSGVO, Muster der Datenschutzkonferenz", sections=(
+    Document("schild", "Hinweisschild", "Datenschutz", alone=True, basis="Art. 13 DSGVO, Muster der Datenschutzkonferenz. Mindestens DIN A4, in Augenhöhe, vor dem überwachten Bereich", sections=(
         BETREIBER, DSB,
         Section("schild_zweck", "Zweck und Rechtsgrundlage", (F("auto.zwecke", "Zwecke", "auto", must=True),
                                                               F("ds.rechtsgrundlage", "Rechtsgrundlage", "choice", must=True, options=BASES, default=BASES[0]),
@@ -340,7 +362,7 @@ DOCUMENTS: tuple[Document, ...] = (
         Section("schild_dauer", "Speicherdauer", (F("auto.dauer", "Speicherdauer", "auto", must=True),)),
         Section("schild_info", "Weitere Informationen", (F("ds.info_ort", "Vollständige Informationen erhalten Sie", must=True, help="z. B. am Empfang oder unter einer Internetadresse"),)),
     )),
-    Document("infoblatt", "Informationsblatt zur Videoüberwachung", "Datenschutz", alone=True, basis="Art. 13 DSGVO", sections=(
+    Document("infoblatt", "Informationsblatt zur Videoüberwachung", "Datenschutz", alone=True, basis="Art. 13 DSGVO. Vor Ort zugänglich, als Aushang mindestens DIN A3", sections=(
         BETREIBER, DSB,
         Section("info_zweck", "Zwecke und Rechtsgrundlage", (F("auto.zwecke", "Zwecke", "auto", must=True),
                                                              F("ds.rechtsgrundlage", "Rechtsgrundlage", "choice", must=True, options=BASES, default=BASES[0]),
@@ -350,6 +372,12 @@ DOCUMENTS: tuple[Document, ...] = (
         Section("rechte", "Ihre Rechte", (F("auto.rechte", "Ihre Rechte", "auto", must=True),
                                           F("ds.land", "Bundesland der Aufsichtsbehörde", "choice", must=True, options=tuple(LAENDER)))),
     )),
+    Document("merkblatt", "Merkblatt zum Hinweisschild", "Datenschutz", alone=True, basis="Regeln zum Schild mit Quellen, passend zu Nutzung und Bundesland", sections=(
+        Section("m_pflicht", "Pflicht", (_nutzung, _land, F("auto.schildpflicht", "Pflicht", "auto", must=True))),
+        Section("m_regeln", "Regeln", (F("auto.schild_regeln", "Regeln", "auto", must=True),)),
+        Section("m_grenzen", "Besonderheiten dieser Nutzung", (F("auto.schild_grenzen", "Besonderheiten", "auto"),)),
+        Section("m_quellen", "Quellen", (F("auto.schild_quellen", "Quellen", "auto", must=True),)),
+    )),
     Document("anlagenbeschreibung", "Anlagenbeschreibung für Versicherer und Polizei", "Kundendokumentation", optional=True,
              basis="Angaben für das Formblatt VdS 3426. Ersetzt das Formblatt nicht", sections=(
         Section("vds_rahmen", "Regeln und Rechtsrahmen", (
@@ -357,7 +385,7 @@ DOCUMENTS: tuple[Document, ...] = (
               "Pflichtenkatalog Polizei Klasse A", "Pflichtenkatalog Polizei Klasse B", "Pflichtenkatalog Polizei Klasse C", "DGUV Vorschrift 25",
               "DIN EN 62676 Grad 1", "DIN EN 62676 Grad 2", "DIN EN 62676 Grad 3", "DIN EN 62676 Grad 4", "ÜEA-Richtlinie Polizei")),
             F("vds.anschluss", "Anschluss an", "choice", must=True, options=("Kein Anschluss", "Leitstelle", "Polizei", "Sonstige Stelle")),
-            F("vds.rahmen", "Rechtsrahmen", "choice", must=True, options=("Öffentlich", "Nicht öffentlich", "Persönlich oder familiär")),
+            _nutzung, F("auto.rahmen", "Rechtsrahmen", "auto", must=True),
             F("vds.bereich", "Überwachter Bereich", "multi", must=True, options=("Frei zugänglich", "Nicht frei zugänglich", "Arbeitsstätte")),
             F("vds.nummer", "Kennnummer"))),
         Section("vds_betrieb", "Betrieb und Übertragung", (
