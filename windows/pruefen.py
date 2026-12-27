@@ -86,14 +86,15 @@ def bausteine(out: Path):
     assert tiles, "Karte lädt nicht"
 
 
-def tests():
+def tests(platform: str):
     """Verteilt die Testdateien auf vier Läufe nebeneinander."""
     import subprocess
     big = ["test_ui.py", "test_docwindow.py", "test_review.py"]
     folder = here.parent / "tests"
     groups = [[b] for b in big] + [sorted(p.name for p in folder.glob("test_*.py") if p.name not in big)]
+    env = dict(os.environ, QT_QPA_PLATFORM=platform)
     runs = [subprocess.Popen([sys.executable, "--python", __file__, "teil", *(str(folder / n) for n in g)], text=True, encoding="utf-8",
-                             errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for g in groups]
+                             errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) for g in groups]
     with ThreadPoolExecutor() as pool:
         for out in pool.map(lambda r: r.communicate()[0], runs):
             print(out)
@@ -109,7 +110,7 @@ def teil(files):
     os.add_dll_directory(str(Path(PySide6.__file__).parent))
     os.add_dll_directory(str(qt))
     import pytest
-    return pytest.main(["-q", "-p", "no:cacheprovider", *files])
+    return pytest.main(["-q", "--tb=short", "-p", "no:cacheprovider", *files])
 
 
 def summe(root: Path):
@@ -125,7 +126,7 @@ def summe(root: Path):
 
 if __name__ == "__main__":
     if sys.argv[1] == "tests":
-        sys.exit(tests())
+        sys.exit(tests(sys.argv[2]))
     if sys.argv[1] == "teil":
         sys.exit(teil(sys.argv[2:]))
     {"bausteine": bausteine, "summe": summe}[sys.argv[1]](Path(sys.argv[2]).resolve())
