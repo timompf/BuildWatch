@@ -7,7 +7,7 @@ const NOTIZ = "#FFDD57";
 export const HIND = { wall: "#22313D", glass: "#2C9BC4", hedge: "#3F7D3A", building: "#5B4A3F", area: "#0C7C6C", tree: "#2F7A45", object: "#7D5A2A" };
 export const LICHT = "#F2B200";
 const GRUPPE = { video: "#1D4F91", net: "#4E5D68", intrusion: "#7A3FA0", fire: "#B3261E", access: "#1F7A4D" };
-const KABEL = { cat7: "#C05A00", cat6a: "#C05A00", fiber: "#0C8A9A", alarm: "#7A3FA0", power: "#B3261E" };
+const KABEL = { cat7: "#C05A00", cat6a: "#C05A00", fiber: "#0C8A9A", alarm: "#7A3FA0", alarm4: "#7A3FA0", alarm_e30: "#D81B60", alarm4_e30: "#D81B60", power: "#B3261E", power_e30: "#B3261E" };
 
 export const meter = (m, n = 2) => m.toFixed(n).replace(".", ",") + " m";
 export const quadrat = m => (m < 100 ? m.toFixed(1).replace(".", ",") : Math.round(m).toLocaleString("de-DE")) + " m²";
