@@ -1,0 +1,155 @@
+// Zeichnet einen Plan wie buildwatch/ui/render.py, Symbole und Schrift in Bildschirmgröße.
+import D from "./daten.js";
+import { auf, beschriftung, abstand, flaeche } from "./model.js";
+
+export const MARKE = "#E0218A", TINTE = "#1A2A37";
+const NOTIZ = "#FFDD57", HIND = { wall: "#22313D", glass: "#2C9BC4", hedge: "#3F7D3A", building: "#5B4A3F", area: "#22313D" };
+const GRUPPE = { video: "#1D4F91", net: "#4E5D68", intrusion: "#7A3FA0", fire: "#B3261E", access: "#1F7A4D" };
+const KABEL = { cat7: "#C05A00", cat6a: "#C05A00", fiber: "#0C8A9A", alarm: "#7A3FA0", power: "#B3261E" };
+
+export const meter = (m, n = 2) => m.toFixed(n).replace(".", ",") + " m";
+export const quadrat = m => (m < 100 ? m.toFixed(1).replace(".", ",") : Math.round(m).toLocaleString("de-DE")) + " m²";
+export const stufen = p => D.stufen[p.settings?.norm] ?? D.stufen.iec;
+
+function pfad(c, ringe, zu = true) {
+  c.beginPath();
+  for (const r of ringe) { r.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (zu) c.closePath(); }
+}
+
+export function schild(c, u, x, y, text, { bg = "#fff", fg = TINTE, px = 12, mitte = true, fett = false } = {}) {
+  c.save();
+  c.translate(x, y); c.scale(u, u);
+  c.font = `${fett ? 600 : 500} ${px}px Barlow, sans-serif`;
+  const z = text.split("\n"), w = Math.max(...z.map(t => c.measureText(t).width)) + 10, h = z.length * px * 1.25 + 4;
+  c.globalAlpha *= 0.9; c.fillStyle = bg;
+  c.beginPath(); c.roundRect(mitte ? -w / 2 : 0, 0, w, h, 3); c.fill();
+  c.globalAlpha /= 0.9; c.fillStyle = fg; c.textAlign = "center"; c.textBaseline = "middle";
+  z.forEach((t, i) => c.fillText(t, mitte ? 0 : w / 2, 2 + px * 1.25 * (i + 0.5)));
+  c.restore();
+}
+
+let raster = null;
+function schraffur(c, u) {
+  if (!raster) {
+    raster = new OffscreenCanvas(8, 8);
+    const r = raster.getContext("2d");
+    r.strokeStyle = "#5A6670"; r.lineWidth = 1;
+    r.beginPath(); r.moveTo(-2, 10); r.lineTo(10, -2); r.moveTo(-2, 2); r.lineTo(2, -2); r.moveTo(6, 10); r.lineTo(10, 6); r.stroke();
+  }
+  const m = c.createPattern(raster, "repeat");
+  m.setTransform(new DOMMatrix([u, 0, 0, u, 0, 0]));
+  return m;
+}
+
+function hindernis(c, u, o, sel, mpp, blass) {
+  const f = sel ? MARKE : HIND[o.kind] ?? HIND.wall;
+  c.save();
+  c.strokeStyle = c.fillStyle = f; c.lineJoin = c.lineCap = "round";
+  if (o.kind === "area" || o.solid) {
+    pfad(c, [o.points, ...(o.holes ?? [])]);
+    c.globalAlpha *= o.kind === "area" ? 0.1 : blass ? 0.16 : 0.45; c.fill("evenodd");
+    c.globalAlpha = 1; c.lineWidth = (sel ? 2.6 : 1.8) * u;
+    if (o.kind === "area") c.setLineDash([6 * u, 5 * u]);
+  } else {
+    pfad(c, [o.points], o.closed);
+    c.lineWidth = o.kind === "wall" ? Math.max(3.2 * u, mpp ? 0.12 / mpp : 0) : (o.kind === "hedge" ? 4.5 : 3) * u;
+    if (o.kind === "hedge") c.setLineDash([0.1, 8 * u]);
+  }
+  c.stroke();
+  c.restore();
+}
+
+function zone(c, u, z, sel, lv) {
+  c.save();
+  pfad(c, [z.points]);
+  if (z.kind === "private") {
+    c.fillStyle = z.masked ? "rgba(40,48,56,.6)" : schraffur(c, u); c.fill();
+    c.strokeStyle = sel ? MARKE : "#36424B"; c.setLineDash([7 * u, 5 * u]);
+  } else {
+    const f = lv[Math.min(z.level ?? 1, lv.length - 1)].farbe;
+    c.globalAlpha = 0.16; c.fillStyle = f; c.fill(); c.globalAlpha = 1;
+    c.strokeStyle = sel ? MARKE : f;
+  }
+  c.lineWidth = (sel ? 3 : 2.2) * u; c.lineJoin = "round"; c.stroke();
+  c.restore();
+}
+
+function geraet(c, u, d, sel) {
+  const t = D.geraete[d.type], f = GRUPPE[t?.gruppe] ?? GRUPPE.net;
+  c.save();
+  c.translate(d.x, d.y); c.scale(u, u);
+  if (t?.bereich) { // nur die Blickrichtung, den Sichtbereich rechnet das Programm
+    c.fillStyle = f; c.globalAlpha = 0.25;
+    for (const k of d.heads?.length ? d.heads : [0]) {
+      const a = ((d.bearing ?? 90) + k - 90) * Math.PI / 180, h = Math.min(d.hfov ?? 90, 360) * Math.PI / 360;
+      c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 38, a - h, a + h); c.closePath(); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  c.beginPath(); c.arc(0, 0, 10, 0, 7); c.fillStyle = f; c.fill();
+  c.lineWidth = sel ? 4 : 2; c.strokeStyle = sel ? MARKE : "#fff"; c.stroke();
+  c.restore();
+  if (d.name) schild(c, u, d.x, d.y + 14 * u, d.name);
+}
+
+function nummer(c, u, x, y, t, sel) {
+  c.save();
+  c.translate(x, y); c.scale(u, u);
+  const w = 24 + 7 * Math.max(t.length - 1, 0);
+  c.beginPath(); c.roundRect(-w / 2, -12, w, 24, 12);
+  c.fillStyle = NOTIZ; c.fill(); c.lineWidth = sel ? 3 : 1.4; c.strokeStyle = sel ? MARKE : TINTE; c.stroke();
+  c.fillStyle = TINTE; c.font = "600 14px Barlow, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(t, 0, 1);
+  c.restore();
+}
+
+export const kantenmasse = (c, u, pts, mpp, zu = true) => pts.forEach((a, i) => {
+  const b = pts[i + 1] ?? (zu ? pts[0] : null);
+  if (b && mpp && abstand(a, b) / u > 46) schild(c, u, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 9 * u, meter(abstand(a, b) * mpp), { bg: MARKE, fg: "#fff" });
+});
+
+/** `u`: Bildpixel je Bildschirmpunkt. `nr`: Nummern der Notizen je ID. */
+export function plan(c, { projekt, blatt: s, bild, geschoss: g, auswahl, nr, u }) {
+  const mpp = s.m_per_px, lv = stufen(projekt), sel = e => e.id === auswahl;
+  c.fillStyle = "#fff"; c.fillRect(0, 0, s.width, s.height);
+  if (bild) { c.imageSmoothingEnabled = u > 0.34; c.drawImage(bild, 0, 0, s.width, s.height); }
+  if (s.dim > 0) { c.globalAlpha = Math.min(s.dim, 0.9); c.fillRect(0, 0, s.width, s.height); c.globalAlpha = 1; }
+  if (g) for (const o of auf(s, "obstacles", "")) if (o.kind === "building") hindernis(c, u, o, false, mpp, true);
+  const eigene = auf(s, "obstacles", g), zonen = auf(s, "zones", g).filter(z => z.points.length > 2);
+  for (const o of eigene) hindernis(c, u, o, sel(o), mpp, s.floors.length && o.kind === "building");
+  for (const z of zonen) zone(c, u, z, sel(z), lv);
+  for (const k of auf(s, "cables", g)) {
+    c.save(); c.lineJoin = c.lineCap = "round"; pfad(c, [k.points], false);
+    c.lineWidth = 5 * u; c.strokeStyle = "#fff"; c.stroke(); c.lineWidth = 2.4 * u; c.strokeStyle = KABEL[k.kind] ?? KABEL.cat7; c.stroke(); c.restore();
+  }
+  const geraete = auf(s, "devices", g).filter(d => !d.rack);
+  for (const d of geraete) geraet(c, u, d, sel(d));
+  for (const z of zonen) {
+    const [x, y] = beschriftung(z.points);
+    schild(c, u, x, y - 9 * u, z.name || (z.kind === "private" ? "Privatbereich" : "Zone"));
+  }
+  const n = auf(s, "notes", g);
+  for (const e of n) if (!e.numbered) schild(c, u, e.x, e.y, e.text || "Text", { bg: "#FFF6CC", px: 13, mitte: false, fg: sel(e) ? MARKE : TINTE });
+  for (const d of geraete) if (nr.has(d.id)) nummer(c, u, d.x + 16 * u, d.y - 16 * u, String(nr.get(d.id)), false);
+  for (const e of n) if (e.numbered) nummer(c, u, e.x, e.y, String(nr.get(e.id) ?? "?"), sel(e));
+  const e = [...eigene, ...zonen].find(sel);
+  if (e) {
+    kantenmasse(c, u, e.points, mpp, e.closed !== false);
+    if (e.points.length <= 60) griffe(c, u, e);
+  }
+}
+
+export const mitten = e => e.points.flatMap((a, i) => {
+  const b = e.points[i + 1] ?? (e.closed !== false ? e.points[0] : null);
+  return b ? [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]] : [];
+});
+function griffe(c, u, e) {
+  c.lineWidth = 2 * u; c.strokeStyle = MARKE; c.fillStyle = "#fff";
+  for (const [x, y] of e.points) { c.beginPath(); c.arc(x, y, 8 * u, 0, 7); c.fill(); c.stroke(); }
+}
+
+/** Runde Länge, die in `max` Punkte passt: [Punkte, Text] */
+export function massstab(max, mProPunkt) {
+  const m = max * mProPunkt, e = 10 ** Math.floor(Math.log10(m)), v = [5, 2, 1].find(k => k * e <= m) * e;
+  return [v / mProPunkt, v >= 1000 ? `${v / 1000} km` : v >= 1 ? `${v} m` : `${Math.round(v * 100)} cm`];
+}
+export const groesse = (e, mpp) => mpp ? quadrat((flaeche(e.points) - (e.holes ?? []).reduce((n, h) => n + flaeche(h), 0)) * mpp * mpp) : "";

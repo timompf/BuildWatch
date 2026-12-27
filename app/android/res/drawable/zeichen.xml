@@ -1,0 +1,8 @@
+<!-- buildwatch/data/icon.svg, auf die sichere Mitte des Android-Symbols verkleinert -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="256" android:viewportHeight="256">
+  <group android:pivotX="128" android:pivotY="128" android:scaleX="0.68" android:scaleY="0.68">
+    <path android:pathData="M70,186 L206,118 A152,152 0,0 0,138 50 Z" android:fillColor="#FFB000" />
+    <path android:pathData="M50,62 V206 H194" android:strokeColor="#F4F7FA" android:strokeWidth="22" />
+    <path android:pathData="M55,174 a27,27 0,1 0,54 0 a27,27 0,1 0,-54 0" android:fillColor="#F4F7FA" android:strokeColor="#17324D" android:strokeWidth="10" />
+  </group>
+</vector>

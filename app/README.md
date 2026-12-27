@@ -1,0 +1,27 @@
+# BuildWatch Vor Ort
+
+App für Android 10 und neuer: beim Kunden Notizen mit Fotos, Gebäude, Überwachungszonen und Privatbereiche in den Plan zeichnen. Sie liest und schreibt dieselben `.buildwatch`-Dateien wie das Programm.
+
+## Ablauf
+
+1. Projektdatei aufs Gerät bringen (Mail, Cloud, USB) und in der App öffnen, oder ein neues Projekt anlegen: Karte, Foto vom Grundriss, Bild oder kariertes Blatt.
+2. Einzeichnen. Ein Finger zeichnet, zwei Finger zoomen und verschieben. Jede Änderung liegt sofort auf dem Gerät.
+3. **Weitergeben** und die Datei am Rechner in BuildWatch öffnen.
+
+Die App führt Stände nicht zusammen: Während ein Projekt unterwegs ist, nicht gleichzeitig am Rechner daran arbeiten.
+
+Karte und Adresssuche brauchen Internet, alles andere nicht. Beim Löschen der App gehen die Projekte darin verloren.
+
+## Aufbau
+
+- `web/`: Oberfläche ohne fremde Bibliotheken. `model.js` Projektdaten, `render.js` Zeichnung, `plan.js` Bearbeiten, `karte.js` Karte, `app.js` Projekte und Dateien, `speicher.js` Ablage auf dem Gerät.
+- `web/daten.js` und `web/netz.txt` erzeugt `python app/daten.py` aus Katalog, Kartenquellen und Geschossen des Programms. `tests/test_app.py` meldet, wenn sie veraltet sind.
+- `android/`: Hülle mit Dateiauswahl, Kamera, Weitergeben und Kartenabruf. Abrufbar sind nur die Dienste aus `netz.txt`.
+- Neue Felder im Datenmodell überstehen den Weg durch die App unverändert.
+
+## Entwickeln
+
+- Im Browser ausprobieren: `python app/vorschau.py`, dann http://127.0.0.1:8765
+- Tests: `python -m pytest tests/test_app.py` (braucht Node.js)
+- Prüfung in einem Android-Emulator: `app/android/pruefen.sh`, läuft bei jedem Pull Request zur App (GitHub Actions „App“).
+- Paket: `ANDROID_HOME=… SCHLUESSEL=… SCHLUESSEL_KENNWORT=… app/android/build.sh`. Version in `app/VERSION`. Der Schlüssel gehört nicht ins Repo. Mit einem anderen Schlüssel lässt sich eine installierte App nicht aktualisieren.
