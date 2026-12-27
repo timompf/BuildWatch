@@ -4,6 +4,7 @@ from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QInputDialog
 
 from buildwatch import catalog, products
+from buildwatch.model import Project, Variant
 from buildwatch.ui import details
 from buildwatch.ui.widgets import Combo, Spin
 from test_ui import plan, win, with_plan  # noqa: F401
@@ -159,3 +160,14 @@ def test_everything_fits_the_smallest_window(win, qtbot):
         body = win.inspector.widget()
         wide = [(type(w).__name__, getattr(w, "title", ""), w.minimumSizeHint().width()) for w in body.findChildren(object) if hasattr(w, "minimumSizeHint") and w.isVisible() and w.minimumSizeHint().width() > 298]
         assert body.minimumSizeHint().width() <= win.inspector.viewport().width() + 1, wide  # Windows rundet Schriftbreiten anders
+
+
+def test_next_variant_continues_the_letters():
+    p = Project()
+    assert details.next_variant(p) == "Variante B"
+    p.variants, p.variant = [Variant(name="Variante A")], "Variante B"
+    assert details.next_variant(p) == "Variante C"
+    p.variants, p.variant = [Variant(name="Günstig")], "Mit PTZ"
+    assert details.next_variant(p) == "Variante B"
+    p.variant = "Variante Z"
+    assert details.next_variant(p) == "Variante AA"

@@ -5,15 +5,16 @@ import json
 
 from PySide6.QtCore import QMimeData, QPoint, QRect, QSettings, QSize, Qt, Signal
 from PySide6.QtGui import QDrag, QFont, QIcon, QPalette
-from PySide6.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QStackedLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QStackedLayout,
                                QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar, QToolButton, QVBoxLayout, QWidget)
 
 from .. import catalog, products
 from . import icons
 from .render import num
-from .widgets import Combo, Flow, Option, OptionalSpin, button, label
+from .widgets import Combo, FieldReset, Flow, Option, OptionalSpin, button, label
 from .zonehelp import ZoneHelp, swatch
 
+CLEAR_TIP = "Leert alle Filter und das Suchfeld. Die Sortierung bleibt."
 MIME = "application/x-buildwatch-device"
 ROLE = Qt.ItemDataRole.UserRole
 # Beschriftung, Suchwort, Erklärung
@@ -174,6 +175,7 @@ class CatalogView(QWidget):
         """
         super().__init__()
         self.text = ""
+        self.beside = beside
         self.key, self.norm = f"katalog/{key}", norm
         self.suggested: dict | None = None  # Vorschlag zur geplanten Art, solange er gilt, wird nichts gespeichert
         self.reach: dict[float, float] = {}  # px/m: Mindestentfernung in m, auch für Zonen der anderen Norm
@@ -197,7 +199,8 @@ class CatalogView(QWidget):
         self.flip.setProperty("flip", True)
         self.flip.toggled.connect(lambda _: self._sorted())
         self.count = label("", "muted")
-        self.clear_btn = button("Zurücksetzen", self.clear)
+        self.clear_btn = button("Alle zurücksetzen", self.clear)
+        self.clear_btn.setToolTip(CLEAR_TIP)
         self.clear_btn.setProperty("link", True)
         self.clear_btn.setAutoDefault(False)
         self.tags = Flow()
@@ -246,7 +249,7 @@ class CatalogView(QWidget):
     # --- Aufbau der Filter ---
     def _chip(self, name: str, word: str, tip: str) -> Option:
         b = Option(name)
-        b.setToolTip(tip)
+        b.setToolTip(f"{tip}\n{Option.HOW}")
         b.toggled.connect(lambda on: self._toggled(word, on))
         self.chips[word] = b
         return b
@@ -258,6 +261,7 @@ class CatalogView(QWidget):
         for name, value in options:
             c.addItem(name, value)
         c.currentIndexChanged.connect(lambda _: self._edited())
+        FieldReset(c, title)
         self.limits[key] = c
         return c
 
@@ -269,7 +273,7 @@ class CatalogView(QWidget):
         self.pages = QStackedLayout(w)
         page = QWidget()
         box = QVBoxLayout(page)
-        box.setContentsMargins(16, 6, 16, 12)
+        box.setContentsMargins(16, 6, 16, 8)
         box.setSpacing(0)
         self.pages.addWidget(page)
         self.tabs = QTabBar()
@@ -289,7 +293,14 @@ class CatalogView(QWidget):
         box.addWidget(self.tabs)
         box.addLayout(self.sheets, 1)
         self.more_count = label("", "muted")
-        box.addWidget(self.more_count)
+        self.clear_all = button("Alle zurücksetzen", self.clear)
+        self.clear_all.setToolTip(CLEAR_TIP)
+        self.clear_all.setAutoDefault(False)
+        self.clear_all.setProperty("small", True)
+        foot = QHBoxLayout()
+        foot.addWidget(self.more_count, 1)
+        foot.addWidget(self.clear_all)
+        box.addLayout(foot)
         return w
 
     @staticmethod
@@ -311,7 +322,7 @@ class CatalogView(QWidget):
         col.setSpacing(4)
         for k, (text, original) in products.LINES.items():
             b = Option(f"{k}", text)
-            b.setToolTip(f"Axis: „{original}“")
+            b.setToolTip(f"Axis: „{original}“\n{Option.HOW}")
             b.toggled.connect(lambda _: self._line_changed())
             self.lines[k] = b
             col.addWidget(b)
@@ -320,14 +331,20 @@ class CatalogView(QWidget):
         row.addWidget(self._name("Serie"))
         self.series = Combo()
         self.series.setAccessibleName("Serie")
+        FieldReset(self.series, "Serie")
         self.series.currentIndexChanged.connect(lambda _: self._edited())
         row.addWidget(self.series, 1)
+        self.series_out = QCheckBox("ausschließen")
+        self.series_out.setToolTip("Alle Modelle außer dieser Serie zeigen")
+        self.series_out.toggled.connect(lambda _: self._edited())
+        row.addWidget(self.series_out)
         box.addSpacing(4)
         box.addLayout(row)
         self._title(box, "Bauform")
         flow = Flow()
         for k, v in products.FORMS.items():
             self.forms[k] = b = Option(v)
+            b.setToolTip(Option.HOW)
             b.toggled.connect(lambda _: self._edited())
             flow.add(b)
         box.addWidget(flow)
@@ -336,6 +353,8 @@ class CatalogView(QWidget):
         for c in PLACE:
             flow.add(self._chip(*c))
         box.addWidget(flow)
+        box.addSpacing(4)
+        box.addWidget(label(Option.HOW, "muted", True))
 
     def _image_page(self, box):
         row = QHBoxLayout()
@@ -348,6 +367,7 @@ class CatalogView(QWidget):
         for name in ("von", "bis"):
             s = OptionalSpin(360, "°")
             s.setAccessibleName(f"Öffnungswinkel {name}")
+            FieldReset(s, f"Öffnungswinkel {name}")
             s.setToolTip("Waagerechter Bildwinkel. Es passen Modelle, die sich auf einen Winkel in diesem Bereich einstellen lassen.")
             s.valueChanged.connect(lambda _: self._edited())
             s.setFixedWidth(98)
@@ -403,6 +423,7 @@ class CatalogView(QWidget):
         for r, v in enumerate(reversed(catalog.levels(self.norm))):
             s = OptionalSpin(9999, " m")
             s.setAccessibleName(f"Reichweite {v.name}")
+            FieldReset(s, f"Reichweite {v.name}")
             s.setFixedWidth(130)
             s.setValue(int(self.reach.get(v.px_m, 0)))
             s.valueChanged.connect(lambda m, px=v.px_m: self._zone(px, m))
@@ -434,7 +455,7 @@ class CatalogView(QWidget):
         lines = [k for k, b in self.lines.items() if b.isChecked()]
         seen: dict[str, int] = {}
         for p in products.all_products():
-            if not lines or p.line in lines:
+            if (not lines or p.line in lines) and not self.lines[p.line].banned:
                 seen[p.series] = seen.get(p.series, 0) + 1
         self.series.blockSignals(True)
         self.series.clear()
@@ -478,6 +499,9 @@ class CatalogView(QWidget):
     def _quiet(w, value):
         """Wert setzen, ohne neu zu suchen."""
         w.blockSignals(True)
+        if isinstance(w, Option):
+            w.banned = False
+            w.update()
         w.setChecked(value) if hasattr(w, "setChecked") else w.setCurrentIndex(value) if isinstance(w, Combo) else w.setValue(value)
         w.blockSignals(False)
 
@@ -502,6 +526,7 @@ class CatalogView(QWidget):
         for s in (*self.angle, *self.zones.values()):
             self._quiet(s, 0)
         self._fill_series("")
+        self._quiet(self.series_out, False)
         self.reach.clear()
         self.text = ""
         self._edited()
@@ -514,12 +539,17 @@ class CatalogView(QWidget):
         return {"lines": on(self.lines), "series": self.series.currentData(), "forms": on(self.forms), "chips": on(self.chips),
                 "limits": {k: c.currentData() for k, c in self.limits.items() if c.currentIndex() > 0},
                 "angle": [s.value() for s in self.angle], "reach": {px: m for px, m in self.reach.items() if m},
-                "sort": self.sort.currentData(), "flip": self.flip.isChecked()}
+                "sort": self.sort.currentData(), "flip": self.flip.isChecked(), "out": self._out()}
 
     def _edited(self):
         if self.suggested is None:
             QSettings().setValue(self.key, json.dumps(self._state()))
         self.fill()
+
+    def _out(self) -> dict:
+        """Ausgeschlossene Kriterien."""
+        no = lambda group: [k for k, b in group.items() if b.banned]
+        return {"lines": no(self.lines), "forms": no(self.forms), "chips": no(self.chips), "series": self.series_out.isChecked()}
 
     def _saved(self) -> dict:
         """Zuletzt gespeicherter Stand, leer bei unlesbaren Angaben."""
@@ -529,6 +559,8 @@ class CatalogView(QWidget):
                    "chips": list(v.get("chips", [])), "limits": dict(v.get("limits", {})), "angle": [int(a) for a in v.get("angle", [])],
                    "reach": {float(px): int(m) for px, m in dict(v.get("reach", {})).items()},
                    "sort": str(v.get("sort") or ""), "flip": bool(v.get("flip"))}
+            no = dict(v.get("out", {}))
+            out["out"] = {**{k: list(no.get(k, [])) for k in ("lines", "forms", "chips")}, "series": bool(no.get("series"))}
             if v.get("form"):  # bis 0.6.0 gab es genau eine Bauform
                 out["forms"].append(v["form"])
             elif "ptz" in out["chips"]:
@@ -553,16 +585,24 @@ class CatalogView(QWidget):
             self._quiet(s, a)
         self._quiet(self.sort, max(self.sort.findData(v.get("sort", "")), 0))
         self._quiet(self.flip, v.get("flip", False))
+        no = v.get("out", {})
+        for key, group in (("lines", self.lines), ("forms", self.forms), ("chips", self.chips)):
+            for k, b in group.items():
+                b.banned = k in no.get(key, []) and not b.isChecked()
+        self._quiet(self.series_out, bool(no.get("series")))
         self._fill_series(v.get("series", ""))
         self._fill_zones()
         self.fill()
 
     # --- Vorschlag zur geplanten Art ---
     def has_saved(self) -> bool:
-        """Gibt es gespeicherte Filter, die hier etwas ändern? Nicht dazu zählen Sortierung und eine Bauform, die der Vorschlag vorgibt."""
+        """Gibt es gespeicherte Filter, die hier etwas ändern? Nicht dazu zählen Sortierung und Bauformen, wenn der Vorschlag eine vorgibt."""
         v = self._saved()
-        skip = {"sort", "flip"} | ({"forms"} if (self.suggested or {}).get("forms") else set())
-        return any(any(v[k].values() if isinstance(v[k], dict) else v[k]) for k in v if k not in skip)
+        if not v:
+            return False
+        no, free = v["out"], not (self.suggested or {}).get("forms")
+        return bool(v["lines"] or v["series"] or v["chips"] or no["lines"] or no["chips"] or free and (v["forms"] or no["forms"])
+                    or any(v["limits"].values()) or any(v["angle"]) or any(v["reach"].values()))
 
     def suggest(self, type_key: str) -> bool:
         """Nur Modelle der geplanten Art zeigen, ohne die gespeicherten Filter und ohne sie zu ändern."""
@@ -578,15 +618,23 @@ class CatalogView(QWidget):
         v, now, plan = self._saved(), self._state(), self.suggested or {}
         if not v:
             return
-        now["forms"] = now["forms"] or plan.get("forms", [])
-        now["chips"] = list(dict.fromkeys([*now["chips"], *plan.get("chips", [])]))
-        if now["series"] and not now["lines"]:  # eine gespeicherte Linie würde die gewählte Serie verdrängen
-            v["lines"] = []
-        blocked = set().union(*(e for e in EITHER if e & set(now["chips"])))
-        self.apply_state({**now, **{k: now[k] or v[k] for k in ("lines", "forms", "series")},
-                          "chips": now["chips"] + [w for w in v["chips"] if w not in blocked],
-                          "limits": {**v["limits"], **now["limits"]}, "reach": {**v["reach"], **now["reach"]},
-                          "angle": now["angle"] if any(now["angle"]) else v["angle"]})
+        no, old = now["out"], v["out"]
+        allowed = lambda key, words: [w for w in words if w not in no[key]]
+        forms = now["forms"] or allowed("forms", plan.get("forms", []))
+        chips = list(dict.fromkeys([*now["chips"], *allowed("chips", plan.get("chips", []))]))
+        pairs = lambda words: set().union(*(e for e in EITHER if e & set(words)))  # außen/innen und mit/ohne Mikrofon
+        picked = bool(now["series"]) and not no["series"]  # eine gewählte Serie verträgt keine andere Linie
+        self.apply_state({
+            **now, "chips": chips + [w for w in allowed("chips", v["chips"]) if w not in pairs(chips)],
+            "forms": forms or allowed("forms", v["forms"]),
+            "lines": now["lines"] or ([] if picked else allowed("lines", v["lines"])),
+            "series": now["series"] or v["series"],
+            "limits": {**v["limits"], **now["limits"]}, "reach": {**v["reach"], **now["reach"]},
+            "angle": now["angle"] if any(now["angle"]) else v["angle"],
+            # Was gesetzt ist, gilt in apply_state vor einem Ausschluss
+            "out": {"forms": no["forms"] + ([] if forms else old["forms"]), "lines": no["lines"] + ([] if picked else old["lines"]),
+                    "chips": no["chips"] + [w for w in old["chips"] if w not in pairs(no["chips"])],
+                    "series": no["series"] if now["series"] else old["series"]}})
 
     # --- Treffer ---
     def _limits_set(self) -> dict:
@@ -610,11 +658,19 @@ class CatalogView(QWidget):
         if forms := {k for k, b in self.forms.items() if b.isChecked()}:
             out["form"] = lambda p: p.form in forms
         if series := self.series.currentData():
-            out["serie"] = lambda p: p.series == series
+            out["serie"] = lambda p, no=self.series_out.isChecked(): (p.series == series) != no
         for w, b in self.chips.items():
             if b.isChecked():
                 out[w] = lambda p, w=w: products.fits(p, w)
+        for g, group, has in self._groups():  # Ausschlüsse gelten einzeln, jeder zählt
+            for k, b in group.items():
+                if b.banned:
+                    out[("ohne", g, k)] = lambda p, k=k, has=has: not has(p, k)
         return out
+
+    def _groups(self):
+        return (("linie", self.lines, lambda p, k: p.line == k), ("form", self.forms, lambda p, k: p.form == k),
+                ("wort", self.chips, products.fits))
 
     def _count(self, base: list, tests: dict):
         """Schreibt an jede Auswahl, wie viele Modelle sie ergibt. Ohne Treffer ist sie gesperrt."""
@@ -622,26 +678,35 @@ class CatalogView(QWidget):
 
         def show(b, n):
             b.set_count(n)
-            b.setEnabled(b.isChecked() or n > 0)
+            b.setEnabled(b.isChecked() or b.banned or n > 0)
 
+        swap = {"linie"} if self.series_out.isChecked() else {"linie", "serie"}
         for k, b in self.lines.items():  # ein Klick auf eine andere Linie hebt eine unpassende Serie auf
-            show(b, sum(p.line == k and f <= {"linie", "serie"} for p, f in fails))
+            show(b, sum(p.line == k and f <= swap for p, f in fails))
         for k, b in self.forms.items():
             show(b, sum(p.form == k and f <= {"form"} for p, f in fails))
         for w, b in self.chips.items():
             free = {w}.union(*(e for e in EITHER if w in e))
             show(b, sum(f <= free and products.fits(p, w) for p, f in fails))
+        for g, group, _ in self._groups():
+            for k, b in group.items():
+                if b.banned:  # so viele Modelle fehlen nur wegen dieses Ausschlusses
+                    show(b, sum(f == {("ohne", g, k)} for _, f in fails))
 
     def _active(self) -> list[tuple[int, str, object]]:
         """Gesetzte Filter: Seite, Beschriftung und wie man sie wieder löst."""
         off = lambda b: lambda: b.setChecked(False)
+        free = lambda b: b.nextCheckState  # von „ausgeschlossen“ geht es zu „frei“
         first = lambda c: lambda: c.setCurrentIndex(0)
         out = [(0, f"{k}-Linie", off(b)) for k, b in self.lines.items() if b.isChecked()]
         if self.series.currentData():
-            out.append((0, f"Serie {self.series.currentData()}", first(self.series)))
+            out.append((0, f"{'ohne ' if self.series_out.isChecked() else ''}Serie {self.series.currentData()}", first(self.series)))
         out += [(0, products.FORMS[k], off(b)) for k, b in self.forms.items() if b.isChecked()]
         page = {**{w: 0 for _, w, _ in PLACE}, **{w: 1 for _, w, _ in IMAGE}}
         out += [(page.get(w, 2), WORDS[w], off(b)) for w, b in self.chips.items() if b.isChecked()]
+        out += [(0, f"ohne {k}-Linie", free(b)) for k, b in self.lines.items() if b.banned]
+        out += [(0, f"ohne {products.FORMS[k]}", free(b)) for k, b in self.forms.items() if b.banned]
+        out += [(page.get(w, 2), f"ohne {WORDS[w]}".replace("ohne Ohne ", "nicht ohne "), free(b)) for w, b in self.chips.items() if b.banned]
         for k, c in self.limits.items():
             if c.currentIndex() > 0:
                 text = c.currentText().split(" (")[0]
@@ -672,7 +737,7 @@ class CatalogView(QWidget):
         self.tags.clear()
         for page, text, undo in active[:self.TAGS]:
             b = button(f"{text}  ×", undo)
-            b.setProperty("tag", True)
+            b.setProperty("tag", "ohne" if text.startswith(("ohne ", "nicht ")) else True)
             b.setAutoDefault(False)
             b.setToolTip(f"Filter „{text}“ entfernen")
             b.setAccessibleName(b.toolTip())
@@ -680,7 +745,8 @@ class CatalogView(QWidget):
         if len(active) > self.TAGS:
             self.tags.add(label(f"und {len(active) - self.TAGS} weitere", "muted"))
         self.tags.setVisible(bool(active))
-        self.clear_btn.setVisible(bool(active or self.text))
+        self.clear_btn.setVisible(bool(active or self.text) and not self.beside)  # daneben steht er im Filterfeld
+        self.clear_all.setEnabled(bool(active or self.text))
 
     def set_text(self, text: str) -> int:
         self.text = text
@@ -689,6 +755,9 @@ class CatalogView(QWidget):
     def fill(self) -> int:
         current = self.product()
         base = products.search(self.text, **{k: c.currentData() for k, c in self.limits.items()}, **self._limits_set())
+        if not self.series.currentData():
+            self._quiet(self.series_out, False)
+        self.series_out.setEnabled(bool(self.series.currentData()))
         tests = self._tests()
         hits = [p for p in base if all(t(p) for t in tests.values())]
         self._count(base, tests)
@@ -716,6 +785,8 @@ class CatalogView(QWidget):
                 self.list.setCurrentItem(it)
         self.count.setText("1 Modell" if len(hits) == 1 else f"{len(hits)} Modelle")
         self.more_count.setText(self.count.text())
+        for x in self.findChildren(FieldReset):
+            x.sync()
         self.list.setVisible(bool(hits))
         self.none.setVisible(not hits)
         self.filled.emit()

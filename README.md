@@ -49,13 +49,15 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 - Geschosse: `buildwatch/floors.py` baut für jedes Geschoss die Umgebung, `coverage.py` rechnet damit wie bisher. Elemente tragen die Geschoss-ID in `floor`, leer ist die unterste Ebene. Neue Elementarten brauchen das Feld ebenfalls.
 
+- Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
+
 ## Gestaltung
 
 - Farben, Abstände (4, 8, 12, 16) und Rundungen (5, Karten 8) stehen nur in `buildwatch/ui/theme.py`.
 - Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Auswahl, Liste, Auswertung.
 - Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.
 - Schlagwörter der Katalogsuche: `products.keywords`. Filter nach Winkel und Zonen: `products.aim`. Gemerkt werden Filter je Ort in den Einstellungen unter `katalog/`.
-- Filterauswahl und Sortierung: `buildwatch/ui/catalogview.py`. Drei Seiten (Modell, Bild und Reichweite, Ausstattung), gesetzte Filter stehen als Schilder über der Liste. Sortierungen stehen in `SORTS`. Die Kurzbeschreibung beginnt immer mit der Bauform (`facts`).
+- Filterauswahl und Sortierung: `buildwatch/ui/catalogview.py`. Drei Seiten (Modell, Bild und Reichweite, Ausstattung), gesetzte Filter stehen als Schilder über der Liste. Jedes Eingabefeld hat ein `FieldReset` („×“ im Feld), neue Felder bitte auch. Sortierungen stehen in `SORTS`. Die Kurzbeschreibung beginnt immer mit der Bauform (`facts`).
 - Vorschlag zur geplanten Kameraart: `products.SUGGEST`. Neue Kameraarten dort eintragen.
 - Produktlinien M, P, Q, V: `products.LINES`, nach dem „Product naming structure guide“ von Axis. Axis veröffentlicht keine aktuellen Preiskategorien, BuildWatch leitet deshalb keine ab.
 - Erklärungen der Zonen stehen bei den Stufen in `buildwatch/catalog.py`.

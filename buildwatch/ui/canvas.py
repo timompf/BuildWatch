@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
-from .. import calc, catalog, coverage, products
+from .. import calc, catalog, coverage, notes, products
 from ..model import Cable, Note, Obstacle, Zone
 from . import render
 from .doc import Doc
@@ -29,6 +29,7 @@ HINTS = {
     "private": "Ecken des Privatbereichs anklicken. Doppelklick schließt die Fläche",
     "cable": "Kabelweg anklicken. Doppelklick oder Eingabetaste beendet das Kabel",
     "note": "Stelle für den Text anklicken",
+    "memo": "Stelle für die Notiz anklicken. Eine Notiz zu einer Kamera steht rechts bei ihren Eigenschaften",
 }
 
 
@@ -234,10 +235,15 @@ class Canvas(QWidget):
         if d := device(mine.devices) or (device(s.devices) if self.opt.others else None):
             return d
         s = mine
-        if self.opt.labels:
+        if self.opt.notes and self._note_mode() == notes.LISTE:
             for n in reversed(s.notes):
-                if 0 <= (x - n.x) * self.zoom <= 14 + 8 * max((len(t) for t in (n.text or "Text").split("\n")), default=1) \
-                        and 0 <= (y - n.y) * self.zoom <= 20 * (n.text.count("\n") + 1):
+                if n.numbered and math.dist((n.x, n.y), (x, y)) <= render.BADGE * 0.7 * self.u:
+                    return n
+        for n in reversed(s.notes):
+            if self.opt.notes and self._note_mode() == notes.PLAN if n.numbered else self.opt.labels:
+                text = notes.wrapped(n.text) if n.numbered else n.text
+                if 0 <= (x - n.x) * self.zoom <= 14 + 8 * max((len(t) for t in (text or "Text").split("\n")), default=1) \
+                        and 0 <= (y - n.y) * self.zoom <= 20 * (text.count("\n") + 1):
                     return n
         near = 7 * self.u
         if self.opt.cables:
@@ -294,8 +300,8 @@ class Canvas(QWidget):
                 self.set_tool("select")
                 self.doc.select(keep)
                 self._drag = ("aim", pos, None)  # gleich weiterziehen richtet aus
-        elif self.tool == "note":
-            n = Note(x=x, y=y, floor=self.doc.floor)
+        elif self.tool in ("note", "memo"):
+            n = Note(x=x, y=y, floor=self.doc.floor, numbered=self.tool == "memo")
             self.set_tool("select")
             self.note_placed.emit(n)
         elif self.tool in LINE_TOOLS:
@@ -502,6 +508,12 @@ class Canvas(QWidget):
     # --- Zeichnen ---
     def paintEvent(self, _):
         p = QPainter(self)
+        try:
+            self._paint(p)
+        finally:  # ein offener QPainter reißt nach einem Fehler das ganze Programm mit
+            p.end()
+
+    def _paint(self, p):
         p.fillRect(self.rect(), QColor(self.theme["desk"]))
         s = self.doc.sheet
         if not s:
@@ -515,7 +527,7 @@ class Canvas(QWidget):
         opt = replace(self.opt, zone_labels=not (len(sel) == 1 and hasattr(sel[0], "bearing")),
                       floor=self.doc.floor)
         render.paint_sheet(p, s, self.doc.project.settings, self.doc.coverages(), self.u, self.doc.background(s),
-                           opt, self.doc.selection, self.doc.zone_results, view)
+                           opt, self.doc.selection, self.doc.zone_results, view, (self._note_mode(), notes.numbers(self.doc.project)))
         p.restore()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._paint_selection(p, s)
@@ -536,6 +548,11 @@ class Canvas(QWidget):
             hint = f"{catalog.get(self.tool[7:]).label} setzen: anklicken und in Blickrichtung ziehen. Strg setzt mehrere"
         if hint:
             render.plate(p, self.width() / 2, self.height() - 74, hint, 1, bg="#1A2A37", fg="#FFFFFF", px=13)
+
+    def _note_mode(self) -> str:
+        """Beim Planen bleiben Notizen sichtbar, auch wenn die Ausgabe sie weglässt."""
+        m = notes.mode(self.doc.project)
+        return notes.LISTE if m == notes.AUS else m
 
     def shown(self) -> render.Options:
         """Was die Ansicht zeigt, für die Ausgabe als Bild: ohne Blässe, wenn alle Geschosse sichtbar sind."""

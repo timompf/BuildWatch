@@ -1,10 +1,10 @@
 """Kleine Bausteine für Formulare."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit,
-                               QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
+                               QPushButton, QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
 
 def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
@@ -79,19 +79,39 @@ class Fold(QWidget):
 
 
 class Option(QPushButton):
-    """Auswahl zum An- und Ausschalten, mit der Zahl der Treffer dahinter. Mit `note` über die ganze Breite."""
+    """Auswahl mit der Zahl der Treffer dahinter. Mit `note` über die ganze Breite.
+
+    Klicken wechselt: auswählen, ausschließen (`banned`), frei. Jeder Wechsel meldet `toggled`.
+    """
+    HOW = "Einmal klicken wählt aus, noch einmal schließt aus, ein dritter Klick hebt auf."
 
     def __init__(self, title: str, note: str = ""):
         super().__init__(title)
         self.title, self.note, self.n = title, note, None
+        self.banned = False
         self.setCheckable(True)
         self.setAutoDefault(False)
         self.setProperty("option", True)
         self.setAccessibleName(f"{title} {note}".strip())
 
+    def setChecked(self, on: bool):
+        self.banned = self.banned and not on
+        super().setChecked(on)
+
+    def nextCheckState(self):
+        if self.isChecked():
+            self.banned = True
+            self.setChecked(False)
+        elif self.banned:
+            self.banned = False
+            self.toggled.emit(False)
+        else:
+            self.setChecked(True)
+
     def set_count(self, n: int):
+        """Treffer, die eine Auswahl ergibt. Bei einem Ausschluss die Modelle, die er entfernt."""
         self.n = n
-        self.setAccessibleDescription("1 Modell" if n == 1 else f"{n} Modelle")
+        self.setAccessibleDescription(("ausgeschlossen, " if self.banned else "") + ("1 Modell" if n == 1 else f"{n} Modelle"))
         self.update()
 
     def sizeHint(self):
@@ -108,6 +128,8 @@ class Option(QPushButton):
         C, group = QPalette.ColorRole, QPalette.ColorGroup.Normal if self.isEnabled() else QPalette.ColorGroup.Disabled
         accent, text = pal.color(C.Highlight), pal.color(group, C.WindowText)
         muted = pal.color(C.PlaceholderText) if self.isEnabled() else text
+        if self.banned:
+            on, accent = True, QColor("#FF9187" if pal.color(C.Window).lightness() < 128 else "#B3261E")
         fill = QColor(accent)
         fill.setAlpha(34 if on else 14 if self.underMouse() and self.isEnabled() else 0)
         edge = QColor(accent) if on or self.hasFocus() else QColor(muted)
@@ -122,6 +144,8 @@ class Option(QPushButton):
         r = self.rect().adjusted(10, 0, -10, 0)
         mid = Qt.AlignmentFlag.AlignVCenter
         p.setPen(accent if on else text)
+        f.setStrikeOut(self.banned)
+        p.setFont(f)
         p.drawText(r, mid | Qt.AlignmentFlag.AlignLeft, self.title)
         p.setFont(self.font())
         if self.note:
@@ -129,7 +153,7 @@ class Option(QPushButton):
             p.drawText(r.adjusted(24, 0, 0, 0), mid | Qt.AlignmentFlag.AlignLeft, self.note)
         if self.n is not None:
             p.setPen(muted)
-            p.drawText(r, mid | Qt.AlignmentFlag.AlignRight, str(self.n))
+            p.drawText(r, mid | Qt.AlignmentFlag.AlignRight, f"−{self.n}" if self.banned and self.n else str(self.n))
 
 
 class Flow(QWidget):
@@ -288,6 +312,40 @@ def commit_input() -> None:
 
 class Combo(_Quiet, QComboBox):
     pass
+
+
+class FieldReset(QToolButton):
+    """Kleines „×“ im Feld. Es setzt nur dieses Feld auf „beliebig“ und zeigt sich, solange etwas eingestellt ist."""
+
+    def __init__(self, field: OptionalSpin | Combo, name: str):
+        super().__init__(field)
+        self.field = field
+        field.setProperty("clearable", True)  # hält den Platz frei, damit das Zeichen nie auf dem Text liegt
+        self.setText("×")
+        self.setProperty("clear", True)
+        self.setFixedSize(18, 20)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setToolTip(f"{name} zurücksetzen")
+        self.setAccessibleName(f"{name} zurücksetzen")
+        self.clicked.connect(self._clear)
+        field.installEventFilter(self)
+        self.sync()
+
+    def _clear(self):
+        self.field.setFocus()  # das Zeichen verschwindet gleich, der Fokus bliebe sonst irgendwo
+        self.field.setCurrentIndex(0) if isinstance(self.field, QComboBox) else self.field.setValue(0)
+        self.sync()
+
+    def sync(self):
+        f = self.field
+        self.setVisible((f.currentIndex() if isinstance(f, QComboBox) else f.value()) > 0)
+
+    def eventFilter(self, o, e):
+        if e.type() in (QEvent.Type.Resize, QEvent.Type.Show):
+            self.move(o.width() - 24 - self.width(), (o.height() - self.height()) // 2)
+            self.raise_()
+        return False
 
 
 class Form(QFormLayout):

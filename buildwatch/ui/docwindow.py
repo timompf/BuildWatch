@@ -315,6 +315,12 @@ class PagesView(QWidget):
 
     def paintEvent(self, e):
         p = QPainter(self)
+        try:
+            self._paint(p, e)
+        finally:  # siehe Canvas.paintEvent
+            p.end()
+
+    def _paint(self, p, e):
         ratio = self.devicePixelRatioF()
         for i, r in enumerate(self._rects()):
             if r.intersects(e.rect()):

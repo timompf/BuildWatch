@@ -1,7 +1,7 @@
 """Inhalte, die sich aus der Planung ergeben. Niemand trägt sie im Dokument noch einmal ein."""
 from __future__ import annotations
 
-from .. import calc, catalog, hardware, products, signs
+from .. import calc, catalog, hardware, notes, products, signs
 from ..calc import _num, days_text
 from ..model import Device
 from .engine import BOX, Card, Context, Heading, Images, Pairs, Plan, Table, Text
@@ -147,6 +147,16 @@ def _plans(book, ctx):
             Text("Die Pläne liegen am Ende dieses Dokuments bei.", muted=True), *(Plan(s, f) for s in book.p.sheets for f in s.views())]
 
 
+def _plan_notes(book, ctx):
+    return _all_notes(book, ctx) if notes.mode(book.p) == notes.LISTE else []
+
+
+def _all_notes(book, ctx):
+    """Für interne Unterlagen: immer, dort gibt es keinen Plan mit dem Text."""
+    rows = [[str(x.nr), x.ref, x.place, x.text] for x in notes.items(book.p)]
+    return [Table(["Nr.", "Bezug", "Plan", "Notiz"], rows, [7, 18, 23, 52])] if rows else []
+
+
 def _cards_on(book) -> bool:
     return not book.hidden(BY_KEY["system"], "kameras")
 
@@ -156,9 +166,9 @@ def _devices(book, ctx):
     for s in book.p.sheets:
         for d in sorted(s.devices, key=lambda d: (catalog.get(d.type).group != "video", d.name)):
             serial = "" if catalog.is_camera(d) and _cards_on(book) else d.serial
-            rows.append([d.name, catalog.get(d.type).label, d.product, s.place(d), serial, d.note.replace("\n", " ")])
-    head, widths = ["Kennzeichen", "Gerät", "Produkt", "Plan", "Seriennummer", "Notiz"], [12, 19, 23, 17, 15, 14]
-    keep = [i for i in range(6) if i < 4 or any(r[i] for r in rows)]
+            rows.append([d.name, catalog.get(d.type).label, d.product, s.place(d), serial])
+    head, widths = ["Kennzeichen", "Gerät", "Produkt", "Plan", "Seriennummer"], [12, 22, 27, 22, 17]
+    keep = [i for i in range(5) if i < 4 or any(r[i] for r in rows)]
     return [Table([head[i] for i in keep], [[r[i] for i in keep] for r in rows], [widths[i] for i in keep])] if rows else []
 
 
@@ -623,6 +633,6 @@ _BLOCKS = {
     "stueckliste": _bom, "pruef_kameras": _tests("pruef_kameras"), "pruef_system": _tests("pruef_system"), "pruef_kabel": _tests("pruef_kabel"),
     "unterlagen": _papers, "wartung": _service, "interessen": _interests, "privat": _private, "zwecke": _purposes, "fristen": _terms,
     "dauer": _duration, "rechte": _rights, "dsfa": _dsfa, "vds": _vds, "montage": _mounting, "preise": _priced, "summe": _sum,
-    "varianten": _variants, "offen": _open, "schildpflicht": _duty, "schild_aufgabe": _sign_task, "schild_orte": _sign_places,
+    "notizen": _plan_notes, "alle_notizen": _all_notes, "varianten": _variants, "offen": _open, "schildpflicht": _duty, "schild_aufgabe": _sign_task, "schild_orte": _sign_places,
     "schild_regeln": _sign_rules, "schild_grenzen": _sign_limits, "schild_quellen": _sign_sources, "rahmen": _frame,
 }

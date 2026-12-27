@@ -9,7 +9,7 @@ from datetime import date
 from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
-from .. import APP_NAME, __version__, calc, catalog, products
+from .. import APP_NAME, __version__, calc, catalog, notes, products
 from . import icons, render
 from .doc import Doc
 from .inspector import zone_text
@@ -19,6 +19,19 @@ from .theme import font
 PT = 0.0254 / 72  # Meter je Punkt
 RATIOS = (10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 5000)
 INK, MUTED, LINE = QColor("#1A2A37"), QColor("#566874"), QColor("#C4D0D7")
+
+
+def note_rows(items) -> tuple[list[str], list[list[str]]]:
+    return ["Nr.", "Bezug", "Plan", "Notiz"], [[str(x.nr), x.ref, x.place, x.text] for x in items]
+
+
+def shown_notes(doc: Doc, opt, sheet=None) -> list:
+    """Notizen, deren Nummer im Plan steht."""
+    if not opt.notes:
+        return []
+    ids = {e.id for s in doc.project.sheets for e in (*s.notes, *(d for d in s.devices if render._shown(d, opt)))
+           if sheet is None or s is sheet and (opt.floor is None or e.floor == opt.floor or opt.others)}
+    return [x for x in notes.items(doc.project) if x.id in ids]
 
 
 def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
@@ -54,7 +67,8 @@ def _safe(v: str) -> str:
 def csv_text(doc: Doc) -> str:
     out = io.StringIO()
     w = csv.writer(out, delimiter=";", lineterminator="\r\n")
-    for head, rows in (device_rows(doc), cable_rows(doc)):
+    free = [x for x in notes.items(doc.project) if not x.device]
+    for head, rows in (device_rows(doc), cable_rows(doc), note_rows(free)):
         if rows:
             w.writerow(head)
             w.writerows([_safe(v) for v in r] for r in rows)
@@ -67,31 +81,57 @@ def write_csv(doc: Doc, path: str) -> None:
         f.write(csv_text(doc))
 
 
-def sheet_image(doc: Doc, sheet, opt, width: int | None = None) -> QImage:
+def sheet_image(doc: Doc, sheet, opt, width: int | None = None, how: str | None = None) -> QImage:
+    """`how`: Art der Notizen. None nimmt die Vorgabe des Projekts und hängt die Notizliste unter den Plan."""
     w = width or max(min(sheet.width, 6000), 2400)
     k = w / sheet.width
-    img = QImage(w, max(int(sheet.height * k), 1), QImage.Format.Format_RGB32)
+    s = max(w / 1800, 1)  # Symbole so groß wie auf einem 1800 Punkte breiten Bildschirm
+    height = max(int(sheet.height * k), 1)
+    listed = shown_notes(doc, opt, sheet) if how is None and notes.mode(doc.project) == notes.LISTE else []
+    rows, below = _note_lines(listed, w, s)
+    img = QImage(w, height + below, QImage.Format.Format_RGB32)
     img.fill(0xFFFFFFFF)
     p = QPainter(img)
-    s = max(w / 1800, 1)  # Symbole so groß wie auf einem 1800 Punkte breiten Bildschirm
+    p.setClipRect(0, 0, w, height)
     p.save()
     p.scale(k, k)
     render.paint_sheet(p, sheet, doc.project.settings, doc.coverages(sheet), s / k, doc.background(sheet), opt,
-                       zones=doc.analyse(sheet))
+                       zones=doc.analyse(sheet), marks=(how or notes.mode(doc.project), notes.numbers(doc.project)))
     p.restore()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     if sheet.m_per_px:
-        p.fillRect(QRectF(10 * s, img.height() - 46 * s, 178 * s, 36 * s), QColor(255, 255, 255, 225))
-        render.draw_scale_bar(p, 20 * s, img.height() - 17 * s, 150 * s, sheet.m_per_px / k, s=s)
+        p.fillRect(QRectF(10 * s, height - 46 * s, 178 * s, 36 * s), QColor(255, 255, 255, 225))
+        render.draw_scale_bar(p, 20 * s, height - 17 * s, 150 * s, sheet.m_per_px / k, s=s)
     if sheet.attribution:
         p.setFont(font(11 * s))
-        r = QRectF(img.width() * 0.3, img.height() - 24 * s, img.width() * 0.7 - 8 * s, 20 * s)
+        r = QRectF(img.width() * 0.3, height - 24 * s, img.width() * 0.7 - 8 * s, 20 * s)
         p.setPen(QColor("white"))
         p.drawText(r.translated(s, s), Qt.AlignmentFlag.AlignRight, sheet.attribution)
         p.setPen(INK)
         p.drawText(r, Qt.AlignmentFlag.AlignRight, sheet.attribution)
+    p.setClipping(False)
+    y = height + 16 * s
+    for x, h in rows:
+        render.badge(p, 30 * s, y + 10 * s, str(x.nr), s)
+        p.setPen(INK)
+        p.setFont(font(14 * s))
+        p.drawText(QRectF(60 * s, y, w - 80 * s, h), int(NOTE_FLAGS), f"{x.ref}: {x.text}")
+        y += h + 8 * s
     p.end()
     return img
+
+
+NOTE_FLAGS = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap
+
+
+def _note_lines(items, w: int, s: float) -> tuple[list, int]:
+    """Zeilen unter dem Bild mit ihrer Höhe und die Höhe zusammen."""
+    probe = QImage(1, 1, QImage.Format.Format_RGB32)
+    p = QPainter(probe)
+    p.setFont(font(14 * s))
+    rows = [(x, max(p.boundingRect(QRectF(0, 0, w - 80 * s, 1e6), int(NOTE_FLAGS), f"{x.ref}: {x.text}").height(), 20 * s)) for x in items]
+    p.end()
+    return rows, int(sum(h + 8 * s for _, h in rows) + 24 * s) if rows else 0
 
 
 class Page:
@@ -134,8 +174,9 @@ class Page:
             self.text(QRectF(x + w * cx + 8, y + cy + 11, w * cw - 12, 13), v, 9.5)
         return x, y
 
-    def plan(self, sheet, opt, floor=None):
-        """Planblatt. `floor` None zeigt alle Geschosse zusammen."""
+    def plan(self, sheet, opt, floor=None, how: str | None = None):
+        """Planblatt. `floor` None zeigt alle Geschosse zusammen, `how` ist die Art der Notizen."""
+        how = how or notes.mode(self.doc.project)
         opt = replace(opt, floor=floor, others=floor is None)
         part = sheet if floor is None else sheet.on_floor(floor)
         p, st = self.p, self.doc.project.settings
@@ -154,7 +195,8 @@ class Page:
         p.translate(x, y)
         p.scale(k, k)
         zones = self.doc.analyse(sheet)
-        render.paint_sheet(p, sheet, st, self.doc.coverages(sheet), 0.62 / k, self.doc.background(sheet), opt, zones=zones)
+        render.paint_sheet(p, sheet, st, self.doc.coverages(sheet), 0.62 / k, self.doc.background(sheet), opt, zones=zones,
+                           marks=(how, notes.numbers(self.doc.project)))
         p.restore()
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(INK, 0.9))
@@ -202,6 +244,10 @@ class Page:
                 self.text(QRectF(lx + 20, ly, side - 20, 12), f"{n} × {catalog.get(key).label}", 8.2)
                 ly += 15
             ly += 8
+        if how == notes.LISTE and ly < bottom - 30 and shown_notes(self.doc, opt, sheet):
+            render.badge(p, lx + 7, ly + 6, "1", 0.62)
+            self.text(QRectF(lx + 20, ly, side - 20, 12), "Notiz, Text im Anhang unter dieser Nummer", 8.2)
+            ly += 22
         if part.zones and opt.zones and ly < bottom - 50:
             section("Zonen")
             results = {r.id: r for r in zones}
@@ -283,10 +329,14 @@ def write_pdf(doc: Doc, path: str, opt, size=QPageSize.PageSizeId.A3) -> None:
                     pdf.new_page()
                 first = False
                 pdf.plan(s, opt, floor)
+        listed = shown_notes(doc, opt) if notes.mode(doc.project) == notes.LISTE else []
+        if listed:
+            pdf.new_page()
+            pdf.table("Notizen zum Plan", *note_rows(listed), [5, 16, 22, 80], 24)
         head, rows = device_rows(doc)
         if rows:
-            pdf.new_page()
-            y = pdf.table("Geräteliste", head, rows, [9, 15, 17, 11, 7, 9, 7, 9, 11, 6, 7, 18], 24)
+            pdf.new_page()  # Notizen stehen schon im Plan oder in der Notizliste
+            y = pdf.table("Geräteliste", head[:-1], [r[:-1] for r in rows], [9, 17, 22, 14, 7, 9, 7, 9, 11, 6, 7], 24)
             ch, cr = cable_rows(doc)
             if cr:
                 if y > pdf.H - 110:
