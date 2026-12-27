@@ -11,7 +11,7 @@ from PySide6.QtGui import QIcon, QImage, QImageReader, QPainter, QPalette, QPixm
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
                                QListWidgetItem, QMenu, QMessageBox, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import calc, catalog, hardware, importer, notes, products, racks, signs
+from .. import alarm, calc, catalog, hardware, importer, notes, products, racks, signs
 from ..calc import _num, days_text
 from ..docs.engine import Book
 from ..docs.forms import LAENDER
@@ -529,6 +529,34 @@ def rack_choice(i, f, sel: list[Device]):
 
 
 # --- Rekorder, Switch, USV ---
+def model_box(i, sel):
+    """Brand und Einbruch: Modell je Hersteller wählen, darunter die Bestellangaben."""
+    d = sel[0]
+    found = alarm.models(d.type)
+    if not found or any(e.type != d.type for e in sel):
+        return
+    b = QToolButton()
+    b.setText("Modell wählen")
+    b.setProperty("box", True)
+    m = QMenu(b)
+    for maker in dict.fromkeys(x.maker for x in found):
+        sub = m.addMenu(maker)
+        sub.setToolTipsVisible(True)
+        for x in found:
+            if x.maker == maker:
+                a = sub.addAction(x.model, lambda x=x: ([alarm.apply(x, e) for e in sel], i.doc.touch(), i.doc.commit(), i.rebuild()))
+                a.setToolTip("\n".join(t for t in (x.text, x.facts) if t))
+    b.setMenu(m)
+    b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+    b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+    i.box.addWidget(b)
+
+    def info():
+        x = alarm.find(d.product)
+        return "\n".join(t for t in (x.text, x.facts) if t) if x else "Noch kein Modell aus dem Katalog gewählt."
+    i.box.addWidget(_result(i, lambda: (info(), True), 3))
+
+
 def hardware_box(i, sel):
     d, p = sel[0], i.doc.project
     if d.type in ("nvr", "switch"):

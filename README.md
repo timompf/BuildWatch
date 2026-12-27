@@ -50,6 +50,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Veröffentlichen: Version in `buildwatch/__init__.py` und in der metainfo-Datei erhöhen, `docs/releases/<Version>.md` schreiben, bei GitHub Actions „Release“ mit „veroeffentlichen“ starten. Der Ablauf baut und prüft Flatpak und MSI aus demselben Stand.
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
 - Rekorder und Switches: `buildwatch/data/axis-technik.txt`. Zubehör: `buildwatch/data/axis-zubehoer.txt`.
+- Brand und Einbruch: Bauarten in `catalog.py` (`_alarm`, mit BHE-Kürzel in `symbol`), Modelle von Hekatron, Esser, Telenot und Honeywell in `buildwatch/data/melder.txt`, gelesen von `buildwatch/alarm.py`. Quellen stehen im Kopf der Datei. Leere Felder heißen: nicht gefunden.
 - DWG liest das eigenständige Programm `dwg2dxf` aus LibreDWG 0.13.3 (GPL-3.0-or-later). `flatpak/libredwg.sh` lädt den Quelltext und baut es.
 - Technik je Modell (Schwenken, Neigen, Zoom, senkrechter Winkel, Bildrate, Ton, Leistung): `buildwatch/data/axis-datenblatt.txt`, aus den Axis-Datenblättern, Stand 27.12.2026. Der Kopf der Datei erklärt die Kürzel. Jedes neue Modell braucht dort eine Zeile, sonst schlägt der Test fehl.
 - Sperren und Grenzen je Modell: `buildwatch/limits.py`. Fehlt eine Angabe oder ist ihr Nullpunkt unklar, sperrt BuildWatch nichts. Vorhandene Projekte behalten ihre Werte, bis jemand „An Datenblatt anpassen“ wählt.

@@ -25,6 +25,7 @@ class DeviceType:
     icon: str
     coverage: str = "none"  # camera | sector | none
     defaults: dict = field(default_factory=dict)
+    symbol: str = ""  # Kürzel des Zeichens im Prüfbuch (BHE), sonst nach den BHE-Zeichensymbolen
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,12 @@ def change_norm(project: Project, old: str, new: str) -> None:
         z.level = next((i for i, v in enumerate(lv) if v.px_m >= z.need), len(lv) - 1)
 
 
+def _alarm(key: str, label: str, group: str, prefix: str, height: float, symbol: str = "", icon: str = "", area: tuple = ()) -> DeviceType:
+    """Brand- und Einbruchmeldetechnik. `icon` ist ein gezeichnetes Zeichen oder das Kürzel im Plan, `area` Winkel und Reichweite."""
+    more = dict(hfov=area[0], range_m=area[1]) if area else {}
+    return DeviceType(key, label, group, prefix, icon or prefix, "sector" if area else "none", {**more, "height": height}, symbol)
+
+
 _CAM = dict(poe_w=8.0)
 _T = [
     DeviceType("cam_bullet", "Bullet-Kamera", "video", "K", "bullet", "camera", {**_CAM}),
@@ -138,18 +145,62 @@ _T = [
     DeviceType("lamp", "Leuchte", "net", "L", "lamp", "sector", {"hfov": 360.0, "range_m": 8.0, "height": 3.5}),
     DeviceType("monitor", "Monitor", "net", "MO", "monitor", defaults={"height": 1.5}),
     DeviceType("ap", "WLAN-Zugangspunkt", "net", "AP", "ap", defaults={"height": 2.8, "poe_w": 13.0}),
-    DeviceType("panel", "Alarmzentrale", "intrusion", "AZ", "panel", defaults={"height": 1.5}),
-    DeviceType("pir", "Bewegungsmelder", "intrusion", "BM", "pir", "sector",
-               {"hfov": 90.0, "range_m": 12.0, "height": 2.3}),
-    DeviceType("curtain", "Vorhangmelder", "intrusion", "BM", "pir", "sector",
-               {"hfov": 10.0, "range_m": 8.0, "height": 2.3}),
-    DeviceType("contact", "Öffnungskontakt", "intrusion", "MK", "contact", defaults={"height": 2.0}),
-    DeviceType("glassbreak", "Glasbruchmelder", "intrusion", "GB", "glassbreak", "sector",
-               {"hfov": 360.0, "range_m": 6.0, "height": 2.3}),
-    DeviceType("siren", "Sirene mit Blitz", "intrusion", "SI", "siren", defaults={"height": 3.5}),
-    DeviceType("keypad", "Bedienteil", "intrusion", "BT", "keypad", defaults={"height": 1.4}),
-    DeviceType("smoke", "Rauchmelder", "fire", "RM", "smoke", defaults={"height": 2.5}),
-    DeviceType("callpoint", "Handfeuermelder", "fire", "HM", "callpoint", defaults={"height": 1.4}),
+    _alarm("panel", "Einbruchmelderzentrale", "intrusion", "AZ", 1.5, "EMZ", "panel"),
+    _alarm("pir", "Bewegungsmelder", "intrusion", "BM", 2.3, "IM", "pir", (90.0, 12.0)),
+    _alarm("curtain", "Vorhangmelder", "intrusion", "BM", 2.3, "IM", "pir", (10.0, 8.0)),
+    _alarm("pir_long", "Streckenmelder", "intrusion", "BM", 2.3, "IM", "pir", (4.0, 50.0)),
+    _alarm("dual", "Dual-Bewegungsmelder", "intrusion", "BM", 2.3, "DU", "pir", (90.0, 10.0)),
+    _alarm("ceiling", "Decken-Bewegungsmelder 360°", "intrusion", "BM", 3.0, "IMR", "BM", (360.0, 10.0)),
+    _alarm("barrier", "Lichtschranke, Lichtvorhang", "intrusion", "LS", 1.0, "LS"),
+    _alarm("contact", "Magnetkontakt, Öffnung", "intrusion", "MK", 2.0, "MK", "contact"),
+    _alarm("bolt", "Riegelkontakt", "intrusion", "RK", 1.0, "SK"),
+    _alarm("shutter", "Rolltorkontakt", "intrusion", "RT", 0.1, "FZK"),
+    _alarm("glassbreak", "Glasbruchmelder, akustisch", "intrusion", "GB", 2.3, "GMak", "glassbreak", (360.0, 6.0)),
+    _alarm("glass_sensor", "Glasbruchsensor, Scheibe", "intrusion", "GB", 1.5, "GMp", "glassbreak"),
+    _alarm("seismic", "Körperschallmelder", "intrusion", "KS", 1.5, "KM"),
+    _alarm("holdup", "Überfallmelder", "intrusion", "UM", 0.9, "ÜM"),
+    _alarm("mat", "Trittmatte", "intrusion", "TM", 0.0, "DM"),
+    _alarm("water", "Wassermelder", "intrusion", "WA", 0.0, "WAM"),
+    _alarm("gas", "Gasmelder", "intrusion", "GM", 2.3, "GAS"),
+    _alarm("co", "Kohlenmonoxidmelder", "intrusion", "CO", 1.5, "COM"),
+    _alarm("siren", "Sirene mit Blitz", "intrusion", "SI", 3.5, "SA", "siren"),
+    _alarm("siren_out", "Sirene ohne Blitz", "intrusion", "SI", 3.5, "Sr", "siren"),
+    _alarm("siren_in", "Innensirene", "intrusion", "SI", 2.3, "Sr", "siren"),
+    _alarm("keypad", "Bedienteil", "intrusion", "BT", 1.4, "ABF", "keypad"),
+    _alarm("arming", "Schalteinrichtung, Blockschloss", "intrusion", "SE", 1.1, "SL"),
+    _alarm("arm_reader", "Leser zum Scharfschalten", "intrusion", "LE", 1.1, "AW"),
+    _alarm("lock_element", "Sperrelement", "intrusion", "SP", 1.1, "SPE"),
+    _alarm("intrusion_module", "Meldergruppen- und Busmodul", "intrusion", "MO", 2.3, "ADR"),
+    _alarm("intrusion_psu", "Netzteil Einbruchmeldetechnik", "intrusion", "NT", 1.5, "NG"),
+    _alarm("dialer", "Übertragungseinrichtung Einbruch", "intrusion", "UE", 1.5, "ÜG", "ÜE"),
+    _alarm("fire_panel", "Brandmelderzentrale", "fire", "BMZ", 1.5, "BMZ"),
+    _alarm("smoke", "Rauchmelder, optisch", "fire", "RM", 2.5, "RMO", "RM"),
+    _alarm("heat_max", "Wärmemelder, Maximal", "fire", "WM", 2.5, "WMM", "WM"),
+    _alarm("heat_diff", "Wärmemelder, Differential", "fire", "WM", 2.5, "WMD", "WD"),
+    _alarm("multi", "Mehrfachsensormelder", "fire", "MM", 2.5, "OT", "OT"),
+    _alarm("multi_co", "Mehrfachsensor mit CO", "fire", "MM", 2.5, "OKW", "CO"),
+    _alarm("duct", "Lüftungskanalmelder", "fire", "LK", 2.5, "LKM"),
+    _alarm("aspirating", "Ansaugrauchmelder", "fire", "RAS", 1.8, "ASR"),
+    _alarm("beam", "Linienförmiger Rauchmelder", "fire", "LR", 4.0, "RL"),
+    _alarm("line_heat", "Linienförmiger Wärmemelder", "fire", "LW", 3.0, "WLM"),
+    _alarm("flame", "Flammenmelder", "fire", "FM", 3.0, "FMM"),
+    _alarm("callpoint", "Handfeuermelder", "fire", "HM", 1.4, "NAM", "HM"),
+    _alarm("fire_sounder", "Signalgeber, akustisch", "fire", "SG", 2.3, "SA"),
+    _alarm("fire_strobe", "Signalgeber, optisch", "fire", "BL", 2.3, "SO"),
+    _alarm("fire_combi", "Signalgeber, Ton und Blitz", "fire", "SG", 2.3, "SA", "S+"),
+    _alarm("remote_led", "Melder-Parallelanzeige", "fire", "PA", 2.3, "MA"),
+    _alarm("fire_module", "Ein-/Ausgabemodul (Koppler)", "fire", "KO", 2.3, "STR"),
+    _alarm("fire_psu", "Netzteil Brandmeldetechnik", "fire", "NT", 1.5, "NG"),
+    _alarm("fire_operator", "Abgesetztes Bedienfeld", "fire", "BF", 1.5, "ABF"),
+    _alarm("fibs", "FIBS, Informations- und Bediensystem", "fire", "FIBS", 1.5, "FIBS"),
+    _alarm("fat", "FAT, Feuerwehr-Anzeigetableau", "fire", "FAT", 1.5, "FAT"),
+    _alarm("fbf", "FBF, Feuerwehr-Bedienfeld", "fire", "FBF", 1.5, "FBF"),
+    _alarm("fsd", "FSD, Feuerwehr-Schlüsseldepot", "fire", "FSD", 1.2, "FSD"),
+    _alarm("sda", "SDA, Schlüsseldepot-Adapter", "fire", "SDA", 1.5, "SDA"),
+    _alarm("fse", "FSE, Freischaltelement", "fire", "FSE", 1.5, "FSE"),
+    _alarm("fbl", "Feuerwehr-Blitzleuchte", "fire", "FBL", 3.5, "FBL"),
+    _alarm("plan_box", "Laufkartendepot", "fire", "LKD", 1.5, "LKD"),
+    _alarm("fire_ue", "Übertragungseinrichtung Brand", "fire", "UEB", 1.5, "ÜG", "ÜE"),
     DeviceType("reader", "Kartenleser", "access", "ZK", "reader", defaults={"height": 1.1}),
     DeviceType("lock", "Türöffner / Motorschloss", "access", "TO", "lock", defaults={"height": 1.1}),
 ]

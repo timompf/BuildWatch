@@ -5,14 +5,14 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLineEdit, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from .. import catalog
+from .. import alarm, catalog
 from . import icons
 from .catalogview import ROLE, CatalogView, facts, start_drag  # noqa: F401
 from .widgets import Slot, Tabs, button, fixed_scroll, keep_space, label
 
 
 class Palette(QTreeWidget):
-    """Eigene Vorlagen und allgemeine Geräte aller Gewerke."""
+    """Eigene Vorlagen und allgemeine Geräte aller Gewerke. Unter Brand und Einbruch stehen je Bauart die Modelle der Hersteller."""
     chosen = Signal(str, dict)
 
     def __init__(self):
@@ -34,9 +34,14 @@ class Palette(QTreeWidget):
 
         def group(title, entries, open_):
             nonlocal count
-            entries = [e for e in entries if all(w in f"{e[0]} {title}".lower() for w in words)]
-            count += len(entries)
-            if not entries:
+            hits = []
+            for name, key, tpl in entries:
+                own = all(w in f"{name} {title}".lower() for w in words)
+                found = [] if tpl else [m for m in alarm.models(key) if own or alarm.fits(m, words)]
+                if own or found:
+                    hits.append((name, key, tpl, found, own))
+                    count += own + (len(found) if words else 0)
+            if not hits:
                 return
             g = QTreeWidgetItem([title])
             g.setFlags(Qt.ItemFlag.ItemIsEnabled)
@@ -44,12 +49,18 @@ class Palette(QTreeWidget):
             f.setWeight(QFont.Weight.DemiBold)
             g.setFont(0, f)
             self.addTopLevelItem(g)
-            for name, key, tpl in entries:
+            for name, key, tpl, found, own in hits:
                 it = QTreeWidgetItem([name])
                 it.setIcon(0, icons.device_icon(key))
                 it.setData(0, ROLE, (key, tpl))
-                it.setToolTip(0, name)
+                it.setToolTip(0, name + (f"\n{len(found)} Modelle zum Aufklappen" if len(found) > 1 else "\n1 Modell zum Aufklappen" if found else ""))
                 g.addChild(it)
+                for m in found:
+                    sub = QTreeWidgetItem([f"{m.model}, {m.maker}"])  # das Modell vorn, sonst schneidet die schmale Spalte es ab
+                    sub.setData(0, ROLE, (key, m.template))
+                    sub.setToolTip(0, "\n".join(t for t in (m.name, m.text, m.facts) if t))
+                    it.addChild(sub)
+                it.setExpanded(bool(words) and not own)
             g.setExpanded(open_ or bool(words))
         group("Eigene Vorlagen", [(t["name"], t["type"], t["werte"]) for t in templates], True)
         for key, title in catalog.GROUPS.items():
