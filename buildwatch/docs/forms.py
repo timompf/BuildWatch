@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from ..notes import MODES
 from ..signs import EIGEN, NUTZUNG, WER
 
 
@@ -243,6 +244,9 @@ DOCUMENTS: tuple[Document, ...] = (
     )),
     Document("system", "Systemplanung", "Kundendokumentation", basis="DIN EN IEC 62676-4, Phase 5", sections=(
         Section("lageplan", "Lagepläne", (F("auto.plaene", "Lagepläne", "auto", must=True),)),
+        Section("notizen", "Notizen zum Plan", (
+            F("plan.notizen", "Ausgabe", "choice", quiet=True, options=MODES, default=MODES[0], help="Gilt für alle Pläne des Projekts"),
+            F("auto.notizen", "Notizliste", "auto"))),
         Section("geraete", "Geräte", (F("auto.geraete", "Geräteliste", "auto", must=True),)),
         Section("kameras", "Kamerablätter", (F("auto.kamerablaetter", "Kamerablätter", "auto"),)),
         Section("netz", "Netzwerk und Versorgung", (
@@ -402,6 +406,7 @@ DOCUMENTS: tuple[Document, ...] = (
     )),
     Document("montage", "Montageliste", "Intern", internal=True, basis="Arbeitsblatt für die Montage", sections=(
         Section("m_kameras", "Kameras montieren", (F("auto.montage", "Kameras", "auto"),)),
+        Section("m_notizen", "Notizen", (F("auto.alle_notizen", "Notizliste", "auto"),)),
         Section("m_kabel", "Kabel verlegen", (F("auto.kabel", "Kabelliste", "auto"),)),
         Section("m_material", "Material", (F("auto.stueckliste", "Stückliste", "auto"),)),
         Section("m_hinweise", "Hinweise", (F("intern.montage", "Hinweise für die Montage", "long"), F("intern.werkzeug", "Werkzeug und Hilfsmittel", "long"))),

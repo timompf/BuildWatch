@@ -224,6 +224,7 @@ class Note(_Base):
     text: str = ""
     x: float = 0.0
     y: float = 0.0
+    numbered: bool = False  # Notiz mit Nummer für die Notizliste, sonst Beschriftung im Plan
     id: str = field(default_factory=new_id)
     floor: str = ""  # ID des Geschosses, leer = Außen
 

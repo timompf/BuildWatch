@@ -225,7 +225,7 @@ def test_exports(win, tmp_path):
     report.write_pdf(win.doc, str(pdf), win.canvas.opt)
     import pypdfium2
     doc = pypdfium2.PdfDocument(str(pdf))
-    assert len(doc) == 3
+    assert len(doc) == 4  # zwei Pläne, Notizen, Geräteliste
     text = doc[0].get_textpage().get_text_bounded()
     assert "Bildqualit" in text and "K01" in text and "1:" in text
     report.write_csv(win.doc, str(csv))

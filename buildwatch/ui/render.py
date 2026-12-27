@@ -14,18 +14,22 @@ from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath,
 from shapely.geometry import Point
 from shapely.ops import unary_union
 
-from .. import catalog, coverage, floors, optics
+from .. import catalog, coverage, floors, notes, optics
 from ..model import Sheet, Settings
 from . import icons
 from .theme import CABLE_COLORS, MARK, OBSTACLE_COLORS, font
 
 SYMBOL = 30  # Durchmesser eines Gerätesymbols in Ausgabepunkten
+BADGE = 17  # Nummer einer Notiz
+BADGE_AT = 13  # Abstand der Nummer zur Mitte des Geräts
+NOTE = "#FFDD57"
 
 
 @dataclass
 class Options:
     coverage: bool = True
     labels: bool = True
+    notes: bool = True
     zones: bool = True
     zone_labels: bool = True
     cables: bool = True
@@ -86,15 +90,18 @@ def _pen(color, width, style=Qt.PenStyle.SolidLine) -> QPen:
     return QPen(QColor(color), width, style, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
 
 
+def plate_size(p: QPainter, text: str, px=12) -> tuple[float, float]:
+    p.setFont(font(px))
+    r = p.fontMetrics().boundingRect(QRectF(0, 0, 900, 9000).toRect(), Qt.AlignmentFlag.AlignLeft, text)
+    return r.width() + 10, r.height() + 3
+
+
 def plate(p: QPainter, x: float, y: float, text: str, u: float, bg="#FFFFFF", fg="#1A2A37", px=12, center=True):
     """Beschriftung auf einem Schildchen, in Ausgabegröße."""
     p.save()
     p.translate(x, y)
     p.scale(u, u)
-    f = font(px)
-    p.setFont(f)
-    r = p.fontMetrics().boundingRect(QRectF(0, 0, 900, 400).toRect(), Qt.AlignmentFlag.AlignLeft, text)
-    w, h = r.width() + 10, r.height() + 3
+    w, h = plate_size(p, text, px)
     box = QRectF(-w / 2 if center else 0, 0, w, h)
     c = QColor(bg)
     c.setAlpha(225)
@@ -111,7 +118,8 @@ def num(v: float, digits: int = 1) -> str:
 
 
 def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, bg: Background | None = None,
-                opt: Options | None = None, selection=frozenset(), zones=None, clip: QRectF | None = None) -> None:
+                opt: Options | None = None, selection=frozenset(), zones=None, clip: QRectF | None = None, marks: tuple[str, dict] = (notes.AUS, {})) -> None:
+    """`marks`: Art der Notizen und ihre Nummern."""
     opt = opt or Options()
     mpp = sheet.m_per_px
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -124,8 +132,11 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
     if st.night:
         p.fillRect(full, QColor(12, 22, 48, 130))
 
+    show_notes = opt.notes and marks[0] != notes.AUS
     if not sheet.floors:
         _layer(p, sheet, sheet, st, covs, u, opt, selection, zones, full)
+        if show_notes:
+            _notes(p, sheet, u, opt, selection, marks)
         return
     outside = sheet.on_floor("")
     inner = opt.floor not in (None, "")
@@ -146,6 +157,12 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
         for o in outside.obstacles:
             if o.kind == "building":
                 _obstacle(p, o, u, o.id in selection, mpp, faint=True, fill=False)
+    for f in order if show_notes else ():
+        p.save()
+        if opt.floor is not None and f != opt.floor:
+            p.setOpacity(0.45)
+        _notes(p, sheet.on_floor(f), u, opt, selection, marks)
+        p.restore()
 
 
 def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, full):
@@ -217,8 +234,64 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
             plate(p, x, y, text, u, fg="#1A2A37" if not r or r.ok else "#B3261E")
     if opt.labels:
         for n in sheet.notes:
+            if n.numbered:
+                continue
             plate(p, n.x, n.y, n.text or "Text", u, bg="#FFF6CC", px=13, center=False,
                   fg=MARK if n.id in selection else "#1A2A37")
+
+
+def _notes(p, sheet: Sheet, u, opt, selection, marks):
+    """Notizen liegen über allem anderen, damit kein Bezug verdeckt ist."""
+    how, nr = marks
+    spots = [(d, d.x + BADGE_AT * u, d.y - BADGE_AT * u, d.note) for d in sheet.devices if d.id in nr and _shown(d, opt)]
+    spots += [(n, n.x, n.y, n.text) for n in sheet.notes if n.numbered]
+    half, low = SYMBOL * 0.6, SYMBOL * 0.62 + (17 if opt.labels else 0)
+    taken = [QRectF(d.x - half * u, d.y - half * u, 2 * half * u, (half + low) * u) for d in sheet.devices if _shown(d, opt)]
+
+    def size(t):
+        p.save()
+        w, h = plate_size(p, t)
+        p.restore()
+        return w * u, h * u
+    if how == notes.PLAN:  # freie Notizen bleiben, wo sie gesetzt sind
+        taken += [QRectF(n.x, n.y, *size(notes.wrapped(n.text or "Notiz") if n.numbered else n.text)) for n in sheet.notes if n.numbered or opt.labels]
+    for e, x, y, text in spots:
+        sel = e.id in selection
+        if how == notes.PLAN:
+            t = notes.wrapped(text or "Notiz")
+            if hasattr(e, "bearing"):  # am Gerät, ohne andere Geräte und Notizen zu verdecken
+                w, h = size(t)
+                gap = (half + 4) * u
+                places = [QRectF(e.x - w / 2, e.y + low * u, w, h), QRectF(e.x - w / 2, e.y - gap - h, w, h),
+                          QRectF(e.x + gap, e.y - h / 2, w, h), QRectF(e.x - gap - w, e.y - h / 2, w, h),
+                          *(QRectF(e.x - w / 2 + dx * w / 2, e.y + low * u if down else e.y - gap - h, w, h) for down in (True, False) for dx in (-1, 1))]
+                inside = QRectF(0, 0, sheet.width, sheet.height)
+                box = min(places, key=lambda r: sum(_overlap(r, o) for o in taken) + _overlap(r, r) - _overlap(r, inside))
+                taken.append(box)
+                x, y = box.x(), box.y()
+            plate(p, x, y, t, u, bg=NOTE, center=False, fg=MARK if sel else "#1A2A37")
+        elif how == notes.LISTE:
+            badge(p, x, y, str(nr.get(e.id, "?")), u, sel)
+
+
+def _overlap(a: QRectF, b: QRectF) -> float:
+    r = a.intersected(b)
+    return max(r.width(), 0) * max(r.height(), 0)
+
+
+def badge(p: QPainter, x: float, y: float, text: str, u: float, sel: bool = False):
+    p.save()
+    p.translate(x, y)
+    p.scale(u, u)
+    w = BADGE + 7 * max(len(text) - 1, 0)
+    r = QRectF(-w / 2, -BADGE / 2, w, BADGE)
+    p.setPen(QPen(QColor(MARK if sel else "#1A2A37"), 1.8 if sel else 1.1))
+    p.setBrush(QColor(NOTE))
+    p.drawRoundedRect(r, BADGE / 2, BADGE / 2)
+    p.setFont(font(11, QFont.Weight.DemiBold))
+    p.setPen(QColor("#1A2A37"))
+    p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
+    p.restore()
 
 
 def _label_point(points):

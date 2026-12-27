@@ -11,7 +11,7 @@ from PySide6.QtCore import QByteArray, QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QImage, QPageLayout, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QTextDocument,
                            QTextDocumentWriter, QTextLayout, QTextOption)
 
-from .. import APP_NAME, __version__
+from .. import APP_NAME, __version__, notes
 from ..docs import engine
 from ..docs.engine import Book, Card, Context, Heading, Images, Pairs, Plan, Sign, Table, Text, Title
 from ..docs.forms import BY_KEY, Document
@@ -316,7 +316,7 @@ class Layout:
         doc = self.doc
 
         def draw(p, no):
-            report.Page(doc, p, *A3_WIDE, no).plan(b.sheet, opt, b.floor)
+            report.Page(doc, p, *A3_WIDE, no).plan(b.sheet, opt, b.floor, notes.doc_mode(doc.project))
         self.op(draw)
         self.y = A4[1]  # der nächste Baustein beginnt auf einer neuen Seite
 
@@ -613,7 +613,7 @@ def to_html(doc: Doc, parts: list[tuple[str, list]]) -> tuple[str, dict[str, QIm
             elif isinstance(b, Images):
                 out += [f"<p>{img(QImage.fromData(d), 400)}<br>{e(c)}</p>" for d, c in b.items]
             elif isinstance(b, Plan):
-                out.append(f"<p>{img(report.sheet_image(doc, b.sheet, render.Options(floor=b.floor, others=b.floor is None), 1600), 600)}<br>{e(b.sheet.title(b.floor))}</p>")
+                out.append(f"<p>{img(report.sheet_image(doc, b.sheet, render.Options(floor=b.floor, others=b.floor is None), 1600, notes.doc_mode(doc.project)), 600)}<br>{e(b.sheet.title(b.floor))}</p>")
             elif isinstance(b, Sign):
                 out.append("<p></p><p></p>" + "".join(f"<p>{'_' * 45}<br>{e(r)}: Ort, Datum, Name, Unterschrift</p>" for r in b.roles))
     return "<html><body style='font-family:sans-serif;font-size:10pt'>" + "".join(out) + "</body></html>", images
