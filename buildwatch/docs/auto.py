@@ -92,6 +92,12 @@ def _tasks(book, ctx):
     return [Table(["Kamera", "Überwachter Bereich", "Zweck", "Zielstufe", "Gefordert", "Geplant"], rows, [10, 24, 27, 14, 15, 10])] if rows else []
 
 
+def _zone_area(r) -> str:
+    if not r.area and not r.cut:
+        return "ohne Maßstab"
+    return f"{_num(r.area)} m²" + (f", ohne {_join(r.cut)}" if r.cut else "")
+
+
 def _zones(book, ctx):
     rows = []
     for s in book.p.sheets:
@@ -99,9 +105,10 @@ def _zones(book, ctx):
         for z, r in zip(s.zones, book.zones(s)):
             if z.kind == "watch":
                 lv = catalog.levels(book.p.settings.norm)
-                rows.append([z.name, s.place(z), lv[min(z.level, len(lv) - 1)].name, f"{r.share * 100:.0f} %" if r.area else "ohne Maßstab",
+                rows.append([z.name, s.place(z), lv[min(z.level, len(lv) - 1)].name, _zone_area(r),
+                             f"{r.share * 100:.0f} %" if r.area else "",
                              _join(names.get(i, "") for i in r.devices)])
-    return [Heading("Überwachungszonen", 3), Table(["Zone", "Plan", "Mindeststufe", "Erfüllt auf", "Kameras"], rows, [26, 20, 18, 14, 22])] if rows else []
+    return [Heading("Überwachungszonen", 3), Table(["Zone", "Plan", "Mindeststufe", "Fläche", "Erfüllt auf", "Kameras"], rows, [20, 17, 16, 19, 11, 17])] if rows else []
 
 
 def _recording(book, ctx):

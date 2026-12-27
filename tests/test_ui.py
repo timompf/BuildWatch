@@ -841,3 +841,29 @@ def test_adding_saved_filters_keeps_the_chosen_series(win, qtbot):
     v.series.setCurrentIndex(v.series.findData("P32"))
     v.add_saved()
     assert v.series.currentData() == "P32" and not v.lines["M"].isChecked() and v.chips["außen"].isChecked()
+
+
+def test_cut_buildings_from_a_zone(win, qtbot, tmp_path):
+    from PySide6.QtWidgets import QCheckBox
+    s = with_plan(win, 0.1)
+    z = Zone(name="Hof", points=[(100, 100), (600, 100), (600, 500), (100, 500)])
+    s.zones.append(z)
+    s.obstacles.append(Obstacle(kind="building", points=[(200, 200), (300, 200), (300, 300), (200, 300)], closed=True, solid=True))
+    win.doc.touch()
+    win.doc.commit()
+    win.doc.select([z.id])
+
+    def boxes():
+        return {c.text(): c for c in win.inspector.findChildren(QCheckBox) if c.text().startswith("Gebäude")}
+    assert list(boxes()) == ["Gebäude 1, 100,0 m²"]
+    s.obstacles.append(Obstacle(kind="building", points=[(400, 200), (450, 200), (450, 300), (400, 300)], closed=True, solid=True))
+    win.doc.touch()
+    win.doc.commit()
+    boxes()["Gebäude 2, 50,0 m²"].click()
+    assert z.cut == [s.obstacles[1].id]
+    qtbot.waitUntil(lambda: [r.area for r in win.doc.zone_results] == [pytest.approx(1950)])
+    assert "Ohne Gebäude 2 (50,0 m²)" in report.zone_text(win.doc, z, win.doc.zone_results[0])
+    win.grab()
+    report.write_pdf(win.doc, str(tmp_path / "a.pdf"), win.canvas.opt)
+    win.doc.undo()
+    assert win.doc.sheet.zones[0].cut == []

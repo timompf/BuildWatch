@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QScrollArea, QSlider, QVBoxLayout, QWidget
 
 from .. import calc, catalog, coverage, floors, optics, products
 from ..model import Cable, Device, Note, Obstacle, Zone
@@ -410,6 +410,8 @@ class Inspector(QScrollArea):
             f.choice("Mindestens", "level", [(i, f"{v.name} ({num(v.px_m, 0 if v.px_m % 1 == 0 else 1)} px/m)") for i, v in enumerate(lv)],
                      after=lambda e: setattr(e, "need", None))
         self.box.addLayout(f)
+        if not private and len(sel) == 1:
+            self._cut(z)
         res = label("", wrap=True)
         self.box.addWidget(res)
 
@@ -419,6 +421,41 @@ class Inspector(QScrollArea):
                 res.setText(zone_text(self.doc, z, r))
                 res.setObjectName("good" if r.ok else "bad")
                 res.style().polish(res)
+        self._refresh.append(show)
+
+    def _cut(self, z):
+        """Gebäude in der Zone, einzeln von ihrer Fläche abziehbar."""
+        part = QWidget()
+        lay = QVBoxLayout(part)
+        lay.setContentsMargins(0, 6, 0, 6)
+        lay.setSpacing(6)
+        lay.addWidget(label("Gebäude abziehen", "section"))
+        self.box.addWidget(part)
+        checks: dict[str, QCheckBox] = {}
+
+        def put(id_, on):
+            z.cut = [i for i in z.cut if i != id_] + [id_] * on
+            self.doc.touch()
+            self.doc.commit()
+
+        def show():
+            found = {o.id: f"{name}, {num(shape.area)} m²" for o, name, shape in floors.buildings_in(self.doc.sheet, z)}
+            part.setVisible(bool(found))
+            for id_ in [i for i in checks if i not in found]:
+                w = checks.pop(id_)
+                lay.removeWidget(w)
+                w.deleteLater()
+            for id_, text in found.items():
+                w = checks.get(id_)
+                if not w:
+                    w = checks[id_] = QCheckBox()
+                    w.setToolTip("Die Grundfläche zählt dann nicht zur Zone und nicht zur Abdeckung")
+                    w.toggled.connect(lambda on, id_=id_: put(id_, on))
+                    lay.addWidget(w)
+                w.setText(text)
+                w.blockSignals(True)
+                w.setChecked(id_ in z.cut)
+                w.blockSignals(False)
         self._refresh.append(show)
 
     def _cable(self, sel):
@@ -456,6 +493,8 @@ class Inspector(QScrollArea):
 def zone_text(doc, z, r, sheet=None) -> str:
     names = {d.id: d.name for d in (sheet or doc.sheet).devices}
     cams = ", ".join(names.get(i, "?") for i in r.devices)
+    if r.cut and not r.area:
+        return f"Ohne {', '.join(r.cut)} bleibt keine Fläche übrig."
     if not r.area:
         return "Ohne Maßstab keine Auswertung."
     if z.kind == "private":
@@ -464,5 +503,6 @@ def zone_text(doc, z, r, sheet=None) -> str:
         return f"{num(r.area_seen)} m² im Bild von {cams}. Kamera drehen oder Bereich maskieren." if r.devices else "In keinem Kamerabild."
     lv = catalog.levels(doc.project.settings.norm)
     name = lv[min(z.level, len(lv) - 1)].name.split(" (")[0]
-    return (f"{num(r.area)} m², davon {r.share * 100:.0f} % mit Stufe {name}\n{r.share_any * 100:.0f} % überhaupt sichtbar"
+    cut = f"Ohne {', '.join(r.cut)} ({num(r.cut_area)} m²)\n" if r.cut else ""
+    return (f"{cut}{num(r.area)} m², davon {r.share * 100:.0f} % mit Stufe {name}\n{r.share_any * 100:.0f} % überhaupt sichtbar"
             + (f"\nKameras: {cams}" if cams else "\nKeine Kamera erfasst diese Zone."))
