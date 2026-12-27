@@ -769,7 +769,7 @@ def test_rough_plan_is_suggested_in_the_model_dialog(win, qtbot, monkeypatch):
     assert dlg.plan_note.text().endswith("Gespeicherte Filter sind dazugenommen.") and dlg.saved_btn.isHidden()
     assert dlg.view.forms["dome"].isChecked() and dlg.view.chips["außen"].isChecked()
     win.pick_product()  # Modell steht fest: gespeicherte Filter wie bisher
-    assert seen[1].plan_note.isHidden() and seen[1].view.forms["ptz"].isChecked()
+    assert not seen[1].plan_note.text() and seen[1].view.forms["ptz"].isChecked()
 
 
 def test_model_dialog_for_door_station_and_empty_combination(win, qtbot):
