@@ -52,6 +52,7 @@ def _checked(name: str, v, kind: str):
 class _Base:
     _skip: tuple[str, ...] = ()
     _lists: dict[str, type] = {}
+    _soft: tuple[str, ...] = ()  # Einstellungen, bei denen ein unlesbarer Wert auf die Vorgabe fällt
 
     def to_dict(self) -> dict:
         out = {}
@@ -81,7 +82,12 @@ class _Base:
             if k in cls._lists:
                 v = [cls._lists[k].from_dict(e) for e in v]
             else:
-                v = _checked(k, v, types[k])
+                try:
+                    v = _checked(k, v, types[k])
+                except (ValueError, TypeError):
+                    if k in cls._soft:
+                        continue
+                    raise
             kw[k] = v
         out = cls(**kw)
         out.check()
@@ -193,6 +199,7 @@ class Obstacle(_Base):
     closed: bool = False
     solid: bool = False  # gefüllte Fläche (Gebäude, erkannte Mauer), nicht nur Umriss
     holes: list = field(default_factory=list)  # Räume innerhalb einer Mauerfläche
+    name: str = ""
     id: str = field(default_factory=new_id)
     floor: str = ""  # ID des Geschosses, leer = Außen
     also: list[str] = field(default_factory=list)  # weitere Geschosse, auf denen dasselbe Element gilt
@@ -272,9 +279,13 @@ class Sheet(_Base):
     zones: list[Zone] = field(default_factory=list)
     cables: list[Cable] = field(default_factory=list)
     notes: list[Note] = field(default_factory=list)
+    hidden: list[str] = field(default_factory=list)  # nicht gezeichnet, Schlüssel siehe layers.py
+    locked: list[str] = field(default_factory=list)  # im Plan nicht greifbar
+    order: dict = field(default_factory=dict)  # Element-ID: Platz innerhalb seiner Ebene, sonst 0
 
     _skip = ("image",)
     _parts = ("devices", "obstacles", "zones", "cables", "notes")
+    _soft = ("hidden", "locked", "order")
     _lists = {"floors": Floor, "devices": Device, "obstacles": Obstacle, "zones": Zone, "cables": Cable, "notes": Note}
 
     def check(self) -> None:
@@ -287,7 +298,18 @@ class Sheet(_Base):
                 e.floor = ""
             if getattr(e, "also", None):
                 e.also = [i for i in dict.fromkeys(e.also) if i != e.floor and (i == "" or i in known)]
+        self.prune()
         self.settle()
+
+    def prune(self) -> None:
+        """Einstellungen zu Elementen, Geschossen und Ebenen wegwerfen, die es nicht mehr gibt."""
+        if not (self.hidden or self.locked or self.order):
+            return
+        from . import layers
+        ids = {e.id for e in self.elements()}
+        known = ids | {layers.key(f, k) for f in ("", *(f.id for f in self.floors)) for k in ("", *layers.NAMES)}
+        self.hidden, self.locked = ([k for k in dict.fromkeys(v) if k in known] for v in (self.hidden, self.locked))
+        self.order = {k: v for k, v in self.order.items() if k in ids and type(v) is int and v}
 
     def settle(self) -> None:
         """Eingebaute Geräte stehen dort, wo ihr Schrank steht. Ohne Schrank kommen sie daneben in den Plan."""
@@ -326,10 +348,12 @@ class Sheet(_Base):
         f = self.floor(id_)
         return f.name if f else self.ground
 
-    def views(self) -> list[str | None]:
-        """Blätter für die Ausgabe: Übersicht (None), dann jedes belegte Geschoss für sich."""
+    def views(self, empty: bool = False) -> list[str | None]:
+        """Blätter für die Ausgabe: Übersicht (None), dann jedes belegte Geschoss für sich. `empty`: auch die leeren."""
         if not self.floors:
             return [None]
+        if empty:
+            return [None, "", *(f.id for f in self.floors)]
         used = {f for e in self.elements() if getattr(e, "kind", "") != "building" for f in floors_of(e)}
         used = [f for f in ("", *(f.id for f in self.floors)) if f in used]
         return [None] + (used if len(used) > 1 else [])
@@ -354,6 +378,7 @@ class Sheet(_Base):
     def remove(self, ids: set[str]) -> None:
         for name in self._parts:
             setattr(self, name, [e for e in getattr(self, name) if e.id not in ids])
+        self.prune()
         self.settle()
 
 
@@ -399,6 +424,30 @@ class Variant(_Base):
 
 
 @dataclass
+class PrintSet(_Base):
+    """Auswahl für die PDF-Ausgabe. Zulässige Werte stehen in plansets.py."""
+    _soft = ("pages", "paper", "orient", "ratio", "toc", "lists", "ghost", "hidden", "out")
+    pages: dict = field(default_factory=dict)  # "<Plan>/<Geschoss>" -> Planarten, ohne Eintrag ["all"]
+    paper: str = "A3"
+    orient: str = "auto"  # auto | quer | hoch
+    ratio: int = 0  # 1:n, 0 = so groß wie möglich
+    toc: bool = True
+    lists: list[str] = field(default_factory=lambda: ["notes", "devices", "cables", "tech"])
+    ghost: bool = False  # andere Geschosse blass dazu
+    hidden: bool = False  # Ausgeblendetes mitdrucken
+    out: str = "pdf"  # pdf | pdfs | pngs
+
+    def check(self) -> None:
+        from . import plansets
+        for name, known, default in (("paper", plansets.PAPERS, "A3"), ("orient", plansets.ORIENTS, "auto"),
+                                     ("ratio", (0, *plansets.RATIOS), 0), ("out", plansets.OUTS, "pdf")):
+            if getattr(self, name) not in known:
+                setattr(self, name, default)
+        self.lists = [k for k in plansets.LISTS if k in self.lists]
+        self.pages = {k: [n for n in plansets.KINDS if n in v] for k, v in self.pages.items() if isinstance(v, list)}
+
+
+@dataclass
 class Project(_Base):
     name: str = "Neues Projekt"
     customer: str = ""
@@ -414,6 +463,7 @@ class Project(_Base):
     variants: list[Variant] = field(default_factory=list)
     prices: dict = field(default_factory=dict)  # Zubehör und Kabel: Bezeichnung -> €
     docs: dict = field(default_factory=dict)  # Angaben und Aufbau der Dokumente, siehe docs/
+    prints: PrintSet = field(default_factory=PrintSet)
 
     _lists = {"sheets": Sheet, "photos": Photo, "revisions": Revision, "variants": Variant}
 
@@ -446,4 +496,9 @@ class Project(_Base):
         p = super().from_dict(d)
         if not isinstance(p.settings, Settings):
             p.settings = Settings.from_dict(p.settings)
+        if not isinstance(p.prints, PrintSet):
+            p.prints = PrintSet.from_dict(p.prints) if isinstance(p.prints, dict) else PrintSet()
+        there = {f"{s.id}/{f}" for s in p.sheets for f in ("*", "", *(g.id for g in s.floors))}
+        there |= {f"{s.id}/{f}" for v in p.variants for s in v.sheets for f in ("*", "", *(g.id for g in s.floors))}
+        p.prints.pages = {k: v for k, v in p.prints.pages.items() if k in there}
         return p

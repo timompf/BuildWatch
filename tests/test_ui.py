@@ -227,8 +227,8 @@ def test_exports(win, tmp_path):
     report.write_pdf(win.doc, str(pdf), win.canvas.opt)
     import pypdfium2
     doc = pypdfium2.PdfDocument(str(pdf))
-    assert len(doc) == 4  # zwei Pläne, Notizen, Geräteliste
-    text = doc[0].get_textpage().get_text_bounded()
+    assert len(doc) == 5  # Verzeichnis, zwei Pläne, Notizen, Geräteliste
+    text = doc[1].get_textpage().get_text_bounded()
     assert "Bildqualit" in text and "K01" in text and "1:" in text
     report.write_csv(win.doc, str(csv))
     t = csv.read_text("utf-8-sig")
@@ -620,6 +620,7 @@ def test_floors_in_pdf_and_lists(win, tmp_path):
     win.canvas.place_device("cam_bullet", 100, 400)
     f = win.doc.add_floor("Innenraum EG", 0, True)
     win.canvas.place_device("cam_bullet", 400, 400)
+    win.doc.project.prints.toc = False
     out = tmp_path / "plan.pdf"
     report.write_pdf(win.doc, str(out), win.canvas.opt)
     pdf = pypdfium2.PdfDocument(str(out))

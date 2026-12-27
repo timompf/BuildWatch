@@ -100,7 +100,7 @@ QToolButton#primaryTool:hover { background: %(accent_hover)s; }
 QDockWidget { titlebar-close-icon: none; }
 #side { background: %(panel)s; }
 #heading { font-weight: 600; font-size: 13pt; }
-#section { font-weight: 600; padding-top: 8px; }
+#section { font-weight: 600; padding-top: 8px; } #sheetName { font-weight: 600; }
 #muted { color: %(muted)s; } #good { color: %(good)s; } #bad { color: %(bad)s; }
 #fold { border: none; border-top: 1px solid %(line)s; border-radius: 0; background: transparent; padding: 8px 0 7px 0; min-height: 24px; font-weight: 600; text-align: left; }
 #fold:hover { color: %(accent)s; background: transparent; } #fold:focus { color: %(accent)s; border: none; border-top: 1px solid %(accent)s; }
@@ -137,7 +137,9 @@ QComboBox::down-arrow { image: url("%(data)s/down.svg"); width: 12px; height: 12
 QComboBox QAbstractItemView { background: %(field)s; border: 1px solid %(line)s; selection-background-color: %(soft)s; selection-color: %(text)s; }
 QCheckBox { spacing: 8px; }
 QCheckBox::indicator { width: 15px; height: 15px; border: 1px solid %(edge)s; border-radius: 4px; background: %(field)s; }
-QCheckBox::indicator:checked { background: #1D4F91; border-color: %(accent)s; image: url("%(data)s/check.svg"); }
+QScrollArea#sheets { background: %(panel)s; border: 1px solid %(line)s; border-radius: 8px; } QWidget#sheetsIn { background: transparent; }
+QCheckBox[empty="true"]::indicator { background: transparent; border-color: %(line)s; }
+QCheckBox::indicator:checked, QCheckBox[empty="true"]::indicator:checked { background: #1D4F91; border-color: %(accent)s; image: url("%(data)s/check.svg"); }
 
 QPushButton { background: %(field)s; border: 1px solid %(line)s; border-radius: 5px; padding: 4px 14px; min-height: 22px; }
 QPushButton:hover { background: %(hover)s; border-color: %(edge)s; } QPushButton:disabled { color: %(disabled)s; }
@@ -174,7 +176,7 @@ QTreeWidget::item { padding: 3px 2px; } QListWidget::item { padding: 6px 4px; bo
 QTableWidget::item { padding: 0 6px; }
 QTreeWidget::item:hover, QListWidget::item:hover { background: %(hover)s; }
 QTreeWidget::item:selected, QTableWidget::item:selected, QListWidget::item:selected { background: %(soft)s; color: %(text)s; }
-QTreeWidget::branch { background: transparent; image: none; }
+QTreeWidget::branch { background: transparent; image: none; } QTreeWidget::branch:selected { background: %(soft)s; }
 QTreeWidget::branch:has-children:closed { image: url("%(data)s/right.svg"); } QTreeWidget::branch:has-children:open { image: url("%(data)s/down.svg"); }
 QHeaderView::section { background: %(panel)s; color: %(muted)s; border: none; border-bottom: 1px solid %(line)s; padding: 7px 9px; }
 QTextBrowser { background: %(panel)s; border: none; } QTextBrowser#note { color: %(muted)s; }

@@ -247,6 +247,24 @@ def _tool(p: QPainter, name: str, c: QColor) -> None:
     elif name == "layers":
         p.drawPolygon(_poly((12, 3), (21, 8), (12, 13), (3, 8)))
         p.drawPolyline(_poly((3, 12), (12, 17), (21, 12))), p.drawPolyline(_poly((3, 16), (12, 21), (21, 16)))
+    elif name in ("eye", "eye_off"):
+        path = QPainterPath(QPointF(2.5, 12))
+        path.quadTo(12, 1.5, 21.5, 12)
+        path.quadTo(12, 22.5, 2.5, 12)
+        p.drawPath(path), p.drawEllipse(QPointF(12, 12), 3, 3)
+        if name == "eye_off":
+            L(4, 20, 20, 4)
+    elif name in ("lock", "unlock"):
+        if name == "lock":
+            p.setBrush(c)
+        p.drawRoundedRect(R(5, 11, 14, 9.5), 1.5, 1.5)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        path = QPainterPath(QPointF(8, 11))
+        path.lineTo(8, 8)
+        path.arcTo(R(8, 4, 8, 8), 180, -180 if name == "lock" else -150)
+        if name == "lock":
+            path.lineTo(16, 11)
+        p.drawPath(path)
     elif name == "fit":
         for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
             x, y = 12 - 8 * sx, 12 - 8 * sy

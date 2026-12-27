@@ -7,7 +7,7 @@ import json
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
-from .. import coverage, racks
+from .. import coverage, layers, racks
 from ..model import Floor, Project, Sheet, floors_of
 from .render import Background
 
@@ -144,7 +144,8 @@ class Doc(QObject):
         while title in used:
             title, n = f"{name} {n}", n + 1
         f = Floor(name=title, base=base, indoor=indoor)
-        s.floors.append(f)
+        # nach Höhe einreihen, danach gilt die Reihenfolge von Hand
+        s.floors.insert(next((i for i, g in enumerate(s.floors) if g.base > base), len(s.floors)), f)
         self.touch()
         self.commit()
         self.set_floor(f.id)
@@ -159,9 +160,23 @@ class Doc(QObject):
             if id_ in floors_of(e):
                 e.floor, *e.also = [f for f in floors_of(e) if f != id_]
         s.floors = [f for f in s.floors if f.id != id_]
+        s.prune()
         self.touch()
         self.commit()
         self.floor_changed.emit()
+
+    def move_floor(self, id_: str, step: int) -> None:
+        """Geschoss in Leiste und Ausgabe um `step` Plätze verschieben."""
+        fs = self.sheet.floors
+        i = next(i for i, f in enumerate(fs) if f.id == id_)
+        fs.insert(min(max(i + step, 0), len(fs) - 1), fs.pop(i))
+        self.touch()
+        self.commit()
+
+    def sort_floors(self) -> None:
+        self.sheet.floors.sort(key=lambda f: f.base)
+        self.touch()
+        self.commit()
 
     def move_to_floor(self, items: list, id_: str) -> None:
         for e in items:
@@ -189,8 +204,62 @@ class Doc(QObject):
         self._floors[self.sheet.id] = e.floor
         self.floor_changed.emit()
 
+    # --- Ebenen ---
+    def arrange(self, items: list, front: bool) -> None:
+        """Elemente innerhalb ihrer Ebene ganz nach oben oder unten."""
+        s = self.sheet
+        for e in items:
+            rest = [s.order.get(o.id, 0) for o in s.elements() if layers.of(o) == layers.of(e) and o.id != e.id]
+            s.order[e.id] = max(rest, default=0) + 1 if front else min(rest, default=0) - 1
+        s.prune()
+        self.touch()
+        self.commit()
+
+    def free(self, items: list) -> list:
+        """Nur, was sich verschieben und löschen lässt. Gesperrtes nennt die Statuszeile."""
+        held = [e for e in items if layers.is_locked(self.sheet, e)]
+        if held:
+            names = [getattr(e, "name", "") or layers.NAMES[layers.of(e)] for e in held]
+            self.told.emit("Gesperrt: " + ", ".join(dict.fromkeys(names)))
+        return [e for e in items if e not in held]
+
+    def _switch(self, attr: str, keys: list[str], on: bool) -> None:
+        s = self.sheet
+        setattr(s, attr, [k for k in getattr(s, attr) if k not in keys] + list(keys) * on)
+        self.touch()
+        self.commit()
+
+    def set_locked(self, keys: list[str], on: bool) -> None:
+        self._switch("locked", keys, on)
+
+    def set_hidden(self, keys: list[str], on: bool) -> None:
+        self._switch("hidden", keys, on)
+
+    def unlock_all(self) -> None:
+        self._switch("locked", list(self.sheet.locked), False)
+
+    def show_all(self) -> None:
+        self._switch("hidden", list(self.sheet.hidden), False)
+
+    @staticmethod
+    def _keys_of(e) -> list[str]:
+        """Alle Schlüssel, die ein Element betreffen: sein eigener, die seiner Ebene und seiner Geschosse."""
+        return [e.id, *(k for f in floors_of(e) for k in (layers.key(f), layers.key(f, layers.of(e))))]
+
+    def unlock(self, e) -> None:
+        self.set_locked(self._keys_of(e), False)
+
+    def drawn(self, e) -> None:
+        """Neu Gezeichnetes darf nicht in einer ausgeblendeten Ebene verschwinden."""
+        gone = self._keys_of(e)
+        self.sheet.hidden = [k for k in self.sheet.hidden if k not in gone]
+        if layers.is_locked(self.sheet, e):
+            self.told.emit(f"Neues auf der Ebene „{layers.NAMES[layers.of(e)]}“ ist gleich gesperrt. Entsperren: Rechtsklick darauf oder Strg+Umschalt+L.")
+
     # --- Netzwerkschrank ---
     def put_in_rack(self, items: list, rack, was: dict | None = None) -> None:
+        if not (items := self.free(items)):
+            return
         gone = racks.put(self.sheet, items, rack, was)
         self.touch()
         self.commit()
@@ -199,6 +268,8 @@ class Doc(QObject):
             self.told.emit(f"{', '.join(c.name for c in gone)} entfernt: Beide Enden liegen jetzt im Schrank {rack.name}")
 
     def take_out(self, items: list) -> None:
+        if not (items := self.free(items)):
+            return
         racks.take_out(self.sheet, items)
         self.touch()
         self.commit()
@@ -345,6 +416,7 @@ class Doc(QObject):
             if isinstance(c, Device):
                 c.name = next_name(self.project, c.type)
             getattr(self.sheet, lists[type(c)]).append(c)
+            self.drawn(c)
             if not (getattr(c, "rack", "") in fresh.values()):
                 ids.add(c.id)
         self.touch()

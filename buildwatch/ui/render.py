@@ -14,7 +14,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath,
 from shapely.geometry import Point
 from shapely.ops import unary_union
 
-from .. import catalog, coverage, floors, notes, optics, racks
+from .. import catalog, coverage, floors, layers, notes, optics, racks
 from ..model import Settings, Sheet, floors_of
 from . import icons
 from .theme import CABLE_COLORS, MARK, OBSTACLE_COLORS, font
@@ -40,6 +40,8 @@ class Options:
     hidden_ids: set = field(default_factory=set)
     floor: str | None = None  # gewähltes Geschoss, None = alle gleichwertig
     others: bool = True  # die übrigen Geschosse blass dazu
+    hidden: bool = True  # im Plan Ausgeblendetes weglassen
+    groups: frozenset | None = None  # nur Geräte dieser Gewerke, None = alle
 
 
 def to_path(geom, mpp: float) -> QPainterPath:
@@ -133,12 +135,17 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
         p.fillRect(full, QColor(12, 22, 48, 130))
 
     show_notes = opt.notes and marks[0] != notes.AUS
+    whole = sheet  # Namen und Zählung bleiben, auch wenn etwas ausgeblendet ist
+    if opt.hidden:
+        sheet = layers.visible(whole, opt.floor)
     if not sheet.floors:
-        _layer(p, sheet, sheet, "", st, covs, u, opt, selection, zones, full)
+        _layer(p, whole, sheet, sheet, "", st, covs, u, opt, selection, zones, full)
         if show_notes:
             _notes(p, sheet, u, opt, selection, marks)
         return
     outside = sheet.on_floor("")
+    if opt.hidden and opt.floor:  # Außenwände gehören zu jedem Geschoss, auch wenn „Außen“ als Ganzes ausgeblendet ist
+        outside = layers.visible(replace(whole, hidden=[k for k in whole.hidden if k != layers.key("")]), opt.floor).on_floor("")
     inner = opt.floor not in (None, "")
     if opt.obstacles:  # zuunterst, damit die Flächen im Gebäude sichtbar bleiben
         for o in outside.obstacles:
@@ -153,7 +160,7 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
         p.save()
         if opt.floor is not None and f != opt.floor:
             p.setOpacity(0.45)
-        _layer(p, sheet, parts[f], f, st, covs, u, opt, selection, zones, full)
+        _layer(p, whole, sheet, parts[f], f, st, covs, u, opt, selection, zones, full)
         p.restore()
     if inner and opt.obstacles:  # Außenwände des Gebäudes begrenzen auch dieses Geschoss
         for o in outside.obstacles:
@@ -167,15 +174,23 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
         p.restore()
 
 
-def _layer(p, whole: Sheet, sheet: Sheet, floor: str, st, covs, u, opt, selection, zones, full):
-    """Alles, was auf einem Geschoss steht."""
+def _layer(p, whole: Sheet, view: Sheet, sheet: Sheet, floor: str, st, covs, u, opt, selection, zones, full):
+    """Alles, was auf einem Geschoss steht, von unten nach oben wie in `layers.LAYERS`.
+
+    `whole` ist der ganze Plan, `view` sein sichtbarer Teil und `sheet` davon das Geschoss.
+    """
     mpp = sheet.m_per_px
     res = {}  # Ergebnisse je Zone: auf dem gewählten Geschoss nur seines, sonst alle
     for z, r in sheet.zone_pairs(zones or []):
-        if r.floor == opt.floor or opt.floor not in floors_of(z):
+        if r.floor in floors_of(z) and (r.floor == opt.floor or opt.floor not in floors_of(z)):
             res.setdefault(z.id, []).append(r)
+    obstacles = [o for o in layers.stacked(whole, sheet.obstacles)
+                 if not whole.floors or o.kind != "building" or "" not in floors_of(o)] if opt.obstacles else []
+    for o in obstacles:
+        if o.kind in ("building", "area"):
+            _obstacle(p, o, u, o.id in selection, mpp)
     if opt.zones:
-        for z in sheet.zones:
+        for z in layers.stacked(whole, sheet.zones):
             r = next((r for r in res.get(z.id, []) if r.cut), None)
             _zone(p, z, st, u, z.id in selection, to_path(r.rest, mpp) if r and mpp else None)
     above = []
@@ -183,7 +198,7 @@ def _layer(p, whole: Sheet, sheet: Sheet, floor: str, st, covs, u, opt, selectio
         seen = [(d, covs[d.id]) for d in sheet.devices if d.show_area and covs.get(d.id) and _shown(d, opt)]
         if opt.floor is None and floor and not any(o.kind == "area" and floor in floors_of(o) for o in whole.obstacles):
             seen = [(d, c) for d, c in seen if not c.below]  # ohne eigenen Boden zählt in der Übersicht, was sie unten sehen
-        above = [(d, covs[d.id].below[floor]) for d in whole.devices
+        above = [(d, covs[d.id].below[floor]) for d in view.devices
                  if d.show_area and covs.get(d.id) and floor in covs[d.id].below and _shown(d, opt)]
         seen += above
         focus = any(d.id in selection for d, _ in seen)  # die übrigen treten dann zurück
@@ -199,12 +214,11 @@ def _layer(p, whole: Sheet, sheet: Sheet, floor: str, st, covs, u, opt, selectio
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(_hatch("#D9402B", u))
                 p.drawPath(to_path(gap, mpp))
-    if opt.obstacles:
-        for o in sheet.obstacles:
-            if not whole.floors or o.kind != "building" or "" not in floors_of(o):
-                _obstacle(p, o, u, o.id in selection, mpp)
+    for o in obstacles:
+        if o.kind not in ("building", "area"):
+            _obstacle(p, o, u, o.id in selection, mpp)
     if opt.cables:
-        for c in sheet.cables:
+        for c in layers.stacked(whole, sheet.cables):
             pts = polygon(c.points)
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.setPen(_pen("#FFFFFF", 5 * u))
@@ -218,7 +232,7 @@ def _layer(p, whole: Sheet, sheet: Sheet, floor: str, st, covs, u, opt, selectio
         for d, _ in above:
             _device(p, d, u, opt, selection)
         p.restore()
-    for d in sheet.devices:
+    for d in layers.stacked(whole, sheet.devices):
         if _shown(d, opt):
             _device(p, d, u, opt, selection)
     if opt.zones and opt.labels and opt.zone_labels:
@@ -234,8 +248,9 @@ def _layer(p, whole: Sheet, sheet: Sheet, floor: str, st, covs, u, opt, selectio
                     free = r.rest.difference(unary_union([part for _, _, part in inside]))
                     q = (r.rest if free.is_empty else free).representative_point()
                     x, y = q.x / mpp, q.y / mpp
+                there = {o.id for o in view.obstacles}
                 for o, name, part in inside:  # Namen wie in den Eigenschaften und im Ausdruck
-                    if o.id in z.cut or z.id in selection:
+                    if o.id in there and (o.id in z.cut or z.id in selection):
                         q = part.representative_point()
                         plate(p, q.x / mpp, q.y / mpp, name, u)
             for q in rs:
@@ -246,7 +261,7 @@ def _layer(p, whole: Sheet, sheet: Sheet, floor: str, st, covs, u, opt, selectio
                     text += f"\nim Kamerabild{where}"
             plate(p, x, y, text, u, fg="#1A2A37" if all(q.ok for q in rs) else "#B3261E")
     if opt.labels:
-        for n in sheet.notes:
+        for n in layers.stacked(whole, sheet.notes):
             if n.numbered:
                 continue
             plate(p, n.x, n.y, n.text or "Text", u, bg="#FFF6CC", px=13, center=False,
@@ -333,7 +348,8 @@ def _label_point(points):
 
 def _shown(d, opt) -> bool:
     """Steht das Gerät selbst im Plan? Im Schrank eingebaute Geräte nicht."""
-    return not d.rack and d.id not in opt.hidden_ids and (opt.other or catalog.get(d.type).group in ("video", "net"))
+    group = catalog.get(d.type).group
+    return not d.rack and d.id not in opt.hidden_ids and (opt.other or group in ("video", "net")) and (opt.groups is None or group in opt.groups)
 
 
 def _hatch(color: str, u: float) -> QBrush:
