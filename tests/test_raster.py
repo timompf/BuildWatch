@@ -200,7 +200,9 @@ def test_unticked_section_stays_in_place(cam, qtbot):
     before = shape()
     box = next(c for c in w.scroll.widget().findChildren(QCheckBox) if c.isEnabled() and c.isChecked() and "entfällt der" in c.toolTip())
     box.setChecked(False)
+    qtbot.wait(20)  # ein verzögerter Aufbau ersetzt den Inhalt sonst mitten in der Messung
     w.rebuild()
+    qtbot.wait(20)
     assert shape() == before
 
 
