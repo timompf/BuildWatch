@@ -135,3 +135,63 @@ def test_file_round_trip_and_old_files():
     lost = s.to_dict()
     lost["floors"] = []
     assert Sheet.from_dict(lost).devices[0].floor == ""
+
+
+def yard(**kw):
+    """Zone 30 x 20 m um zwei Gebäude von 20 x 10 m und 4 x 5 m."""
+    s = house()
+    s.obstacles.append(Obstacle(kind="building", points=[(410, 200), (450, 200), (450, 250), (410, 250)], closed=True, solid=True, id="b2"))
+    s.obstacles[0].id = "b1"
+    s.zones = [Zone(points=[(180, 150), (480, 150), (480, 350), (180, 350)], level=0, **kw)]
+    return s
+
+
+def area(s, covs=None):
+    return coverage.analyse_zones(s, covs or {}, ST)[0]
+
+
+def test_buildings_are_cut_from_a_zone_one_by_one():
+    s = yard()
+    assert [(o.id, n, round(p.area)) for o, n, p in floors.buildings_in(s, s.zones[0])] == [("b1", "Gebäude 1", 200), ("b2", "Gebäude 2", 20)]
+    assert area(s).area == pytest.approx(600) and area(s).cut == []
+    s.zones[0].cut = ["b2"]
+    assert area(s).area == pytest.approx(580) and area(s).cut == ["Gebäude 2"]
+    s.zones[0].cut = ["b2", "b1", "gibt es nicht mehr"]
+    r = area(s)
+    assert r.area == pytest.approx(380) and r.cut_area == pytest.approx(220) and r.gap.area == pytest.approx(380)
+
+
+def test_cut_building_no_longer_counts_as_a_gap():
+    s = yard()
+    d = cam(s, 170, 140, bearing=135, hfov=90)
+    covs = {d.id: coverage.compute(s, d, ST)}
+    before = area(s, covs)
+    s.zones[0].cut = ["b1", "b2"]
+    after = area(s, covs)
+    assert after.area_seen == pytest.approx(before.area_seen, rel=0.01)
+    assert after.share == pytest.approx(before.share * 600 / 380, rel=0.01)
+
+
+def test_only_the_part_inside_the_zone_and_no_courtyard_is_cut():
+    s = yard(cut=["b1"])
+    s.zones[0].points = [(180, 150), (300, 150), (300, 350), (180, 350)]  # nur die linke Hälfte des Hauses
+    assert area(s).cut_area == pytest.approx(100)
+    s.obstacles.append(Obstacle(kind="area", points=[(220, 220), (240, 220), (240, 240), (220, 240)], closed=True))
+    assert area(s).cut_area == pytest.approx(96)
+
+
+def test_zone_inside_a_cut_building_and_on_indoor_floor():
+    s = yard(cut=["b1"])
+    s.zones[0].points = [(210, 210), (300, 210), (300, 290), (210, 290)]
+    r = area(s)
+    assert r.area == 0 and r.cut == ["Gebäude 1"]
+    s.zones[0].floor = "in"  # im Innenraum ist das Gebäude der Raum
+    assert floors.buildings_in(s, s.zones[0]) == [] and area(s).area == pytest.approx(72)
+
+
+def test_cut_survives_saving():
+    z = Zone.from_dict(json.loads(json.dumps(yard(cut=["b1"]).zones[0].to_dict())))
+    assert z.cut == ["b1"]
+    old = z.to_dict()
+    del old["cut"]
+    assert Zone.from_dict(old).cut == []

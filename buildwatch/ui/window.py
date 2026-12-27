@@ -529,7 +529,7 @@ class MainWindow(QMainWindow):
             if r.id in zones:
                 z = zones[r.id]
                 if not r.area:
-                    state = "Ohne Maßstab"
+                    state = "Keine Fläche" if r.cut else "Ohne Maßstab"
                 elif z.kind == "private":
                     state = "Geschützt" if r.ok else "Im Kamerabild"
                 else:
@@ -1135,6 +1135,7 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Zonen</b><br>Was Überblicken bis Begutachten bedeutet, steht unter „Hilfe“, „Zonen der Bildqualität“.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
+<p><b>Gebäude in einer Zone</b><br>Liegt ein Gebäude in einer Überwachungszone, lässt es sich in den Eigenschaften der Zone abziehen. Fläche und Abdeckung zählen dann ohne seine Grundfläche.
 <p><b>Geschosse</b><br>„+ Geschoss“ über dem Plan legt Innenraum, Etage, Balkon oder Dach an. Jedes Geschoss hat eigene Geräte, Wände und Zonen, Höhen zählen ab seinem Fußboden. Das Werkzeug „Fläche“ zeichnet Balkon oder Terrasse und unter „Außen“ einen Innenhof im Gebäude. Eine Kamera am Balkon, die den Garten zeigt, gehört nach „Außen“, mit ihrer Höhe über dem Grund.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Strg+0 zeigt den ganzen Plan.

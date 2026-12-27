@@ -201,6 +201,7 @@ class Zone(_Base):
     level: int = 1  # Stelle in der Stufenliste, 0 = niedrigste
     need: float | None = None  # geforderte px/m, solange die Norm gewechselt wird
     masked: bool = False
+    cut: list[str] = field(default_factory=list)  # IDs der Gebäude, deren Grundfläche nicht zur Zone zählt
     id: str = field(default_factory=new_id)
     floor: str = ""  # ID des Geschosses, leer = Außen
 

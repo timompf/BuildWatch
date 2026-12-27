@@ -22,6 +22,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 3. Kamera aus der Palette setzen oder ein Axis-Modell wählen, am Griff drehen.
 4. Wände, Hecken und Zonen einzeichnen, Kabel ziehen.
    Innenraum, Etage, Balkon oder Dach: **+ Geschoss** über dem Plan. Jedes Geschoss hat eigene Geräte, Wände und Zonen.
+   Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
 5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
 6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
 7. Pläne allein als PDF, PNG oder CSV ausgeben.

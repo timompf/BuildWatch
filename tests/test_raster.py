@@ -226,3 +226,24 @@ def test_long_text_is_not_squeezed(win):  # noqa: F811
     from PySide6.QtWidgets import QPlainTextEdit
     places(win)
     assert {w.height() for w in win.inspector.findChildren(QPlainTextEdit) if w.isVisible()} == {72}
+
+
+def test_buildings_in_zone_keep_layout(cam):
+    from PySide6.QtWidgets import QCheckBox, QScrollArea
+
+    from buildwatch.model import Obstacle
+    win, d = cam
+    z = Zone(name="Hof", points=[(100, 100), (900, 100), (900, 600), (100, 600)])
+    win.doc.sheet.zones.append(z)
+    win.doc.touch()
+    win.doc.select([z.id])
+    lists = [x.widget() for x in win.inspector.findChildren(QScrollArea)]  # deren Inhalt darf wachsen, er rollt
+    look = lambda: {k: v for k, v in places(win).items() if k not in map(id, lists)}
+    before = look()
+    for n in range(6):
+        x = 120 + n * 100
+        win.doc.sheet.obstacles.append(Obstacle(kind="building", points=[(x, 200), (x + 60, 200), (x + 60, 300), (x, 300)], closed=True, solid=True))
+    win.doc.touch()
+    assert not moved(before, look(), True)
+    next(c for c in win.inspector.findChildren(QCheckBox) if c.text().startswith("Gebäude")).click()
+    assert z.cut and not moved(before, look(), True)
