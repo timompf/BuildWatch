@@ -27,6 +27,7 @@ Nicht enthalten: Die linke Katalogliste bleibt unverändert. Ein grob eingestell
 ## Global Constraints
 
 - Beginn erst, wenn 0.7.0 (neue Filterauswahl, Thread „Planungstool für Videoanlagen bauen“) auf `main` liegt. Der Plan ist gegen `bc1be88` (0.5.0) geschrieben. Heißen Filterfelder danach anders, gilt das Verhalten der Tests, nicht der Name des Widgets.
+- Die Knöpfe Außen, Innen, Mit IR, 4K, PTZ und PTRZ wandern in der Modellwahl mit 0.7.0 in die große Filterfläche rechts (Timon, 27.12.2026). Das baut der Thread oben, nicht dieser Plan. Die Zeile „Geplant ist …“ bleibt zwischen Suche und Liste.
 - Oberfläche auf Deutsch, ohne Anrede. Farben und Abstände nur aus `buildwatch/ui/theme.py`.
 - Das Repo ist öffentlich: keine Kundendaten. Kein Code nur für Linux.
 - Gespeicherte Filter unter `katalog/modellwechsel` behalten Format und Inhalt.
