@@ -25,8 +25,8 @@ def noted(how=None):
     return p
 
 
-def pdf_text(path):
-    return [t.get_textpage().get_text_range() for t in pypdfium2.PdfDocument(str(path))]
+def pdf_text(path):  # ohne Leerzeichen: Je nach Schrift erkennt pypdfium2 sie im Plan nicht zuverlässig
+    return ["".join(t.get_textpage().get_text_range().split()) for t in pypdfium2.PdfDocument(str(path))]
 
 
 def test_numbers_run_through_and_plain_text_has_none():
@@ -55,9 +55,9 @@ def test_plan_pdf(win, tmp_path, how):  # noqa: F811
     got = pdf_text(f)
     first, rest = got[0], "".join(got[1:])
     assert "Parkplatz" in first
-    assert ("Leiter nötig" in first) == (how == notes.PLAN)
-    assert ("Notizen zum Plan" in rest and "Leiter nötig" in rest and "Baum im Sommer" in rest) == (how == notes.LISTE)
-    assert "".join(got).count("Leiter nötig") == (how != notes.AUS)
+    assert ("Leiternötig" in first) == (how == notes.PLAN)
+    assert ("NotizenzumPlan" in rest and "Leiternötig" in rest and "BaumimSommer" in rest) == (how == notes.LISTE)
+    assert "".join(got).count("Leiternötig") == (how != notes.AUS)
 
 
 def test_hidden_layer_leaves_nothing_behind(win, tmp_path):  # noqa: F811
@@ -65,7 +65,7 @@ def test_hidden_layer_leaves_nothing_behind(win, tmp_path):  # noqa: F811
     win.canvas.opt.notes = False
     f = tmp_path / "a.pdf"
     report.write_pdf(win.doc, str(f), win.canvas.opt)
-    assert "Leiter nötig" not in "".join(pdf_text(f)) and "Notizen zum Plan" not in "".join(pdf_text(f))
+    assert "Leiternötig" not in "".join(pdf_text(f)) and "NotizenzumPlan" not in "".join(pdf_text(f))
 
 
 def test_image_carries_the_list_below(win):  # noqa: F811
