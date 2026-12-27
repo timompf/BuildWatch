@@ -506,7 +506,7 @@ class MainWindow(QMainWindow):
         self.table.setRowCount(len(devs))
         for r, d in enumerate(devs):
             cov = covs.get(d.id)
-            for c, t in enumerate([d.name, d.product or catalog.get(d.type).label, f"{num(cov.reach)} m" if cov else ""]):
+            for c, t in enumerate([d.name, d.product or catalog.get(d.type).label, f"{num(cov.far)} m" if cov else ""]):
                 it = QTableWidgetItem(t)
                 it.setData(Qt.ItemDataRole.UserRole, d.id)
                 it.setToolTip(t)
@@ -1227,7 +1227,7 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
 <p><b>Gebäude in einer Zone</b><br>Liegt ein Gebäude in einer Überwachungszone, lässt es sich in den Eigenschaften der Zone abziehen. Fläche und Abdeckung zählen dann ohne seine Grundfläche.
-<p><b>Geschosse</b><br>„+ Geschoss“ über dem Plan legt Innenraum, Etage, Balkon oder Dach an. Jedes Geschoss hat eigene Geräte, Wände und Zonen, Höhen zählen ab seinem Fußboden. Das Werkzeug „Fläche“ zeichnet Balkon oder Terrasse und unter „Außen“ einen Innenhof im Gebäude. 
+<p><b>Geschosse</b><br>„+ Geschoss“ über dem Plan legt Innenraum, Etage, Balkon oder Dach an. Jedes Geschoss hat eigene Geräte, Wände und Zonen, Höhen zählen ab seinem Fußboden, unter „Außen“ ab Gelände. Unter jedem Höhenfeld steht, ab wo der Wert gilt und was er über Gelände ergibt. Das Werkzeug „Fläche“ zeichnet Balkon oder Terrasse und unter „Außen“ einen Innenhof im Gebäude. 
 <p><b>Von oben nach unten sehen</b><br>Kameras auf Balkon, Terrasse und Dach zeigen ihren Bereich auch auf tieferen offenen Geschossen und unter „Außen“ und zählen dort in den Zonen. Gebäude, Wände und Brüstungen verdecken in ihrer Höhe. Den Boden des Geschosses mit „Fläche“ zeichnen, dann verdeckt auch er. Innenräume sind durch Wände und Decken abgeschlossen.
 <p><b>Ein Element für mehrere Geschosse</b><br>Wände, Gebäude, Flächen, Zonen und Texte haben in den Eigenschaften „Gilt auch für“. Mit Haken gilt dasselbe Element auf weiteren Geschossen, Änderungen wirken überall.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.

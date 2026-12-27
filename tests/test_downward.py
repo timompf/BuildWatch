@@ -141,3 +141,13 @@ def test_drawn_and_listed(win, monkeypatch):  # noqa: F811
     drawn.clear()
     report.sheet_image(win.doc, s, render.Options())
     assert len(drawn) == 1 and drawn[0] is win.doc.coverages(s)[d.id].below[""]
+
+
+def test_lists_name_the_reach_below_when_the_own_floor_is_out_of_sight():
+    s = house()
+    c = coverage.compute(s, balcony(s, tilt=30), ST)
+    assert c.far == (c.below[""].reach if c.visible.is_empty else c.reach)
+    s.devices[-1].tilt = 45
+    c = coverage.compute(s, s.devices[-1], ST)
+    c.visible = coverage.EMPTY
+    assert c.far == c.below[""].reach > 1
