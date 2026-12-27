@@ -137,10 +137,10 @@ def _glyph(p: QPainter, icon: str, bearing: float) -> None:
         for a in range(8):
             p.drawLine(QPointF(0, -6), QPointF(0, -8.5))
             p.rotate(45)
-    elif icon in ("smoke", "callpoint", "reader", "lock", "unknown"):
-        p.setFont(font(13, QFont.Weight.DemiBold))
-        p.drawText(R(-12, -11, 24, 22), Qt.AlignmentFlag.AlignCenter,
-                   {"smoke": "RM", "callpoint": "HM", "reader": "ZK", "lock": "TO"}.get(icon, "?"))
+    else:  # Kürzel
+        text = {"reader": "ZK", "lock": "TO", "unknown": "?"}.get(icon, icon)
+        p.setFont(font({1: 13, 2: 13, 3: 10}.get(len(text), 8), QFont.Weight.DemiBold))
+        p.drawText(R(-14, -11, 28, 22), Qt.AlignmentFlag.AlignCenter, text)
 
 
 def device_icon(type_key: str, size: int = 26) -> QIcon:

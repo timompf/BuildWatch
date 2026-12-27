@@ -1,0 +1,449 @@
+# Brand- und Einbruchmeldetechnik: Modelle zu den Gerätearten aus catalog.py. Stand 27.12.2026.
+# Quellen
+#   Hekatron, Esser: Typliste aus dem Prüfbuch (Herstellerkataloge Hekatron 2024, Esser 2023), Melder ergänzt aus
+#     https://www.hekatron-brandschutz.de/produkte/brandmeldesysteme/brandmelder
+#     https://esser-systems.com/fileadmin/uploads/News/ES_ST_datasheet_DE_V02.2025_final.pdf
+#   Telenot: https://www.telenot.com/produktloesungen/einbruchschutz und Katalogauszüge auf igs-hagen.de (ohne Datum)
+#   Honeywell Security: Datenblätter Viewguard und MB-Secure (04/2022), Katalogauszüge auf igs-hagen.de (ohne Datum), roteiv-shop.de
+# Leere Felder: Angabe nicht gefunden. Lieferbarkeit und Anerkennung vor der Bestellung beim Hersteller prüfen.
+# Vermerk: unsicher = Angaben widersprüchlich oder nicht bestätigt, eingestellt = laut Hersteller nicht mehr lieferbar
+# Bauart|Hersteller|Modell|Beschreibung|Artikelnummer|VdS-Anerkennung|VdS-Klasse|Reichweite m|Winkel °|Vermerk
+fire_panel|Esser|ES Line|Brandmelderzentrale ES Line, 8 Gruppen|809041.01|G 212165||||
+fire_panel|Esser|Compact|Brandmelderzentrale Compact, 1 Ring|809051.01|G 214072||||
+fire_panel|Esser|IQ8Control C|Brandmeldecomputer IQ8Control C|808003|G 205129||||
+fire_panel|Esser|IQ8Control C 19"|Brandmeldecomputer IQ8Control C Einbau 19"|808139|G 205129||||
+fire_panel|Esser|IQ8Control M|Brandmeldecomputer IQ8Control M|808004|G 205129||||
+fire_panel|Esser|IQ8Control M 19"|Brandmeldecomputer IQ8Control M 19"-Einbau|808219|G 205129||||
+fire_panel|Esser|FlexES Control FX2|FlexES Control Variante FX2|FX808392|G 209207||||
+fire_panel|Esser|FlexES Control FX10/5|FlexES Control FX 10 – 5 Ringleitungen|FX808393|G 209207||||
+fire_panel|Esser|FlexES Control FX10/10|FlexES Control FX 10 – 10 Ringleitungen|FX808394|G 209207||||
+fire_panel|Esser|FlexES Control FX18/5|FlexES Control FX 18 – 5 Ringleitungen|FX808395|G 209207||||
+fire_panel|Esser|FlexES Control FX18/10|FlexES Control FX 18 – 10 Ringleitungen|FX808396|G 209207||||
+fire_panel|Esser|FlexES Control FX18/18|FlexES Control FX 18 – 18 Ringleitungen|FX808397|G 209207||||
+fire_psu|Esser|DCU 2401 V2|Energiebox DCU 2401 V2, 27 V DC / 1,4 A|805685.10|||||
+fire_psu|Esser|DCU 2403|Energiebox DCU 2403|805683|||||
+fire_psu|Esser|DCU560-24|Netzladegerät DCU560-24 im Gehäuse, 24 V / 1,3 A|DCU560-24|G 218032||||
+fire_psu|Esser|HLSPS-DB2|Externes Netzteil DB2, 24 V / 4 A, Akkus bis 45 Ah|HLSPS-DB2|G 219075||||
+fire_psu|Esser|VPS-250-STX5|VESDA-E STX Netzteil 2 A, 24 Ah|VPS-250-STX5|G 209193||||
+fire_psu|Esser|FX808363|FlexES Control Netzteilerweiterung 24 V / 12 Ah|FX808363|||||
+fire_psu|Esser|FX808364|FlexES Control Netzteilerweiterung 24 V / 24 Ah|FX808364|||||
+fire_psu|Esser|HLSPS-SB1|Externes Netzteil SB1|HLSPS-SB1|G 219073||||
+fire_psu|Esser|HLSPS-SB2|Externes Netzteil SB2|HLSPS-SB2|G 219074||||
+fbf|Esser|FBF 4000|Feuerwehrbedienfeld FBF 4000|784713|G 213057||||
+fbf|Esser|FBF 4000uC|Feuerwehrbedienfeld FBF 4000uC|784714|G 213059||||
+fbf|Esser|FBF4000-B|FBF 4000 für IQ8Control C/M|784728|||||
+fbf|Esser|FBF4000-C|FBF 4000 für FlexES Control|784729|||||
+fbf|Esser|FBF 2001|Feuerwehrbedienfeld|784710.10|G 299034||||unsicher
+fbf|Esser|FBF seriell RS485|Feuerwehrbedienfeld seriell RS485|784745|||||
+fbf|Esser|FBF seriell RS232|Feuerwehrbedienfeld seriell RS232|FX808383|||||unsicher
+fat|Esser|FAT 4000|Feuerwehranzeigetableau FAT 4000|784715|G 213058||||
+fibs|Esser|FIBS A4|FW-Info- & Bediensystem, Format A4|784720|||||
+fibs|Esser|FIBS A3|FW-Info- & Bediensystem, Format A3|784721|||||
+fibs|Esser|FIBS seriell|FIBS seriell, 2 × 75 Laufkarten||G 299029||||unsicher
+fsd|Esser|FSD Basic-ST|Feuerwehr-Schlüsseldepot FSD basic|785588.10|G 103133||||
+fsd|Esser|FSD Basic-ST Sabotage|Feuerwehr-Schlüsseldepot FSD basic mit Sabotageschutz|785590.10|G 103133||||
+sda|Esser|SDA 3000|Schlüsseldepotadapter SDA 3000|785078|G 106003||||
+fse|Esser|FSE PZ|Freischaltelement Typ PZ|784790|G 199083||||
+fse|Esser|FSE K|Freischaltelement K|784791|G 192034||||
+plan_box|Esser|Laufkartengehäuse A3|Laufkartengehäuse für Erweiterung DIN A3|784731|||||
+plan_box|Esser|Laufkartengehäuse A4|Laufkartengehäuse für Erweiterung DIN A4|784732|||||
+fire_module|Esser|esserbus-Alarmierungskoppler||808623|G 210020||||
+fire_module|Esser|esserbus-Koppler UniVario||808623.10|G 210020||||
+fire_module|Esser|esserbus-Koppler für Sondermelder||808623.40|||||
+fire_module|Esser|IQ8FCT XS|esserbus-Koppler IQ8FCT XS|808606|G 209138||||
+fire_module|Esser|IQ8FCT LP|esserbus-Koppler IQ8FCT LP, 230 V AC|808621|G 209138||||
+fire_module|Esser|IQ8FCT|Ein-/Ausgabemodul IQ8FCT|804867|G 209138||||
+fire_module|Esser|IQ8TAL|Technischer Alarmbaustein IQ8TAL|804868|G 209138||||
+fire_module|Esser|esserbus-Koppler 12 Relais (8 Bit)||808610.10|G 206044||||
+fire_module|Esser|esserbus-Koppler 32 Optokoppler||808611.10|G 206044||||
+fire_module|Esser|esserbus-Koppler SST||808613.30|G 206042||||
+fire_module|Esser|RZT 8000|Fremdmelderanschaltmodul RZT 8000-Variante|808630.10|G 207098||||
+fire_module|Esser|RZT 8000/12 V|Fremdmelderanschaltmodul RZT 8000/12 V|808631.10|||||
+fire_module|Esser|esserbus-Koppler 4 Meldergruppen / 2 Relais (Netzteil erforderlich)||808613.10|||||unsicher
+aspirating|Esser|TITANUS PRO SENS 2 EB|Ansaugrauchmelder TITANUS PRO SENS 2 EB|801522.10|G 206118||||
+aspirating|Esser|FAAST LT-200 EB|Ansaugrauchmelder FAAST LT-200 EB, 1 Kanal|801711.10|G 217002||||
+aspirating|Esser|FAAST LT-200 EB 2|Ansaugrauchmelder FAAST LT-200 EB, 2 Kanäle|801722.10|G 217002||||
+aspirating|Esser|FLX-010|Ansaugrauchmelder FAAST FLEX, 1 Rohr|FLX-010|G 221059||||
+aspirating|Esser|FLX-020|Ansaugrauchmelder FAAST FLEX, 2 Rohre|FLX-020|G 221059||||
+aspirating|Esser|VLI-880|Ansaugrauchmelder VESDA VLI-880|VLI-880|G 212155||||
+aspirating|Esser|VLF-250-01|Ansaugrauchmelder VESDA LaserFOCUS 250|VLF-250-01|G 205060||||
+aspirating|Esser|VLF-500-1|Ansaugrauchmelder VESDA LaserFOCUS 500|VLF-500-1|G 205060||||
+aspirating|Esser|VEP-A00-P|Ansaugrauchmelder VESDA-E VEP, 4 Rohre|VEP-A00-P|G 214010||||
+aspirating|Esser|VES-A00-P|Ansaugrauchmelder VESDA-E VES|VES-A00-P|G 214010||||
+aspirating|Esser|VEU-A00|Ansaugrauchmelder VESDA-E VEU|VEU-A00|G 214010||||
+aspirating|Esser|VEA-040-A00|Ansaugrauchmelder VESDA-E VEA-40|VEA-040-A00|G 217025||||
+beam|Esser|LRMX|Linienförmiger Rauchmelder LRMX|761400.10|G 206056||||
+beam|Esser|LRMX+|Linienförmiger Rauchmelder LRMX+ (Anti-Beschlag)|761410|||||
+beam|Esser|OSI-10|OSID Empfänger 7°|OSI-10|G 211072||||
+line_heat|Esser|LWM-PACC|Linienförmiger Wärmemelder LWM-PACC|762291|G 220006||||
+heat_max|Esser|Wärmestabmelder UniVario|Wärmestabmelder UniVario|782310|G 211039||||
+flame|Esser|UV-Flammenmelder UniVario|UV-Flammenmelder UniVario|782311|G 208131||||
+flame|Esser|IR3-Flammenmelder UniVario|3-fach-IR-Flammenmelder UniVario|782315|G 211041||||
+flame|Esser|SharpEye 40/40-I|3-Kanal-IR-Flammenmelder (Ex)|782431|G 212194||||
+beam|Esser|Fireray ONE|Linienförmiger Rauchmelder Fireray ONE, 1 Prisma|761416|G 218070||||
+aspirating|Esser|FAAST XM 8100E|Ansaugrauchmelder FAAST XM|8100E|G 212002||||
+fire_sounder|Esser|N120|Akustischer Signalgeber N120|766424|G 210106||||
+fire_sounder|Esser|PA 1|Akustischer Signalgeber PA 1, rot|766432|G 212115||||
+fire_sounder|Esser|PA 5|Akustischer Signalgeber PA 5, rot|766433|G 212115||||
+fire_sounder|Esser|PA 10|Akustischer Signalgeber PA 10, rot|766434|G 212191||||
+fire_strobe|Esser|Rundum-Signalleuchte gelb|Rundum-Signalleuchte, gelb|766303.10|||||
+fire_strobe|Esser|Rundum-Signalleuchte rot|Rundum-Signalleuchte, rot|766305.10|||||
+fire_strobe|Esser|Rundum-Signalleuchte grün|Rundum-Signalleuchte, grün|766307.10|||||
+fire_strobe|Esser|PY X-S-05 CL|Blitzleuchte 24 V, weißer Blitz, 5 J|766435|G 212186||||
+fire_strobe|Esser|PY X-S-05 RD|Blitzleuchte 24 V, roter Blitz, 5 J|766436|G 212186||||
+fire_strobe|Esser|PY X-M-10-SSM CL|Blitzleuchte 24 V, weißer Blitz, 10 J|766437|G 216036||||
+fire_strobe|Esser|PY X-M-10-SSM RD|Blitzleuchte 24 V, roter Blitz, 10 J|766438|G 216036||||
+fire_strobe|Esser|Optischer Alarmgeber (Blitzleuchte), bernstein||766411|G 207018||||
+fire_sounder|Esser|CWSO-RR-S1|Akustischer Signalgeber ENscape, rot|CWSO-RR-S1|G 215015||||
+fire_sounder|Esser|CWSO-WW-S1|Akustischer Signalgeber ENscape, weiß|CWSO-WW-S1|G 215015||||
+fire_strobe|Esser|CWST-RR-S5|Blitzleuchte ENscape EN 54-23 W+C, roter Blitz|CWST-RR-S5|G 215016||||
+fire_strobe|Esser|CWST-WW-S5|Blitzleuchte ENscape EN 54-23 W+C, weißer Blitz|CWST-WW-S5|G 215016||||
+fire_strobe|Esser|CWST-WA-S7|Blitzleuchte ENscape, gelber Blitz|CWST-WA-S7|G 215016||||
+fire_combi|Esser|CWSS-RR-S5|Kombisignalgeber ENscape (Sirene/Blitz) W+C, roter Blitz|CWSS-RR-S5|G 215013||||
+fire_combi|Esser|CWSS-WW-S5|Kombisignalgeber ENscape (Sirene/Blitz) W+C, weißer Blitz|CWSS-WW-S5|G 215013||||
+fire_combi|Esser|CWSS-RW-S5|Kombisignalgeber ENscape (Sirene/Blitz) W+C, weißer Blitz, rot|CWSS-RW-S5|G 215013||||
+fire_combi|Esser|CWSS-RR-S3|Kombisignalgeber ENscape EN 54-3, roter Blitz|CWSS-RR-S3|G 215014||||
+fire_sounder|Esser|IQ8Alarm Plus/So rot|IQ8Alarm Plus akustischer Signalgeber (Ringbus), rot|807205R|G 218071||||
+fire_sounder|Esser|IQ8Alarm Plus/So weiß|IQ8Alarm Plus akustischer Signalgeber (Ringbus), weiß|807205W|G 218071||||
+fire_sounder|Esser|IQ8Alarm Plus/Sp rot|IQ8Alarm Plus Sprachsignalgeber (Ringbus), rot|807322R|G 218071||||
+fire_strobe|Esser|IQ8Alarm Plus/F rot|IQ8Alarm Plus Blitzleuchte EN 54-23 W (Ringbus), roter Blitz|807214RR|G 215019||||
+fire_strobe|Esser|IQ8Alarm Plus/F weiß|IQ8Alarm Plus Blitzleuchte EN 54-23 W (Ringbus), weißer Blitz|807214WW|G 215019||||
+fire_combi|Esser|IQ8Alarm Plus Signalgeber mit Blitz EN 54-23 W (Ringbus), roter Blitz||807224RR|G 218031||||
+fire_combi|Esser|IQ8Alarm Plus Signalgeber mit Blitz EN 54-23 W (Ringbus), weißer Blitz||807224RW|G 218031||||
+fire_combi|Esser|IQ8Alarm Plus Sprachsignalgeber mit Blitz (Ringbus), roter Blitz||807372RR|G 218031||||
+fire_panel|Hekatron|Integral EvoxX MX|Brandmelderzentrale Integral EvoxX MX (modular, Teilzentralen B8-SCU)||G 204109||||
+fire_panel|Hekatron|Integral EvoxX CX|Brandmelderzentrale Integral EvoxX CX (kompakt, Teilzentralen B9-X2/B9-X1F)||G 205049||||
+fire_panel|Hekatron|Integral EvoxX BX|Brandmelderzentrale Integral EvoxX BX (Basis, B10-X1)||G 212111||||
+fire_panel|Hekatron|Integral MX|Brandmelderzentrale Integral IP MX (modular, bis 16 Ringleitungen)||||||
+fire_panel|Hekatron|Integral CX|Brandmelderzentrale Integral IP CX (kompakt, bis 4 Ringleitungen)||||||
+fire_panel|Hekatron|Integral BX|Brandmelderzentrale Integral IP BX (Basis, 1 Ringleitung)||||||
+fire_psu|Hekatron|BE-PSE01-IOM|Alarmbox Plus: Schrank mit Netzgerät 24 V / 1 A, IP30|20-4000121-02-05|G 211063||||
+fire_psu|Hekatron|BE-PSE01|Externe Energieversorgung 24 V / 1 A|20-4000121-01-04|||||
+fire_psu|Hekatron|BE-PSE02-IOM|Alarmbox Plus: Schrank mit Netzgerät 24 V / 2 A, IP30|20-4000125-02-02|G 220002||||
+fire_psu|Hekatron|BE-PSE02|Externe Energieversorgung 24 V / 2 A|20-4000125-01-02|||||
+fire_psu|Hekatron|BE-PSE03-C|Schrank mit Netzgerät 24 V / 3 A, IP30|20-4000109-01-03|G 209170||||
+fire_psu|Hekatron|BE-PSE03-P|Schrank mit Netzgerät 24 V / 3 A, IP54|20-4000110-01-03|G 209172||||
+fire_psu|Hekatron|BE-PSE12-C|Schrank mit Netzgerät 24 V / 12 A, IP30|20-4000100-01-02|G 209171||||
+fire_psu|Hekatron|BE-PSE12-P45|Schrank mit Netzgerät 24 V / 12 A, IP54|20-4000101-01-02|G 209173||||
+fire_psu|Hekatron|BE-PSE12-P170|Schrank mit Netzgerät 24 V / 12 A, IP54|20-4000102-01-02|G 209173||||
+fire_psu|Hekatron|BE-PSE24-P170|Schrank mit Netzgerät 2 × 24 V / 12 A, IP54|20-4000103-01-02|G 209173||||
+fire_psu|Hekatron|BE-PSU03-CF|Netzgerät 24 V / 3 A closed frame|20-4000112-01-02|G 110047||||
+fire_psu|Hekatron|BE-PSU12-CF|Netzgerät 24 V / 12 A closed frame|20-4000106-01-01|G 110047||||
+fat|Hekatron|B3-MMI-FAT|Feuerwehr-Anzeigetableau für MMI-BUS|20-1240202-01-02|G 206116||||
+fat|Hekatron|B5-EPI-FAT|Feuerwehr-Anzeigetableau für EPI-BUS|20-1240123-01-01|G 211102||||
+fat|Hekatron|FAT4000|Feuerwehr-Anzeigetableau System 4000|30-6900069-01-01|G 213058||||
+fbf|Hekatron|FBF 2001 PAR|Feuerwehr-Bedienfeld parallel|30-6900059-01-01|G 299034||||
+fbf|Hekatron|B5-MMI-FPD|Feuerwehr-Bedienfeld für MMI-BUS|20-1240200-01-02|G 213076||||
+fbf|Hekatron|B5-EPI-FPD|Feuerwehr-Bedienfeld für EPI-BUS|20-1240116-01-02|G 211101||||
+fbf|Hekatron|FBF-INT-X|Feuerwehr-Bedienfeld||G 299034||||unsicher
+fibs|Hekatron|FIBS-A4-S2-MMI|Feuerwehr-Informations-/Bediensystem A4|30-6900057-01-03|||||
+fibs|Hekatron|FIBS-A3-S2-MMI|Feuerwehr-Informations-/Bediensystem A3|30-6900057-02-03|||||
+fibs|Hekatron|FIBS-A4-G|Feuerwehr-Informations-/Bediensystem A4 (Gehäuse)|30-6900058-01-01|||||
+fibs|Hekatron|FIBS-A3-G|Feuerwehr-Informations-/Bediensystem A3 (Gehäuse)|30-6900058-02-01|||||
+fibs|Hekatron|FIBS-K2-S1-G|Feuerwehr-Informations-/Bediensystem kompakt (Gehäuse)|30-6900074-01-01|||||
+fibs|Hekatron|FIZ-A3-IP54/MMI/RE|Feuerwehr-Informationszentrale A3, IP54||||||unsicher
+fibs|Hekatron|FIBS4000-K2-S1|Feuerwehr-Informations-/Bediensystem 4000 kompakt|30-6900071-01-01|||||
+fibs|Hekatron|FIBS4000-A4-S2|Feuerwehr-Informations-/Bediensystem 4000 A4|30-6900072-01-01|G 213057||||
+fibs|Hekatron|FIBS4000-A3-S2|Feuerwehr-Informations-/Bediensystem 4000 A3|30-6900072-02-01|||||
+fsd|Hekatron|FSD basic PZ|Schlüsseldepot Kruse (Profilzylinder)|30-6900088-01-01|G 103133||||
+fsd|Hekatron|FSD basic US|Schlüsseldepot Kruse, innere Tür Umstellschloss|30-6900088-02-01|G 103133||||
+fsd|Hekatron|FSD basic RS PZ|Schlüsseldepot Kruse mit Rundum-Sabotageschutz|30-6900089-01-01|G 103133||||
+fsd|Hekatron|FSD basic RS US|Schlüsseldepot Kruse mit Rundum-Sabotageschutz, Umstellschloss|30-6900089-02-01|G 103133||||
+sda|Hekatron|AD 900-1|Adapter für Schlüsseldepot|6900400|G 105045||||unsicher
+fire_psu|Hekatron|MCS-B|Netzgerät für Schlüsseldepotheizung|6900437|||||
+fse|Hekatron|FSE PZ-AIM|Freischaltelement Profilzylinder mit Eingangsmodul|30-6900092-01-01|G 199083||||
+fse|Hekatron|FSE PZ|Freischaltelement Profilzylinder|30-6900092-02-01|G 199083||||
+fse|Hekatron|FSE SZ-AIM|Freischaltelement Spezialzylinder mit Eingangsmodul|30-6900093-01-01|G 192034||||
+fse|Hekatron|FSE SZ|Freischaltelement Spezialzylinder|30-6900093-02-01|G 192034||||
+fire_ue|Hekatron|comXline 2516/S8|Übertragungseinrichtung analog/Ethernet|30-6200008-01-01|||||
+fire_ue|Hekatron|comXline 2516 GSM/S8|Übertragungseinrichtung mit GSM|30-6200008-02-01|||||
+fire_ue|Hekatron|comXline 3516-2/S8|Übertragungseinrichtung ISDN/Ethernet|30-6200008-03-01|G 110802||||
+fire_ue|Hekatron|comXline 3516-2 GSM/S8|Übertragungseinrichtung ISDN/Ethernet mit GSM|30-6200008-04-01|||||
+plan_box|Hekatron|FIBS-LKG-A4|Feuerwehr-Laufkarten-Magazin A4|30-6900073-01-01|||||
+plan_box|Hekatron|FIBS-LKG-A3|Feuerwehr-Laufkarten-Magazin A3|30-6900073-02-01|||||
+fire_module|Hekatron|BX-OI3|Ein-/Ausgangsmodul|20-2100001-01-04|||||
+fire_module|Hekatron|BX-O2I4|Ein-/Ausgangsmodul|20-2100014-01-05|G 211050||||
+fire_module|Hekatron|BX-IM4|Eingangsmodul|20-2100003-01-03|||||
+fire_module|Hekatron|BX-IOM|Ein-/Ausgangsmodul|20-2100002-01-09|G 210132||||
+fire_module|Hekatron|BX-AIM|Eingangsmodul|20-2100005-01-04|||||
+fire_module|Hekatron|BX-REL4|Relaismodul|20-2100004-01-03|G 210134||||
+fire_module|Hekatron|BX-SCU|Stichabzweigmodul|20-2100022-01-01|||||
+fire_module|Hekatron|BX-MDI8|Eingangsmodul 8 Eingänge|20-2100017-01-03|G 215099||||
+fire_module|Hekatron|B3-MMI-UIO|Ein-/Ausgangsmodul MMI-BUS|20-1211001-01-01|G 200116||||
+flame|Hekatron|FDF 241-9|IR-Flammenmelder, 3 Sensoren|11-3100002-01-01|G 204010||||
+flame|Hekatron|DF 1101-EX|IR-Flammenmelder Ex, 3 Sensoren|11-3100003-01-01|G 299085||||
+aspirating|Hekatron|ASD 531|Ansaugrauchmelder|11-2000002-01-04|G 215100||||
+aspirating|Hekatron|ASD 532|Ansaugrauchmelder|11-2000003-01-04|G 215101||||
+aspirating|Hekatron|ASD 535-1|Ansaugrauchmelder|11-2000015-01-02|G 208154||||
+aspirating|Hekatron|ASD 535-2|Ansaugrauchmelder|11-2000016-01-02|||||
+aspirating|Hekatron|ASD 535-3|Ansaugrauchmelder|11-2000017-01-02|||||
+aspirating|Hekatron|ASD 535-4|Ansaugrauchmelder|11-2000018-01-02|||||
+line_heat|Hekatron|ADW 535-1|Linienförmiger Wärmemelder|11-1000000-01-01|G 214076||||
+line_heat|Hekatron|ADW 535-2|Linienförmiger Wärmemelder|11-1000000-02-01|G 214076||||
+line_heat|Hekatron|ADW 535-1HDx|Linienförmiger Wärmemelder|11-1000001-01-01|G 214076||||
+line_heat|Hekatron|ADW 535-2HDx|Linienförmiger Wärmemelder|11-1000001-02-01|G 214076||||
+beam|Hekatron|ILIA OZ|Linienförmiger Rauchmelder (ILIA ECO)|11-3000022-01-01|G 209195||||
+beam|Hekatron|ILIA S/E|Linienförmiger Rauchmelder Sender/Empfänger (ERHS0712)|11-3000007-01-01|G 209195||||
+beam|Hekatron|ILIA S/R|Linienförmiger Rauchmelder Sender/Reflektor (ERRHS0712)|11-3000009-01-01|||||
+fire_sounder|Hekatron|BX-SBL 502-W|Akustischer Ringleitungs-Signalgeber|20-2100012-04-10|G 211029||||
+fire_sounder|Hekatron|BX-SOL-CT-W|Akustischer Ringleitungs-Signalgeber, weiß|20-2100008-12-03|G 210086||||
+fire_sounder|Hekatron|BX-SOL-CT-R|Akustischer Ringleitungs-Signalgeber, rot|20-2100008-11-03|G 210086||||
+fire_sounder|Hekatron|Squashni G3/SO/WS|Akustischer Signalgeber|30-6300003-01-01|G 211012||||
+fire_sounder|Hekatron|Askari Compact-W|Akustischer Signalgeber, weiß|30-6300018-01-01|G 206025||||
+fire_sounder|Hekatron|Askari Compact-R|Akustischer Signalgeber, rot|30-6300018-02-01|G 206025||||
+fire_sounder|Hekatron|Sonos-S PSS-0089 WS|Akustischer Signalgeber, weiß|30-6300014-03-02|G 210098||||
+fire_sounder|Hekatron|Sonos-S PSS-0084 RS|Akustischer Signalgeber, rot|30-6300014-01-02|G 210098||||
+fire_sounder|Hekatron|PA-1-R|Akustischer Signalgeber PA 1, rot|30-6300019-01-01|G 212115||||
+fire_sounder|Hekatron|PA 1-W|Akustischer Signalgeber PA 1, weiß|30-6300019-02-01|G 212115||||
+fire_sounder|Hekatron|Symphoni HO W|Akustischer Signalgeber, weiß|30-6300004-01-01|G 206027||||
+fire_sounder|Hekatron|Symphoni HO R|Akustischer Signalgeber, rot|30-6300004-02-01|G 206027||||
+fire_strobe|Hekatron|BX-FLES-WRR|Blitzleuchte Ringleitung, Wand, rot/roter Blitz|30-5700015-01-01|G 220063||||
+fire_strobe|Hekatron|BX-FLES-WWW|Blitzleuchte Ringleitung, Wand, weiß/weißer Blitz|30-5700015-04-01|G 220063||||
+fire_strobe|Hekatron|BX-FLES-CRR|Blitzleuchte Ringleitung, Decke, rot/roter Blitz|30-5700016-01-01|G 220063||||
+fire_strobe|Hekatron|BX-FLES-CWW|Blitzleuchte Ringleitung, Decke, weiß/weißer Blitz|30-5700016-04-01|G 220063||||
+fire_strobe|Hekatron|Sonos-BW ESDA1000RRS|Blitzleuchte 24 V, Wand, rot|30-6300007-01-01|||||
+fire_strobe|Hekatron|Sonos-BW ESBA4000WWS|Blitzleuchte 24 V, Wand, weiß|30-6300007-03-01|||||
+fire_strobe|Hekatron|Sonos-BC ESDA2000RRS|Blitzleuchte 24 V, Decke, rot|30-6300008-01-01|G 214107||||
+fire_strobe|Hekatron|Sonos-BC ESBA3000WWS|Blitzleuchte 24 V, Decke, weiß|30-6300008-03-01|G 214105||||
+fire_strobe|Hekatron|Pyra X-S-05-WW|Blitzleuchte 24 V, weiß, 5 J|30-6300012-01-01|G 212186||||
+fire_strobe|Hekatron|Pyra X-S-05-RR|Blitzleuchte 24 V, rot, 5 J|30-6300012-02-01|G 212186||||
+fire_strobe|Hekatron|Pyra X-M-05-SSM-WW|Blitzleuchte 24 V, weiß|30-6300015-01-01|G 216036||||
+fire_strobe|Hekatron|Pyra X-M-05-SSM-RR|Blitzleuchte 24 V, rot|30-6300015-02-01|G 216036||||
+fire_strobe|Hekatron|Pyra X-M-10-SSM-WW|Blitzleuchte 24 V, weiß, 10 J|30-6300016-01-01|G 216036||||
+fire_strobe|Hekatron|Pyra X-M-10-SSM-RR|Blitzleuchte 24 V, rot, 10 J|30-6300016-02-01|G 216036||||
+fire_strobe|Hekatron|Pyra X-L-15-CPR-WW|Blitzleuchte 24 V, weiß, 15 J|30-6300017-01-01|G 217100||||
+fire_strobe|Hekatron|Pyra X-L-15-CPR-RR|Blitzleuchte 24 V, rot, 15 J|30-6300017-02-01|G 217100||||
+fire_strobe|Hekatron|BX-FOL-RR|Optisches Ringleitungs-Anzeigegerät, rot|20-2100009-01-09|G 210085||||
+fire_strobe|Hekatron|Solex R/SR/10C|Optisches Anzeigegerät (Blitzleuchte) 24 V, rot|6300170|G 207018||||
+fire_strobe|Hekatron|Solex A/SW/10C|Optisches Anzeigegerät (Blitzleuchte) 24 V, bernstein|6300171|G 207018||||
+fire_combi|Hekatron|Sonos-SBW ESFA1000RRS|Kombisignalgeber Sirene/Blitz, Wand, rot|30-6300009-01-01|G 214108||||
+fire_combi|Hekatron|Sonos-SBC ESFA2000RRS|Kombisignalgeber Sirene/Blitz, Decke, rot|30-6300010-01-01|||||
+fire_combi|Hekatron|Patrol X 1-05-WW|Kombisignalgeber Sirene/Blitz, weiß|30-6300013-01-01|G 212188||||
+fire_sounder|Hekatron|Symphoni Voice+ W|Akustischer Sprachsignalgeber, weiß|30-6300001-01-01|||||
+fire_combi|Hekatron|LWA-90 ST|Akustische/optische Leuchtwarnanzeige|6900371|G 220046||||
+multi|Hekatron|MTD 533X|Rauch und Wärme, als Rauch-, Wärme- oder Mehrfachsensormelder einstellbar||||||
+multi|Hekatron|MTD 533X-SCT|Rauch und Wärme, mit Signalgeber||||||
+multi|Hekatron|MTD 533X-SPCT|Rauch und Wärme, mit Signalgeber und Sprachdurchsage||||||
+multi|Hekatron|FDOOT271|Funkmelder, Rauch und Wärme||||||
+multi_co|Hekatron|CMD 533X|Rauch, Wärme und Kohlenmonoxid||||||
+smoke|Hekatron|MSD 523|Streulichtmelder für Modernisierungen, Stichleitung||||||
+smoke|Hekatron|ORS 533X|Optischer Rauchmelder||||||unsicher
+heat_diff|Hekatron|UTD 523|Wärmemelder für Modernisierungen, Klassen A1, A2 und B, Stichleitung||||||
+heat_diff|Hekatron|TDX 533X|Wärmemelder||||||unsicher
+multi|Hekatron|MMD 130 Ex-i|Für Ex-Zonen 1 und 2, Stichleitung über Sicherheitsbarriere||||||
+duct|Hekatron|LKM 593X|Rauchmelder für Lüftungsleitungen, Ringleitung||||||
+duct|Hekatron|LKM 583|Rauchmelder für Lüftungsleitungen, Stichleitung||||||
+callpoint|Hekatron|MCP 535X-1|Handfeuermelder, IP52, wahlweise IP54||G 210095||||
+callpoint|Hekatron|MCP 535X-5|Handfeuermelder, IP52, wahlweise IP54||G 210096||||
+callpoint|Hekatron|MCP 535X-7|Handfeuermelder, IP54||G 210097||||
+heat_diff|Esser|IQ8Quad-ST TD|Thermodifferentialmelder, Selbsttest, mit Trenner|802271-ST|G 225003||||
+smoke|Esser|IQ8Quad-ST O|Optischer Rauchmelder, Selbsttest, mit Trenner|802371-ST|G 225002||||
+multi|Esser|IQ8Quad-ST OT|Multisensormelder, optisch und Wärme, Selbsttest, mit Trenner|802373-ST|G 225004||||
+multi|Esser|IQ8Quad-ST O²T|Multisensormelder, zweifach optisch und Wärme, Selbsttest, mit Trenner|802374-ST|G 225006||||
+multi|Esser|IQ8Quad-ST OTblue|Multisensormelder, blaues Licht und Wärme, Selbsttest, mit Trenner|802375-ST|G 225005||||
+heat_max|Esser|IQ8Quad TM|Thermomaximalmelder|802171|G 204058||||
+heat_max|Esser|IQ8Quad TM hohe Temperatur|Thermomaximalmelder für höhere Umgebungstemperatur|802177|G 208057||||
+heat_diff|Esser|IQ8Quad TD|Thermodifferentialmelder|802271|G 204059||||eingestellt
+smoke|Esser|IQ8Quad O|Optischer Rauchmelder|802371|G 204060||||eingestellt
+multi|Esser|IQ8Quad OT|Multisensormelder, optisch und Wärme|802373|G 205070||||
+multi|Esser|IQ8Quad O²T|Multisensormelder, zweifach optisch und Wärme|802374|G 204061||||
+multi|Esser|IQ8Quad OTblue|Multisensormelder, blaues Licht und Wärme|802375|G 205071||||
+duct|Esser|IQ8Quad OTblue Lüftungskanal|Multisensormelder für Lüftungskanäle|802379|G 207128||||
+callpoint|Esser|IQ8MCP Elektronikmodul|Handfeuermelder kleine Bauform, Elektronikmodul|804955|||||
+callpoint|Esser|IQ8MCP kompakt, Glasscheibe|Handfeuermelder rot, kleine Bauform, mit Trenner|804971|||||
+callpoint|Esser|IQ8MCP kompakt, rückstellbar|Handfeuermelder rot, kleine Bauform|804973|||||
+callpoint|Esser|IQ8MCP kompakt IP66/67|Handfeuermelder rot, kleine Bauform, mit Trenner und Glasscheibe|804961|||||
+callpoint|Esser|IQ8MCP Elektronikmodul mit Relais|Handfeuermelder große Bauform, ohne Trenner|804906|||||
+panel|Telenot|hiplex 8400H|Einbruchmelderzentrale||||||
+panel|Telenot|compact easy|Gefahrenmelderzentrale||||||
+panel|Telenot|complex 200H|Einbruchmelderzentrale, Gehäuse S8|100075943|G 108701|A|||
+panel|Telenot|complex 400H S8|Einbruchmelderzentrale, Gehäuse S8|100075813|G 108026|C|||
+panel|Telenot|complex 400H S10|Einbruchmelderzentrale, Gehäuse S10|100075823|G 108026|C|||
+panel|Telenot|complex 400H S11|Einbruchmelderzentrale, Gehäuse S11|100075833|G 108026|C|||
+panel|Telenot|complex 400H S12|Einbruchmelderzentrale, Gehäuse S12|100075843|G 108026|C|||
+pir|Telenot|comstar pro B15|Infrarot, Raum, konventionell|100033800||B|15|90|
+pir|Telenot|comstar pro B15 BUS|Infrarot, Raum, BUS-1|100033802||B|15|90|
+curtain|Telenot|comstar pro B25|Infrarot, Vorhang, konventionell|100033806||B|25|3|
+curtain|Telenot|comstar pro B25 BUS|Infrarot, Vorhang, BUS-1|100033808||B|25|3|
+pir|Telenot|comstar pro C15|Infrarot, Raum, konventionell|100033810||C|15|90|
+pir|Telenot|comstar pro C15 BUS|Infrarot, Raum, BUS-1|100033812|G 114109|C|15|90|
+curtain|Telenot|comstar pro C25|Infrarot, Vorhang, konventionell|100033816||C|25|3|
+curtain|Telenot|comstar pro C25 BUS|Infrarot, Vorhang, BUS-1|100033818|G 114111|C|25|3|
+dual|Telenot|comstar pro DUAL B10|Infrarot und Mikrowelle, konventionell|100033820||B|10||
+dual|Telenot|comstar pro DUAL B10 BUS|Infrarot und Mikrowelle, BUS-1|100033822||B|10||
+dual|Telenot|comstar pro DUAL C10|Infrarot und Mikrowelle, konventionell|100033830||C|10||
+dual|Telenot|comstar pro DUAL C10 BUS|Infrarot und Mikrowelle, BUS-1|100033832|G 114117|C|10||
+pir|Telenot|comstar VAYO pro B15|Infrarot, Raum, konventionell|100033840||B|15|90|
+pir|Telenot|comstar VAYO pro B15 BUS|Infrarot, Raum, BUS-1|100033842||B|15|90|
+curtain|Telenot|comstar VAYO pro B25|Infrarot, Vorhang, konventionell|100033846||B|25|3|
+curtain|Telenot|comstar VAYO pro B25 BUS|Infrarot, Vorhang, BUS-1|100033848||B|25|3|
+pir|Telenot|comstar VAYO pro C15|Infrarot, Raum, konventionell|100033850||C|15|90|
+pir|Telenot|comstar VAYO pro C15 BUS|Infrarot, Raum, BUS-1|100033852|G 114113|C|15|90|
+curtain|Telenot|comstar VAYO pro C25|Infrarot, Vorhang, konventionell|100033856||C|25|3|
+curtain|Telenot|comstar VAYO pro C25 BUS|Infrarot, Vorhang, BUS-1|100033858|G 114115|C|25|3|
+dual|Telenot|comstar VAYO pro DUAL B10|Infrarot und Mikrowelle, konventionell|100033860||B|10||
+dual|Telenot|comstar VAYO pro DUAL B10 BUS|Infrarot und Mikrowelle, BUS-1|100033862||B|10||
+dual|Telenot|comstar VAYO pro DUAL C10|Infrarot und Mikrowelle, konventionell|100033870||C|10||
+dual|Telenot|comstar VAYO pro DUAL C10 BUS|Infrarot und Mikrowelle, BUS-1|100033872|G 114119|C|10||
+ceiling|Telenot|histar DUAL B360|Deckenmelder, Infrarot und Mikrowelle, konventionell|100033880||B|||
+ceiling|Telenot|histar DUAL B360 BUS|Deckenmelder, Infrarot und Mikrowelle, BUS-1|100033882|G 115507|B|||
+ceiling|Telenot|histar DUAL C360|Deckenmelder, Infrarot und Mikrowelle, konventionell|100033890||C|||
+ceiling|Telenot|histar DUAL C360 BUS|Deckenmelder, Infrarot und Mikrowelle, BUS-1|100033892|G 115047|C|||
+pir|Telenot|histar 1015-B1|Infrarot, Raum|100033900|||15||
+pir|Telenot|histar 1015AM-B1|Infrarot, Raum, Abdecküberwachung|100033902|||15||
+curtain|Telenot|histar 1025-B1|Infrarot, Vorhang|100033901|||25||
+curtain|Telenot|histar 1025AM-B1|Infrarot, Vorhang, Abdecküberwachung|100033903|||25||
+dual|Telenot|histar DUAL 1012-B1|Infrarot und Mikrowelle|100033904|||12||
+dual|Telenot|histar DUAL 1012AM-B1|Infrarot und Mikrowelle, Abdecküberwachung|100033905|||12||
+pir_long|Telenot|DIS-B 60|Infrarot, Strecke, konventionell|100033165|G 195536|B|60|3.5|
+pir_long|Telenot|DIS-C 60|Infrarot, Strecke, konventionell|100033160|G 195084|C|60|3.5|
+pir_long|Telenot|DIS-B 60 BUS|Infrarot, Strecke, BUS-1|100033166|G 195538|B|60|3.5|
+pir_long|Telenot|DIS-C 60 BUS|Infrarot, Strecke, BUS-1|100033161|G 195086|C|60|3.5|
+barrier|Telenot|IRL/2 DG|Lichtvorhang gegen Durchgriff||G 102097|C|||
+barrier|Telenot|IRL/2 DS|Lichtvorhang gegen Durchstieg||G 102098|C|||
+contact|Telenot|MK4|Magnetkontakt|100090042|G 191556|B|||
+contact|Telenot|MK5|Magnetkontakt, Aufbau|100090052|G 191006|C|||
+contact|Telenot|MK30|Magnetkontakt im Set|100091712|G 104511|B|||
+contact|Telenot|MK6|Magnetkontakt für Stahlrahmen|100090820|G 191518|B|||
+contact|Telenot|MK7|Magnetkontakt|100090822|G 198531|B|||
+contact|Telenot|MK8|Magnetkontakt, Einbau|100091078|G 190075|C|||
+contact|Telenot|MK9|Magnetkontakt, Einbau|100090810|G 190075|C|||
+contact|Telenot|P 1004 Maxi|Magnetkontakt, Abstand bis 30 mm|100091782|G 190522|B|||
+contact|Telenot|P 1005 Maxi|Magnetkontakt, Abstand bis 30 mm|100091786|G 103092|C|||
+bolt|Telenot|RK 4|Riegelkontakt|100090058|G 109079|C|||
+bolt|Telenot|RK 13|Riegelkontakt|100093170|G 109030|C|||
+bolt|Telenot|RK 15|Riegelkontakt für Außentüren|100093171|G 109031|C|||
+bolt|Telenot|Smart|Riegelkontakt für Türzargen|100091545|G 102057|C|||
+shutter|Telenot|RTK 4|Rolltorkontakt|100090059|G 196648|B|||
+shutter|Telenot|RTK 5|Rolltorkontakt, fremdfeldüberwacht|100090824|G 196066|C|||
+glass_sensor|Telenot|GBS 1|Passiver Glasbruchmelder, Radius bis 2 m auf der Scheibe|100090901|G 197505|B|||
+glass_sensor|Telenot|MAGS-S|Aktiver Glasbruchmelder, bis 25 m² Glas, Verbund- und Panzerglas 14 m²|100091603|G 188149|C|||
+glassbreak|Telenot|GS930|Akustischer Glasbruchmelder, Abstand 1 bis 8,5 m|100090857|G 104504|B|8.5||
+seismic|Telenot|Aufbau-EM|Erschütterungsmelder, Aufbau|100091404|G 194519|B|||
+seismic|Telenot|Einbau-EM|Erschütterungsmelder, Einbau|100091405|G 192505|B|||
+seismic|Telenot|GM730|Körperschallmelder, Radius 2 m auf Stahl, 4 m auf Beton|100090327|G 106008|C|||
+seismic|Telenot|GM775|Körperschallmelder, Radius 2 m auf Stahl, 4 m auf Beton|100090359|G 109013|C|||
+holdup|Telenot|HMK 1|Überfallmelder||||||
+water|Telenot|WM5|Wassermelder||||||
+gas|Telenot|GM2|Gasmelder||||||
+co|Telenot|CO-ALARM|Kohlenmonoxidmelder||||||
+siren|Telenot|hiflac|Signalgeber mit Sprachausgabe, kabelgebunden|||C|||
+siren|Telenot|hiflac F|Signalgeber mit Sprachausgabe, Funk|||A|||
+siren_out|Telenot|Kompakt-Signalgeber Stahl akust.|Akustischer Signalgeber|100059809|||||
+siren|Telenot|Kompakt-Signalgeber Stahl akust./opt.|Signalgeber mit Blitz|100059812|||||
+siren_out|Telenot|Kompakt-Signalgeber V2A akust.|Akustischer Signalgeber|100059835|||||
+siren|Telenot|Kompakt-Signalgeber V2A akust./opt.|Signalgeber mit Blitz|100059836|||||
+siren_out|Telenot|Kompakt-Signalgeber Alu akust.|Akustischer Signalgeber|100059830|||||
+keypad|Telenot|BT 400|LCD-Bedienteil|100075780|||||
+keypad|Telenot|BT 420|LCD-Bedienteil|100075660|G 107105|C|||
+keypad|Telenot|BT 430|LCD-Bedienteil|100075661|G 107105|C|||
+keypad|Telenot|BT 440|LCD-Bedienteil|100075662|G 107105|C|||
+keypad|Telenot|SBT 431|LED-Sperrbedienteil|100075671|G 107106|C|||
+keypad|Telenot|SBT 441|LED-Sperrbedienteil|100075672|G 107106|C|||
+keypad|Telenot|BT 800|Touch-Bedienteil, Aufputz|100076700|||||
+keypad|Telenot|BT 801|Touch-Bedienteil, Unterputz|100076702|||||
+keypad|Telenot|BT 820|LCD-Bedienteil||||||
+keypad|Telenot|FBT 250|Funk-Bedienteil||||||
+arming|Telenot|ISS 200 aP|Impuls-Schaltschloss, Aufputz|100090120|G 191704|A|||
+arming|Telenot|ISS 200 uP|Impuls-Schaltschloss, Unterputz|100090121|G 191704|A|||
+arming|Telenot|Zuschließsperre 8010.7|Blockschloss|100090740|G 192503|B|||
+arming|Telenot|comlock 410 aP|Türmodul zum Scharfschalten|100075740|G 106070|C|||
+arming|Telenot|comlock 3000|Auswerte- und Steuergerät|100077281|G 104015|C|||
+arm_reader|Telenot|cryplock R-MD|Leser|100077300|G 110029|C|||
+arm_reader|Telenot|cryplock R/K-MD|Leser mit Tastatur|100077310|G 109080|C|||
+arm_reader|Telenot|comlock R-EHD|Leser|100091390|G 107061|C|||
+arm_reader|Telenot|comlock R/K-EHD|Leser mit Tastatur|100091392|G 107062|C|||
+lock_element|Telenot|EasyLock 8360|Sperrelement|100090751|G 107102|C|||
+lock_element|Telenot|8320.0|Sperrelement mit Magnetkontakt|100090880|G 196089|C|||
+lock_element|Telenot|8320.1|Sperrelement|100090881|G 196089|C|||
+lock_element|Telenot|8325.0|Sperrelement für Rolltore|100091625|G 196089|C|||
+intrusion_module|Telenot|1-MGMV aP|Modul für 1 Meldergruppe, BUS-1|100075570|G 108018|C|||
+intrusion_module|Telenot|2-MGMV aP|Modul für 2 Meldergruppen, BUS-1|100075560|G 108018|C|||
+intrusion_module|Telenot|5-MGM aP|Modul für 5 Meldergruppen, BUS-1|100075540|G 108020|C|||
+intrusion_module|Telenot|UMB 122 K20 aP|2 Meldergruppen und 2 Relais, BUS-1|100075536|G 116005|C|||
+dialer|Telenot|comXline 1516 S3|Übertragungseinrichtung, Gehäuse S3|100072018|G 109810||||
+dialer|Telenot|comXline 1516 (GSM) S3|Übertragungseinrichtung, Gehäuse S3|100072038|G 109809||||
+dialer|Telenot|comXline 2516 S3|Übertragungseinrichtung, Gehäuse S3|100072056|G 109807||||
+dialer|Telenot|comXline 2516 (GSM) S3|Übertragungseinrichtung, Gehäuse S3|100072088|G 109808||||
+dialer|Telenot|comXline 3516-2 S3|Übertragungseinrichtung, Gehäuse S3|100072661|G 110802||||
+dialer|Telenot|comXline 3516-2 (GSM) S3|Übertragungseinrichtung, Gehäuse S3|100072670|G 110803||||
+panel|Honeywell|MB-Secure 1000|Einbruchmelderzentrale, Basisplatine mit Lizenz|013820|G 114025||||
+panel|Honeywell|MB-Secure 2000|Einbruchmelderzentrale, Basisplatine mit Lizenz|013830|G 114025||||
+panel|Honeywell|MB-Secure 3000|Einbruchmelderzentrale, Basisplatine mit Lizenz|013840|G 114025||||
+panel|Honeywell|MB-Secure 4000|Einbruchmelderzentrale, Basisplatine mit Lizenz|013850|G 114025||||
+panel|Honeywell|MB-Secure 5000|Einbruchmelderzentrale, Basisplatine mit Lizenz|013860|G 114025||||
+panel|Honeywell|MB-Secure 6000|Einbruchmelderzentrale, Basisplatine mit Lizenz|013870|G 114025||||
+pir|Honeywell|Viewguard PIR AM BUS-2/BUS-1|Infrarot, Abdecküberwachung|033432.21|G 108036|C|15|80|
+pir|Honeywell|Viewguard PIR BUS-2/BUS-1|Infrarot|033332.21|G 108509|B|15|80|
+pir|Honeywell|Viewguard PIR AM EMK|Infrarot, Abdecküberwachung, konventionell|033430.01|G 107087|C|15|80|
+pir|Honeywell|Viewguard PIR EMK|Infrarot, konventionell|033330.01|G 107509|B|15|80|
+dual|Honeywell|Viewguard DUAL AM BUS-2/BUS-1|Infrarot und Mikrowelle, Abdecküberwachung|033442.21|G 108039|C|15|80|
+dual|Honeywell|Viewguard DUAL BUS-2/BUS-1|Infrarot und Mikrowelle|033443.21|G 108512|B|15|80|
+dual|Honeywell|Viewguard DUAL AM EMK|Infrarot und Mikrowelle, Abdecküberwachung, konventionell|033440.01||C|15|80|
+dual|Honeywell|Viewguard DUAL EMK|Infrarot und Mikrowelle, konventionell|033441.01||B|15|80|
+curtain|Honeywell|Viewguard PIR AM BUS-2/BUS-1 mit Vorhangoptik|Infrarot, Abdecküberwachung, Spiegelset 033434|033432.21|G 108037|C|30|7.5|
+curtain|Honeywell|Viewguard PIR BUS-2/BUS-1 mit Vorhangoptik|Infrarot, Spiegelset 033434|033332.21|G 108510|B|30|7.5|
+pir_long|Honeywell|Viewguard PIR AM BUS-2/BUS-1 mit Streckenoptik|Infrarot, Abdecküberwachung, Spiegelset 033435|033432.21|G 108038|C|50|30|
+pir_long|Honeywell|Viewguard PIR BUS-2/BUS-1 mit Streckenoptik|Infrarot, Spiegelset 033435|033332.21|G 108511|B|50|30|
+ceiling|Honeywell|DD666AM-D|Deckenmelder, Infrarot und Mikrowelle, Abdecküberwachung, Durchmesser 20 m|033150|G 110511|B|10|360|
+ceiling|Honeywell|DD666-D|Deckenmelder, Infrarot und Mikrowelle, Durchmesser 20 m|033151|G 110510|B|10|360|
+barrier|Honeywell|IRS 509 22 cm|Infrarot-Lichtschranke innen, 1 Strahl, bis 99 m|033080|G 100029|C|||
+barrier|Honeywell|IRS 509 100 cm|Infrarot-Lichtschranke innen, 3 Strahlen, bis 99 m|033081|G 100029|C|||
+barrier|Honeywell|IRS 509 150 cm|Infrarot-Lichtschranke innen, 5 Strahlen, bis 99 m|033082|G 100029|C|||
+barrier|Honeywell|IRS 509 200 cm|Infrarot-Lichtschranke innen, 8 Strahlen, bis 99 m|033083|G 100029|C|||
+barrier|Honeywell|IRS 509 O 22 cm|Infrarot-Lichtschranke außen, 1 Strahl, bis 72 m|033084|||||
+barrier|Honeywell|IRS 509 O 100 cm|Infrarot-Lichtschranke außen, 3 Strahlen, bis 72 m|033085|||||
+barrier|Honeywell|IRS 509 O 150 cm|Infrarot-Lichtschranke außen, 4 Strahlen, bis 72 m|033086|||||
+barrier|Honeywell|IRS 509 O 200 cm|Infrarot-Lichtschranke außen, 6 Strahlen, bis 72 m|033087|||||
+contact|Honeywell|Flachreedkontakt N|Magnetkontakt, weiß|030001.16|G 193704|A|||
+contact|Honeywell|Einlassreedkontakt N|Magnetkontakt, weiß|030000.16|G 193703|A|||
+contact|Honeywell|Rundreedkontakt N|Magnetkontakt, weiß|030010.16|G 193706|A|||
+contact|Honeywell|Einlassreedkontakt Z|Magnetkontakt, weiß|030200.16|G 191551|B|||
+contact|Honeywell|Flachreedkontakt Z|Magnetkontakt, weiß|030201.16|G 191552|B|||
+contact|Honeywell|Blockreedkontakt Z|Magnetkontakt, weiß|030202.16|G 191554|B|||
+contact|Honeywell|Rundreedkontakt Z|Magnetkontakt, weiß|030211.16|G 191553|B|||
+contact|Honeywell|Uni-Reedkontakt slimline Z|Magnetkontakt, weiß|030100.16|G 101528|B|||
+contact|Honeywell|Flachreedkontakt Z, Klasse C|Magnetkontakt, weiß|030260.16|G 191014|C|||
+contact|Honeywell|Einlassreedkontakt Z, Klasse C|Magnetkontakt, weiß|030270.16|G 191013|C|||
+contact|Honeywell|Verschlusssensor mit Magnetkontakt|Verschluss Klasse C, Öffnung Klasse B (G 104509)|032245|G 104043|C|||
+bolt|Honeywell|Riegelschaltkontakt 031309|Riegelkontakt|031309.06|G 100023|C|||
+bolt|Honeywell|Riegelschaltkontakt 031308|Riegelkontakt|031308|G 100024|C|||
+shutter|Honeywell|Rolltorkontakt 031065|Kunststoffgehäuse|031065|G 196648|B|||
+shutter|Honeywell|Rolltorkontakt 031066|Kunststoffgehäuse|031066|G 196066|C|||
+shutter|Honeywell|Rolltorkontakt 031067|Aluminiumgehäuse|031067|G 191525|B|||
+glassbreak|Honeywell|AGB 600|Akustischer Glasbruchmelder, Radius 8,5 m|160435.10|G 103505|B|8.5||
+glass_sensor|Honeywell|Mini-Glasbruchsensor Z|Passiver Glasbruchmelder, Radius 2 m auf der Scheibe|032272.16|G 182513|B|||
+glass_sensor|Honeywell|MAGS-E|Aktiver Glasbruchmelder, 14 bis 25 m² Glas|170080|G 193087|C|||
+seismic|Honeywell|GM775|Körperschallmelder, Radius 4 m|032520|G 109013|C|||
+seismic|Honeywell|SC100|Körperschallmelder, Radius 5 m||G 110004|C|||
+seismic|Honeywell|SC105|Körperschallmelder, Radius 3 m||G 110005|C|||
+holdup|Honeywell|Überfallmelder 031590|Aufputz, ohne LED|031590|G 196044|C|||
+holdup|Honeywell|Überfallmelder 031591|Unterputz, ohne LED|031591|G 196044|C|||
+holdup|Honeywell|Überfallmelder 031592|Aufputz, mit LED|031592|G 196044|C|||
+holdup|Honeywell|Überfallmelder 031593|Unterputz, mit LED|031593|G 196044|C|||
+holdup|Honeywell|Überfalltretleiste 30 cm|Fußbedienung|031521|G 186030|C|||
+mat|Honeywell|Tretmatte 720 × 390 mm|Trittmatte|031230|||||
+siren_out|Honeywell|Außen-Signalgeber 048700.17|Akustischer Signalgeber für außen|048700.17|||||
+siren|Honeywell|Kompaktalarmierung 048720.17|Blitz und Sirene|048720.17|||||
+siren|Honeywell|Kompaktsignalgeber P2500 opt./akust.|Signalgeber mit Blitz|160455.10|||||
+siren_out|Honeywell|Kompaktsignalgeber P2500 akust.|Akustischer Signalgeber|160456.10|||||
+siren_in|Honeywell|Innensirene 120015|Elektronische Innensirene|120015|||||
+siren_in|Honeywell|Innensirene mit Blitzleuchte 120016|Elektronische Innensirene mit Blitzleuchte|120016|||||
+siren_in|Honeywell|Signalgeber BUS-2 044500|Akustisch und optisch, 2 Meldergruppen|044500|||||
+keypad|Honeywell|LED-Bedienteil 013000|Für MB-Secure, weiß|013000|||||
+keypad|Honeywell|LED/LCD-Bedienteil 013001|Für MB-Secure, weiß|013001|||||
+keypad|Honeywell|TouchCenter plus|Touch-Bedienteil, weiß|013003|||||
+keypad|Honeywell|MB-TouchScreen MB-TS001|Touch-Bedienteil mit Leser, weiß|MB-TS001|||||
+keypad|Honeywell|MB-TouchScreen MB-TS002|Touch-Bedienteil mit Leser, schwarz|MB-TS002|||||
+lock_element|Honeywell|Sperrelement 1 plus|Elektromechanisches Sperrelement|019030.20|||||
+lock_element|Honeywell|Sperrelement SE 1 plus/MK|Elektromechanisches Sperrelement mit Magnetkontakt|019033|||||
+arming|Honeywell|Blockschloss-Modul BUS-2/BUS-1|Anschluss eines Blockschlosses|022325.10|||||
+intrusion_module|Honeywell|IB2 BUS-Erweiterung|Für MB-Secure|013930|||||
+intrusion_module|Honeywell|IB2 16 I/O Erweiterung|16 Ein- und Ausgänge, für MB-Secure|013940.10|||||
+intrusion_module|Honeywell|Relaismodul 013941|4 × 230 V/8 A, 8 × 24 V/1 A|013941|||||
+intrusion_psu|Honeywell|Netz- und Ladeteil 12 V/8 Ah|Für MB-Secure|013975|||||
+intrusion_psu|Honeywell|Netz- und Ladeteil 12 V/18 Ah|Für MB-Secure|013970|||||
+intrusion_psu|Honeywell|Netz- und Ladeteil 12 V/26 Ah|Für MB-Secure|013950|||||
+intrusion_psu|Honeywell|Netz- und Ladeteil 12 V/52 Ah|Für MB-Secure|013960|||||
+dialer|Honeywell|DS 7700|Übertragungseinrichtung ISDN/IP|057651.20|||||
+dialer|Honeywell|MB-Secure 4G IP USB Modul|Übertragung über Mobilfunk und IP, für MB-Secure|057810|||||

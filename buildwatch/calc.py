@@ -5,7 +5,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import catalog, floors, hardware, limits, optics, racks, signs
+from . import alarm, catalog, floors, hardware, limits, optics, racks, signs
 from .model import Cable, Device, Project, Sheet
 
 # Bit je Pixel und Bild, Richtwerte für bewegte Szenen am Tag. H.265 bei 4 MP und 15 B/s: rund 3 Mbit/s.
@@ -260,7 +260,8 @@ def bom(p: Project) -> list[Item]:
             continue
         if d.type == "sign" and signs.who(p) != "Errichter":  # beschafft der Betreiber
             continue
-        add(d.product or catalog.get(d.type).label, catalog.get(d.type).label, 1, "Stück", d.price, d.name)
+        art = alarm.article(d.product)
+        add((d.product or catalog.get(d.type).label) + (f", Art.-Nr. {art}" if art and art not in d.product else ""), catalog.get(d.type).label, 1, "Stück", d.price, d.name)
         for a in d.accessories:
             add(a, hardware.accessory_kind(a), 1, "Stück", _price(p, a), d.name)
     for s in p.sheets:

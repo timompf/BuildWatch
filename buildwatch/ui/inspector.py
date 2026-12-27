@@ -355,6 +355,7 @@ class Inspector(QScrollArea):
             f.check("Bereich anzeigen", "show_area")
             self.box.addLayout(f)
         if same and not camera:
+            details.model_box(self, sel)
             details.hardware_box(self, sel)
         if same:
             details.connection(self, sel, camera)
