@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QImage, QKeySequence, QPageSize
-from PySide6.QtWidgets import (QApplication, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar, QTableWidget,
                                QTableWidgetItem, QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
@@ -1155,7 +1155,7 @@ class MainWindow(QMainWindow):
                           "<p>Sichtbereiche sind Planungswerte. Sie ersetzen keine Probeaufnahme vor Ort.")
 
 
-HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“. „Filter“ grenzt nach Produktlinie, Serie, Bauform, Öffnungswinkel, Reichweite je Zone und Ausstattung ein. Die Zahl hinter jeder Auswahl nennt die Treffer, ein Klick auf „×“ über der Liste löst einen Filter. Daneben wählst du, wonach sortiert wird. Alles bleibt gespeichert, links und beim Modellwechsel getrennt.
+HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“. „Filter“ grenzt nach Produktlinie, Serie, Bauform, Öffnungswinkel, Reichweite je Zone und Ausstattung ein. Die Zahl hinter jeder Auswahl nennt die Treffer, ein Klick auf „×“ über der Liste oder im Feld löst einen Filter, „Alle zurücksetzen“ leert alles auf einmal. Ein zweiter Klick auf eine Auswahl schließt sie aus, etwa alle Dome-Kameras, ein dritter hebt sie auf. Daneben wählst du, wonach sortiert wird. Alles bleibt gespeichert, links und beim Modellwechsel getrennt.
 <p><b>Zonen</b><br>Was Überblicken bis Begutachten bedeutet, steht unter „Hilfe“, „Zonen der Bildqualität“.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.

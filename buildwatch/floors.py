@@ -101,7 +101,7 @@ def buildings_in(sheet: Sheet, z: Zone) -> list[tuple[Obstacle, str, object]]:
 
     Innenhöfe („Freie Fläche“ auf der Ebene der Gebäude) zählen nicht zur Grundfläche.
     """
-    from .coverage import polygon
+    from .coverage import common, merge, minus, polygon
     mpp, f = sheet.m_per_px, sheet.floor(z.floor)
     if not mpp or z.kind != "watch" or (f and f.indoor):  # im Innenraum ist das Gebäude selbst der Raum
         return []
@@ -114,7 +114,7 @@ def buildings_in(sheet: Sheet, z: Zone) -> list[tuple[Obstacle, str, object]]:
             continue
         shape = polygon(o.points, mpp, o.holes)
         yards = [polygon(a.points, mpp) for a in sheet.obstacles if a.kind == "area" and a.floor == o.floor]
-        part = shape.difference(unary_union(yards)).intersection(zone)
+        part = common(minus(shape, merge(yards)), zone)
         if part.area > 0.05:
             out.append((o, f"Gebäude {n}", part))
     return out

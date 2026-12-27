@@ -276,3 +276,21 @@ def test_notes_keep_layout(cam):
     win.doc.touch()
     after = places(win.inspector.widget())
     assert not moved({k: v for k, v in before.items() if k not in inner}, {k: v for k, v in after.items() if k not in inner})
+
+
+def test_exclude_and_reset_keep_layout(win, qtbot):  # noqa: F811
+    from buildwatch.ui.devices import ProductDialog
+    dlg = ProductDialog(win, "Axis P3288-LVE")
+    qtbot.addWidget(dlg)
+    dlg.show()
+    v = dlg.view
+    before = places(dlg)
+    for b in (v.forms["dome"], v.lines["M"], v.chips["außen"]):
+        for _ in range(2):  # auswählen, ausschließen
+            b.click()
+            assert not moved(before, places(dlg), True), b.text()
+    v.series.setCurrentIndex(2)
+    v.series_out.click()
+    assert v.series_out.isChecked() and not moved(before, places(dlg), True)
+    v.clear_all.click()
+    assert not moved(before, places(dlg), True)

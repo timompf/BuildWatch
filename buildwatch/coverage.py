@@ -15,6 +15,30 @@ from .model import Device, Obstacle, Settings, Sheet
 EMPTY = Polygon()
 
 
+def solid(g):
+    """Nur die Flächen einer Geometrie.
+
+    Berühren sich Umrisse oder bleibt ein hauchdünner Rest, liefert GEOS auch Linien und Punkte. Zieht man so ein
+    Gemisch von einer leeren Fläche ab, wirft GEOS eine Ausnahme. Flächen daher nur mit den drei Funktionen hier verrechnen.
+    """
+    if g.geom_type in ("Polygon", "MultiPolygon"):
+        return g
+    parts = [p for p in shapely.get_parts(shapely.get_parts(g)) if p.geom_type == "Polygon" and not p.is_empty]
+    return shapely.multipolygons(parts) if parts else EMPTY
+
+
+def merge(areas):
+    return solid(unary_union(areas))
+
+
+def common(a, b):
+    return solid(a.intersection(b))
+
+
+def minus(a, b):
+    return solid(a.difference(b))
+
+
 @dataclass
 class Coverage:
     visible: object = EMPTY
@@ -26,7 +50,7 @@ class Coverage:
     tilt: float = 0.0
 
     def at_least(self, level: int):
-        return unary_union(self.bands[level:]) if self.bands else self.visible
+        return merge(self.bands[level:]) if self.bands else self.visible
 
 
 @dataclass
@@ -55,7 +79,7 @@ def sector(x, y, bearing, angle, near, far) -> Polygon:
         return EMPTY
     if angle >= 360:
         p = Point(x, y).buffer(far, quad_segs=48)
-        return p.difference(Point(x, y).buffer(near, quad_segs=48)) if near > 0 else p
+        return minus(p, Point(x, y).buffer(near, quad_segs=48)) if near > 0 else p
     n = max(int(angle / 1.5), 2)
     a = np.radians(np.linspace(bearing - angle / 2, bearing + angle / 2, n + 1))
     dx, dy = np.sin(a), -np.cos(a)
@@ -76,7 +100,7 @@ def polygon(points, mpp: float, holes=()):
                 [[(a * mpp, b * mpp) for a, b in h] for h in holes if len(h) >= 3])
     if not p.is_valid:
         p = shapely.make_valid(p)
-        p = unary_union([g for g in getattr(p, "geoms", [p]) if g.area > 0])
+        p = merge([g for g in getattr(p, "geoms", [p]) if g.area > 0])
     return p
 
 
@@ -193,17 +217,17 @@ def _device(sheet: Sheet, d: Device, st: Settings, clip) -> Coverage | None:
     # Überlappen sich Köpfe, zählt die bessere Stufe
     bands, better = [], EMPTY
     for i in reversed(range(len(parts[0].bands))):
-        level = unary_union([p.bands[i] for p in parts])
-        bands.insert(0, level.difference(better))
-        better = better.union(level)
-    weak = unary_union([p.weak for p in parts]).difference(better)
-    return Coverage(visible=unary_union([p.visible for p in parts]), bands=bands, weak=weak,
+        level = merge([p.bands[i] for p in parts])
+        bands.insert(0, minus(level, better))
+        better = merge([better, level])
+    weak = minus(merge([p.weak for p in parts]), better)
+    return Coverage(visible=merge([p.visible for p in parts]), bands=bands, weak=weak,
                     near=parts[0].near, reach=parts[0].reach, tilt=parts[0].tilt)
 
 
 def _lit(sheet: Sheet, st: Settings):
     """Von eingezeichneten Leuchten erhellte Fläche."""
-    return unary_union([c.visible for d in sheet.devices if d.type == "lamp" and (c := _compute(sheet, d, st))] or [EMPTY])
+    return merge([c.visible for d in sheet.devices if d.type == "lamp" and (c := _compute(sheet, d, st))] or [EMPTY])
 
 
 def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | None = None, clip=None) -> Coverage | None:
@@ -244,28 +268,28 @@ def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | No
     shade = _shadows(x, y, h, t, reach, blockers, mpp)
     if kind == "camera":
         shade += [polygon(z.points, mpp) for z in sheet.zones if z.kind == "private" and z.masked]
-    shade = unary_union(shade) if shade else None
+    shade = merge(shade) if shade else None
 
     def lit(p):
         if clip is not None:
-            p = p.intersection(clip)
-        return p.difference(shade) if shade is not None and not p.is_empty else p
+            p = common(p, clip)
+        return minus(p, shade) if shade is not None and not p.is_empty else p
 
     dark = None  # nachts zählt, was IR oder eine Leuchte erhellt
     if kind == "camera" and lamps is not None:
-        dark = unary_union([lamps, Point(x, y).buffer(ir, quad_segs=48)]) if ir > 0 else lamps
+        dark = merge([lamps, Point(x, y).buffer(ir, quad_segs=48)]) if ir > 0 else lamps
 
     visible = lit(sector(x, y, d.bearing, d.hfov, near, reach))
     if dark is not None:
-        visible = visible.intersection(dark)
+        visible = common(visible, dark)
     if dark is not None or clip is not None:
         far = shapely.hausdorff_distance(Point(x, y), visible) if not visible.is_empty else 0.0
         reach = min(reach, float(far))
     cov = Coverage(visible=visible, near=near, reach=reach, tilt=tilt)
     if kind == "camera":
         discs = [Point(x, y).buffer(r, quad_segs=48) if r > 0 else EMPTY for r in radii] + [EMPTY]
-        cov.bands = [visible.intersection(discs[i]).difference(discs[i + 1]) for i in range(len(lv))]
-        cov.weak = visible.difference(discs[0]) if reach > radii[0] + 0.01 else EMPTY
+        cov.bands = [minus(common(visible, discs[i]), discs[i + 1]) for i in range(len(lv))]
+        cov.weak = minus(visible, discs[0]) if reach > radii[0] + 0.01 else EMPTY
         if d.pan_range > 0:
             cov.swivel = lit(sector(x, y, d.bearing, min(d.pan_range + d.hfov, 360), near, reach))
     return cov
@@ -282,22 +306,22 @@ def analyse_zones(sheet: Sheet, coverages: dict[str, Coverage | None], st: Setti
         area = polygon(z.points, mpp) if mpp else EMPTY
         whole, gone = area.area, [(name, part) for o, name, part in (floors.buildings_in(sheet, z) if z.cut else []) if o.id in z.cut]
         if gone:
-            area = area.difference(unary_union([part for _, part in gone]))
+            area = minus(area, merge([part for _, part in gone]))
         cut = {"cut": [name for name, _ in gone], "cut_area": whole - area.area}
         if area.is_empty or area.area <= 0.01 * bool(gone):
             out.append(ZoneResult(z.id, ok=bool(gone), area=0.0, **cut))
             continue
-        parts = {k: area.intersection(v.visible) for k, v in cams.items() if level[k] == z.floor}
+        parts = {k: common(area, v.visible) for k, v in cams.items() if level[k] == z.floor}
         seen_by = [k for k, p in parts.items() if p.area > 0.01]
-        seen = unary_union(list(parts.values())) if parts else EMPTY
+        seen = merge(list(parts.values())) if parts else EMPTY
         r = ZoneResult(z.id, ok=False, area=area.area, area_seen=seen.area, devices=seen_by,
                        share_any=seen.area / area.area, rest=area, **cut)
         if z.kind == "private":
             r.ok = z.masked or not seen_by
         else:
-            good = unary_union([area.intersection(v.at_least(min(z.level, top))) for k, v in cams.items() if k in parts] or [EMPTY])
+            good = merge([common(area, v.at_least(min(z.level, top))) for k, v in cams.items() if k in parts] or [EMPTY])
             r.share = good.area / area.area
-            r.gap = area.difference(good)
+            r.gap = minus(area, good)
             r.ok = r.share >= 0.95
         out.append(r)
     return out
