@@ -69,18 +69,19 @@ def task(i, sel: list[Device]):
     box.addWidget(_result(i, check))
 
 
-def recording(i, box: QVBoxLayout, sel: list[Device]):
-    """Ergänzt den Abschnitt „Aufzeichnung“."""
+def recording(i, box: QVBoxLayout, sel: list[Device]) -> QWidget:
+    """Ergänzt den Abschnitt „Aufzeichnung“ und liefert das Feld für den Ton."""
     d, p = sel[0], i.doc.project
     f = i._form(sel)
     f.choice("Betrieb", "rec_mode", list(catalog.REC_MODES.items()))
     days = f.number("Speicherdauer", "retention_days", 0, 365, 1, 1, "Tage", empty="wie Projekt")
     f.text("Begründung", "retention_reason", tip=f"Nötig über {days_text(signs.limit_days(p))}")
-    f.check("Tonaufnahme", "audio", tip="In aller Regel unzulässig (§ 201 StGB)")
+    sound = f.check("Tonaufnahme", "audio", tip="In aller Regel unzulässig (§ 201 StGB)")
     box.addLayout(f)
     i._refresh.append(lambda: days.setSpecialValueText(f"Projekt, {days_text(p.settings.retention_days)}"))
     box.addWidget(_result(i, lambda: (f"Über {days_text(signs.limit_days(p))} braucht eine Begründung.", False) if calc.retention(p, d) > signs.limit_days(p) and not d.retention_reason.strip()
                           else ("Tonaufnahme ist in aller Regel unzulässig.", False) if d.audio else (f"Bedarf {_num(calc.storage_tb(p, d), 2)} TB", True)))
+    return sound
 
 
 class _Values:

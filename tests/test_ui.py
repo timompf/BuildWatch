@@ -12,6 +12,8 @@ from buildwatch import catalog, geo, importer, products, store
 from buildwatch.model import Obstacle, Project, Sheet, Zone
 from buildwatch.ui import report
 
+DOMES = sum(p.form == "dome" for p in products.all_products())
+
 
 @pytest.fixture
 def win(qtbot, tmp_path, monkeypatch):
@@ -392,7 +394,7 @@ def test_catalog_filters(win):
     win.devices.search.setText("gibtsnicht")
     assert not view.none.isHidden() and view.list.isHidden()
     view.clear()
-    assert win.devices.search.text() == "" and view.list.count() == 141 and not view.chips["4k"].isChecked()
+    assert win.devices.search.text() == "" and view.list.count() == len(products.all_products()) and not view.chips["4k"].isChecked()
     view.forms["ptz"].setChecked(True)
     assert {view.list.item(i).data(Qt.ItemDataRole.UserRole).form for i in range(view.list.count())} == {"ptz"}
     win.devices.search.setText("Rauchmelder")
@@ -448,7 +450,7 @@ def test_more_catalog_filters(win):
     view.chips["ohnemikrofon"].setChecked(True)
     assert view.chips["mikrofon"].isEnabled() is False and "P3408-VE" not in models()
     view.clear()
-    assert view.list.count() == 141 and view.more_btn.text() == "Filter"
+    assert view.list.count() == len(products.all_products()) and view.more_btn.text() == "Filter"
     assert all(b.isEnabled() for b in view.chips.values())
 
 
@@ -474,18 +476,18 @@ def test_filters_are_remembered_per_place(win, qtbot):
     assert v.more_btn.text() == "Filter (5)" and v.clear_all.isEnabled()
     side = DevicePanel([])
     qtbot.addWidget(side)
-    assert side.catalog.list.count() == 141  # linke Liste hat eigene Filter
+    assert side.catalog.list.count() == len(products.all_products())  # linke Liste hat eigene Filter
     v.clear()
     c = CatalogView("modellwechsel")
     qtbot.addWidget(c)
-    assert c.list.count() == 141
+    assert c.list.count() == len(products.all_products())
     for junk in ("{", "[1]", '{"chips": 3}', '{"chips": ["gibtsnicht"], "limits": {"min_mp": 7}, "reach": {"a": 1}}', '{"angle": [null]}',
                  '{"chips": ["außen", "innen"], "form": "alt"}',
                  '{"lines": ["X"], "series": "P99", "forms": [3], "sort": "alt", "flip": 1}'):
         QSettings().setValue("katalog/modellwechsel", junk)
         c = CatalogView("modellwechsel")
         qtbot.addWidget(c)
-        assert c.list.count() == 141, junk
+        assert c.list.count() == len(products.all_products()), junk
 
 
 def test_saved_filter_never_swaps_model_silently(win, qtbot):
@@ -514,7 +516,7 @@ def test_zone_filter_sets_lens_and_follows_norm(win, qtbot):
     assert coverage.ground(optics.distance_for(500, d.res_w, d.hfov, d.lens), d.height - 1.6) >= 6  # wie im Plan angezeigt
     win.doc.project.settings.norm = "en"
     win.doc.touch()
-    assert list(view.zones) == [250, 125, 62.5, 25] and view.list.count() == 141  # Ermessen gibt es dort nicht
+    assert list(view.zones) == [250, 125, 62.5, 25] and view.list.count() == len(products.all_products())  # Ermessen gibt es dort nicht
     win.doc.project.settings.norm = "iec"
     win.doc.touch()
     assert view.zones[500].value() == 6
@@ -635,7 +637,7 @@ def listed(view):
 def test_product_lines_series_and_counts(win):
     view = win.devices.catalog
     total = {k: b.n for k, b in view.lines.items()}
-    assert sum(total.values()) == 141 and all(total.values())
+    assert sum(total.values()) == len(products.all_products()) and all(total.values())
     view.lines["P"].setChecked(True)
     assert {p.line for p in listed(view)} == {"P"} and view.list.count() == total["P"] and view.lines["M"].n == total["M"]
     view.lines["Q"].setChecked(True)
@@ -709,14 +711,14 @@ def test_suggestion_ignores_and_keeps_saved_filters(win, qtbot):
     qtbot.addWidget(v)
     assert v.has_saved() and {p.form for p in listed(v)} == {"ptz"}
     assert v.suggest("cam_dome")
-    assert [p.form for p in listed(v)] == ["dome"] * 56
+    assert [p.form for p in listed(v)] == ["dome"] * DOMES
     assert v.sort.currentData() == "name" and v.flip.isChecked()  # Sortierung ist kein Filter
     v.add_saved()
     assert v.forms["dome"].isChecked() and not v.forms["ptz"].isChecked()
     assert v.chips["außen"].isChecked() and v.limits["min_mp"].currentData() == 8
     assert 0 < v.list.count() < 56 and {p.form for p in listed(v)} == {"dome"}
     v.clear()
-    assert v.list.count() == 141
+    assert v.list.count() == len(products.all_products())
     assert QSettings().value("katalog/modellwechsel") == saved
 
 
@@ -740,7 +742,7 @@ def test_suggestion_for_tele_and_door_station(win, qtbot):
     v = CatalogView("modellwechsel")
     qtbot.addWidget(v)
     v.sort.setCurrentIndex(1)
-    assert not v.has_saved() and not v.suggest("cam_door") and v.list.count() == 141
+    assert not v.has_saved() and not v.suggest("cam_door") and v.list.count() == len(products.all_products())
     v.chips["außen"].setChecked(True)  # ohne Vorschlag wird weiter gespeichert
     assert v.has_saved()
     assert v.suggest("cam_tele") and v.chips["tele"].isChecked() and not any(b.isChecked() for b in v.forms.values())
@@ -763,7 +765,7 @@ def test_rough_plan_is_suggested_in_the_model_dialog(win, qtbot, monkeypatch):
     win.pick_product()
     dlg = seen[0]
     assert dlg.plan_note.text() == "Geplant ist „Dome-Kamera“. Gespeicherte Filter sind aus."
-    assert not dlg.missing.text() and not dlg.saved_btn.isHidden() and dlg.view.list.count() == 56
+    assert not dlg.missing.text() and not dlg.saved_btn.isHidden() and dlg.view.list.count() == DOMES
     assert products.find(d.product).form == "dome"  # erstes Modell ist vorgewählt und wurde übernommen
     dlg.saved_btn.click()
     assert dlg.plan_note.text().endswith("Gespeicherte Filter sind dazugenommen.") and dlg.saved_btn.isHidden()
@@ -777,7 +779,7 @@ def test_model_dialog_for_door_station_and_empty_combination(win, qtbot):
     door = ProductDialog(win, planned="cam_door")
     qtbot.addWidget(door)
     assert door.plan_note.text() == "Für „Türstation mit Kamera“ hat der Katalog keine Modelle."
-    assert door.saved_btn.isHidden() and door.view.list.count() == 141
+    assert door.saved_btn.isHidden() and door.view.list.count() == len(products.all_products())
     QSettings().setValue("katalog/modellwechsel", '{"chips": ["radar"]}')
     dome = ProductDialog(win, planned="cam_dome")
     qtbot.addWidget(dome)
@@ -883,7 +885,7 @@ def test_reset_single_filter_fields_and_all(win):
     for i, f in enumerate(fields):  # jedes leert nur sich selbst
         x(f).click()
         assert x(f).isHidden() and not any(x(g).isHidden() for g in fields[i + 1:])
-    assert not view._active() and view.list.count() == 141
+    assert not view._active() and view.list.count() == len(products.all_products())
     for f in fields:
         f.setCurrentIndex(1) if hasattr(f, "setCurrentIndex") else f.setValue(5)
     for b in (*view.lines.values(), *view.forms.values(), *view.chips.values()):
@@ -893,7 +895,7 @@ def test_reset_single_filter_fields_and_all(win):
     view.sort.setCurrentIndex(3)
     view.clear_all.click()
     assert not view._active() and not view.reach and win.devices.search.text() == "" and view.sort.currentIndex() == 3
-    assert view.list.count() == 141 and all(x(f).isHidden() for f in fields) and not view.clear_all.isEnabled()
+    assert view.list.count() == len(products.all_products()) and all(x(f).isHidden() for f in fields) and not view.clear_all.isEnabled()
 
 
 def test_exclude_criteria(win, qtbot):
@@ -930,7 +932,7 @@ def test_exclude_criteria(win, qtbot):
     view.series.setCurrentIndex(0)
     assert listed(view) == everything and not view.series_out.isChecked() and not view.series_out.isEnabled()
     QSettings().setValue("katalog/liste", '{"forms": ["dome"], "out": {"forms": ["dome", "alt"], "chips": 3}}')
-    assert len(listed(CatalogView("liste"))) == 141
+    assert len(listed(CatalogView("liste"))) == len(products.all_products())
     QSettings().setValue("katalog/liste", '{"forms": ["dome"], "out": {"forms": ["dome", "alt"]}}')
     assert {p.form for p in listed(CatalogView("liste"))} == {"dome"}
 

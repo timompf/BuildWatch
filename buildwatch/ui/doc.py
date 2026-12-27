@@ -14,7 +14,7 @@ from .render import Background
 
 # Nur diese Angaben bestimmen den Sichtbereich. Texte dürfen keine Neuberechnung auslösen
 GEOMETRY = ("type", "x", "y", "height", "bearing", "res_w", "res_h", "hfov", "lens", "tilt", "tilt_auto", "range_m",
-            "ir_m", "heads", "pan_range", "zoom", "floor")
+            "ir_m", "heads", "pan_range", "zoom", "vzoom", "focal", "mounting", "product", "floor")
 
 
 class Doc(QObject):

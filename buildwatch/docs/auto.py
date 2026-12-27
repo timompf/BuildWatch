@@ -1,7 +1,7 @@
 """Inhalte, die sich aus der Planung ergeben. Niemand trägt sie im Dokument noch einmal ein."""
 from __future__ import annotations
 
-from .. import calc, catalog, hardware, notes, products, signs
+from .. import calc, catalog, hardware, limits, notes, products, signs
 from ..calc import _num, days_text
 from ..model import Device
 from .engine import BOX, Card, Context, Heading, Images, Pairs, Plan, Table, Text
@@ -195,6 +195,9 @@ def _cards(book, ctx):
                     ("Auflösung", f"{d.res_w} × {d.res_h}, {d.codec}")]
             if cov and not cov.visible.is_empty:
                 rows.append(("Sichtbereich", f"{_num(cov.near)} bis {_num(cov.reach)} m" + (", bei Nacht" if st.night else "")))
+            if p := products.find(d.product):
+                zoom, when = limits.ZOOMS[p.spec.zoom]
+                rows.append(("Verstellbar", f"Zoom {zoom}, {when}" if p.spec.zoom != "fest" else "Festbrennweite, kein optischer Zoom"))
             rows.append(("Infrarot", "nicht vorhanden" if d.ir_m == 0 else "" if d.ir_m is None else f"bis {_num(d.ir_m)} m"))
             if (p := products.find(d.product)) and (p.traits.ip or p.traits.ik):
                 rows.append(("Schutzart", ", ".join([*p.traits.ip, *([f"IK{p.traits.ik:02d}"] if p.traits.ik else [])])))

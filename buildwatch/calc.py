@@ -5,7 +5,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import catalog, floors, hardware, optics, signs
+from . import catalog, floors, hardware, limits, optics, signs
 from .model import Cable, Device, Project, Sheet
 
 # Bit je Pixel und Bild, Richtwerte für bewegte Szenen am Tag. H.265 bei 4 MP und 15 B/s: rund 3 Mbit/s.
@@ -336,6 +336,8 @@ def check(p: Project) -> list[Issue]:
                 add(f"{d.name}: Speicherdauer über {days_text(signs.limit_days(p))} ohne Begründung", d, True)
             if d.purpose.strip().lower().rstrip(".") in signs.VAGE:
                 add(f"{d.name}: Zweck „{d.purpose.strip()}“ ist zu allgemein für Hinweisschild und Nachweis", d)
+            for t in limits.deviations(d):
+                add(f"{d.name}: {d.product.removeprefix('Axis ')} kann das nicht: {t}", d, True)
             if d.audio:
                 add(f"{d.name}: Tonaufnahme ist eingeschaltet. In aller Regel unzulässig (§ 201 StGB)", d, True)
             if has_sw and not d.switch and d.poe_w:
