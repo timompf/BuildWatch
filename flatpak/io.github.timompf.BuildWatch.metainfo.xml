@@ -12,6 +12,7 @@
   <launchable type="desktop-id">io.github.timompf.BuildWatch.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0" date="2026-12-27"><description><p>Katalogfilter bleiben gespeichert. Neue Filter für Öffnungswinkel und Reichweite je Zone, dazu eine Hilfe zu den Zonen.</p></description></release>
     <release version="0.4.1" date="2026-12-27"><description><p>Die Karte mit Adresssuche öffnet sich wieder: Im Paket fehlte eine Bibliothek.</p></description></release>
     <release version="0.4.0" date="2026-12-27"><description><p>Hinweisschild: Pflicht nach Nutzung und Bundesland, Zuständigkeit bei Errichter oder Betreiber, Standorte im Plan, Merkblatt mit Quellen. Übliche Speicherdauer je Bundesland.</p></description></release>
     <release version="0.3.0" date="2026-12-27"><description><p>Dokumente und Protokolle mit Pflicht- und Wahlpunkten, Prüfung der Planung, Rekorder, Switches, USV, Zubehör, Kfz-Kennzeichen, Varianten, Fotos, Import von DXF und DWG.</p></description></release>

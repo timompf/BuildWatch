@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 
 from .. import calc, catalog, coverage, optics, products
 from ..model import Cable, Device, Note, Obstacle, Zone
-from . import details
+from . import details, zonehelp
 from .devices import facts
 from .doc import Doc
 from .render import num
@@ -233,6 +233,9 @@ class Inspector(QScrollArea):
         self.box.addWidget(bars)
         info = label("", "muted", True)
         self.box.addWidget(info)
+        why = button("Was bedeuten die Zonen?", lambda: zonehelp.show(self.window(), self.doc.project.settings.norm))
+        why.setProperty("link", True)
+        self.box.addWidget(why, 0, Qt.AlignmentFlag.AlignLeft)
 
         def show_reach():
             sheet, st = self.doc.sheet, self.doc.project.settings

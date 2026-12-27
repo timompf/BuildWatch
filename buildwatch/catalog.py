@@ -33,24 +33,32 @@ class Level:
     px_m: float
     color: str
     hint: str
+    more: str = ""  # Erklärung für die Hilfe
 
 
 # Farben von fern (kühl) nach nah (warm)
 NORMS: dict[str, tuple[str, list[Level]]] = {
     "iec": ("DIN EN IEC 62676-4:2026", [
-        Level("Überblicken", 20, "#6C7FD8", "Anwesenheit oder Bewegung feststellen"),
-        Level("Umreißen", 40, "#2F7FD1", "Form und Bewegungsrichtung erkennen"),
-        Level("Verfolgen", 80, "#16A394", "Personen, Fahrzeuge und Tiere unterscheiden"),
-        Level("Wahrnehmen", 125, "#7DB83A", "Handlungen und Bewegungen nachvollziehen"),
-        Level("Feststellen", 250, "#EFB118", "Personentyp oder Fahrzeugart bestimmen"),
-        Level("Ermessen", 500, "#E8772E", "Bekannte Personen oder Kennzeichen bestätigen"),
-        Level("Begutachten", 1500, "#C22B4B", "Identität mit höchster Detailtiefe beurteilen"),
+        Level("Überblicken", 20, "#6C7FD8", "Anwesenheit oder Bewegung feststellen",
+              "Man sieht, ob sich etwas bewegt. Gut für den Überblick über Parkplätze, Höfe und Plätze."),
+        Level("Umreißen", 40, "#2F7FD1", "Form und Bewegungsrichtung erkennen",
+              "Der Umriss ist sichtbar und die Richtung, in die sich jemand bewegt. Gut für Grundstücksgrenzen."),
+        Level("Verfolgen", 80, "#16A394", "Personen, Fahrzeuge und Tiere unterscheiden",
+              "Man unterscheidet Person, Fahrzeug und Tier und kann den Weg verfolgen. Gut für Zufahrten und Außenflächen."),
+        Level("Wahrnehmen", 125, "#7DB83A", "Handlungen und Bewegungen nachvollziehen",
+              "Man sieht, was jemand tut, aber noch keine Merkmale der Person. Gut für Flure, Lager und Verkaufsflächen."),
+        Level("Feststellen", 250, "#EFB118", "Personentyp oder Fahrzeugart bestimmen",
+              "Personen lassen sich nach Aussehen, Gang und Verhalten beschreiben, Fahrzeuge nach Typ. Gut für Eingangsbereiche."),
+        Level("Ermessen", 500, "#E8772E", "Bekannte Personen oder Kennzeichen bestätigen",
+              "Eine bekannte Person ist sicher wiederzuerkennen, ein Kennzeichen erfassbar. Gut für Türen, Kassen und Schranken."),
+        Level("Begutachten", 1500, "#C22B4B", "Identität mit höchster Detailtiefe beurteilen",
+              "Detail wie auf einem Passfoto, um auch unbekannte Personen festzustellen. Nur auf kurze Entfernung erreichbar."),
     ]),
     "en": ("DIN EN 62676-4:2016 (zurückgezogen)", [
-        Level("Detektieren", 25, "#2F7FD1", "Person ist vorhanden"),
-        Level("Beobachten", 62.5, "#16A394", "Kleidung und Verhalten erkennbar"),
-        Level("Erkennen", 125, "#EFB118", "Bekannte Person wird wiedererkannt"),
-        Level("Identifizieren", 250, "#D9402B", "Unbekannte Person ist identifizierbar"),
+        Level("Detektieren", 25, "#2F7FD1", "Person ist vorhanden", "Man sieht, dass jemand da ist, aber nicht wer."),
+        Level("Beobachten", 62.5, "#16A394", "Kleidung und Verhalten erkennbar", "Auffällige Kleidung und das Verhalten sind zu sehen."),
+        Level("Erkennen", 125, "#EFB118", "Bekannte Person wird wiedererkannt", "Wer die Person kennt, erkennt sie mit hoher Sicherheit wieder."),
+        Level("Identifizieren", 250, "#D9402B", "Unbekannte Person ist identifizierbar", "Auch eine unbekannte Person lässt sich zweifelsfrei feststellen."),
     ]),
 }
 

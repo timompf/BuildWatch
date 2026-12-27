@@ -3,15 +3,17 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import QMimeData, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QMimeData, QPoint, QRect, QSettings, QSize, Qt, Signal
 from PySide6.QtGui import QDrag, QFont, QIcon, QPalette
 from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QLineEdit, QListWidget,
-                               QListWidgetItem, QPushButton, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabWidget,
+                               QListWidgetItem, QPushButton, QStackedLayout, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import catalog, products
 from . import icons
-from .widgets import Combo, button, label
+from .render import num
+from .widgets import Combo, OptionalSpin, button, label
+from .zonehelp import ZoneHelp, swatch
 
 MIME = "application/x-buildwatch-device"
 ROLE = Qt.ItemDataRole.UserRole
@@ -127,6 +129,15 @@ def facts(p: products.Product, long: bool = False) -> str:
     return ", ".join(out)
 
 
+def zone_reach(p: products.Product, norm: str) -> str:
+    """Reichweite je Zone, bei Zoomobjektiven von weit bis eng."""
+    rows = []
+    for v in reversed(catalog.levels(norm)):
+        a, b = (products.reach(p, v.px_m, w) for w in p.hfov)
+        rows.append(f"{v.name}: bis {num(a)} m" if p.hfov[0] == p.hfov[1] else f"{v.name}: bis {num(a)} m weit, {num(b)} m eng")
+    return "\n".join(rows)
+
+
 def details(p: products.Product) -> str:
     """Merkmale für den Hinweis: Montage, Gehäuse, Ton, Erkennung."""
     t = p.traits
@@ -159,7 +170,7 @@ class _Row(QStyledItemDelegate):
         f.setWeight(QFont.Weight.DemiBold)
         half = r.height() // 2
         for text, font, role, top in ((prod.name.removeprefix("Axis "), f, QPalette.ColorRole.Text, 0),
-                                      (facts(prod, r.width() > 380), o.font, QPalette.ColorRole.PlaceholderText, half)):
+                                      ((i.data(ROLE + 1) or "") + facts(prod, r.width() > 380), o.font, QPalette.ColorRole.PlaceholderText, half)):
             p.setFont(font)
             p.setPen(o.palette.color(role))
             line = QRect(r.left(), r.top() + top, r.width(), half)
@@ -168,33 +179,42 @@ class _Row(QStyledItemDelegate):
 
 
 class _List(QListWidget):
+    template = None  # liefert die Vorlage zu einem Modell
+
     def startDrag(self, _):
         if it := self.currentItem():
             p = it.data(ROLE)
-            start_drag(self, p.type_key, {"katalog": p.name}, it.icon())
+            start_drag(self, p.type_key, self.template(p), it.icon())
 
 
 class CatalogView(QWidget):
     """Herstellerkatalog mit Bauform, Schnellfiltern und Trefferliste."""
     picked = Signal(object)
     reset = Signal()
+    filled = Signal()
 
-    def __init__(self, columns: int = 3):
+    def __init__(self, columns: int = 3, key: str = "liste", norm: str = "iec", beside: bool = False):
+        """`key`: Unter diesem Namen bleiben die Filter auch nach dem Beenden gespeichert.
+
+        `beside`: alle Filter fest neben der Liste statt zum Aufklappen.
+        """
         super().__init__()
         self.text = ""
+        self.key, self.norm = f"katalog/{key}", norm
+        self.reach: dict[float, float] = {}  # px/m: Mindestentfernung in m, auch für Zonen der anderen Norm
         self.form = Combo()
         self.form.setAccessibleName("Bauform")
         self.form.addItem("Alle Bauformen", "")
         for k, v in products.FORMS.items():
             self.form.addItem(v, k)
-        self.form.currentIndexChanged.connect(lambda _: self.fill())
+        self.form.currentIndexChanged.connect(lambda _: self._edited())
         self.chips: dict[str, QPushButton] = {}
         grid = QGridLayout()
         grid.setSpacing(4)
         for i, (name, word, tip) in enumerate(CHIPS):
             grid.addWidget(self._make_chip(name, word, tip), i // columns, i % columns)
         self.limits: dict[str, Combo] = {}
-        self.more = self._more_filters()
+        self.more = self._more_filters(beside)
         self.more_btn = QPushButton("Weitere Filter")
         self.more_btn.setAutoDefault(False)
         self.more_btn.setProperty("chip", True)
@@ -206,10 +226,11 @@ class CatalogView(QWidget):
         head = QHBoxLayout()
         head.addWidget(self.count, 1)
         head.addWidget(self.clear_btn)
-        self.none = label("Kein Modell passt. Möglich sind Modell, Bauform und Schlagwörter wie "
+        self.none = label("Kein Modell passt. Filter lockern oder zurücksetzen. Suchen lassen sich Modell, Bauform und Schlagwörter wie "
                           "„4K“, „außen“, „IR“, „8 MP“, „schwenkbar“ oder „Vandalismus“.", "muted", True)
         self.none.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.list = _List()
+        self.list.template = self.template
         self.list.setItemDelegate(_Row(self.list))
         self.list.setUniformItemSizes(True)
         self.list.setDragEnabled(True)
@@ -217,15 +238,23 @@ class CatalogView(QWidget):
         self.list.setAccessibleName("Axis-Modelle")
         self.list.itemClicked.connect(lambda i: self.picked.emit(i.data(ROLE)))
         self.list.itemActivated.connect(lambda i: self.picked.emit(i.data(ROLE)))
-        box = QVBoxLayout(self)
-        box.setContentsMargins(0, 8, 0, 0)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 8, 0, 0)
+        outer.setSpacing(16)
+        box = QVBoxLayout()
         box.setSpacing(8)
+        outer.addLayout(box, 1)
+        if beside:
+            outer.addWidget(self.more)
+            self.more_btn.hide()
+            self.more_count.hide()
         box.addWidget(self.form)
         box.addLayout(grid)
         box.addWidget(self.more_btn)
         box.addLayout(head)
         box.addWidget(self.list, 1)
         box.addWidget(self.none, 1)
+        self._restore()
         self.fill()
 
     def _make_chip(self, name: str, word: str, tip: str) -> QPushButton:
@@ -237,13 +266,20 @@ class CatalogView(QWidget):
         self.chips[word] = b
         return b
 
-    def _more_filters(self) -> QFrame:
-        """Aufklappfläche neben der Liste. Sie bleibt offen, während die Treffer mitlaufen."""
-        w = QFrame(self, Qt.WindowType.Popup)
+    def _more_filters(self, beside: bool) -> QFrame:
+        """Fläche neben der Liste. Zum Aufklappen bleibt sie offen, während die Treffer mitlaufen."""
+        w = QFrame(self) if beside else QFrame(self, Qt.WindowType.Popup)
         w.setObjectName("popup")
-        box = QVBoxLayout(w)
-        box.setContentsMargins(16, 12, 16, 16)
+        self.pages = QStackedLayout(w)
+        page = QWidget()
+        cols = QHBoxLayout(page)
+        cols.setContentsMargins(16, 12, 16, 16)
+        cols.setSpacing(24)
+        box = QVBoxLayout()
         box.setSpacing(8)
+        cols.addLayout(box, 1)
+        cols.addLayout(self._optics_filters(), 1)
+        self.pages.addWidget(page)
         form = QGridLayout()
         form.setHorizontalSpacing(12)
         form.setColumnStretch(1, 1)
@@ -252,7 +288,7 @@ class CatalogView(QWidget):
             c.setAccessibleName(title)
             for name, value in options:
                 c.addItem(name, value)
-            c.currentIndexChanged.connect(lambda _: self.fill())
+            c.currentIndexChanged.connect(lambda _: self._edited())
             self.limits[key] = c
             form.addWidget(label(title), r, 0)
             form.addWidget(c, r, 1)
@@ -266,14 +302,146 @@ class CatalogView(QWidget):
             box.addLayout(grid)
         self.more_count = label("", "muted")
         box.addSpacing(4)
+        box.addStretch(1)
         box.addWidget(self.more_count)
-        w.setFixedWidth(320)
+        w.setFixedWidth(600)
         return w
 
+    def _optics_filters(self) -> QVBoxLayout:
+        """Öffnungswinkel und Mindestreichweite je Zone."""
+        box = QVBoxLayout()
+        box.setSpacing(8)
+        head = label("Öffnungswinkel", "section")
+        head.setStyleSheet("padding-top: 0")
+        box.addWidget(head)
+        row = QHBoxLayout()
+        self.angle = []
+        for name in ("von", "bis"):
+            s = OptionalSpin(360, "°")
+            s.setAccessibleName(f"Öffnungswinkel {name}")
+            s.setToolTip("Waagerechter Bildwinkel. Es passen Modelle, die sich auf einen Winkel in diesem Bereich einstellen lassen.")
+            s.valueChanged.connect(lambda _: self._edited())
+            self.angle.append(s)
+            row.addWidget(label(name))
+            row.addWidget(s, 1)
+        box.addLayout(row)
+        head = QHBoxLayout()
+        title = label("Reichweite je Zone, mindestens", "section")
+        title.setStyleSheet("padding-top: 0")
+        head.addWidget(title, 1)
+        b = button("Hilfe", lambda: self._page(1))
+        b.setProperty("link", True)
+        b.setAutoDefault(False)
+        b.setToolTip("Was bedeuten die Zonen?")
+        head.addWidget(b)
+        box.addSpacing(4)
+        box.addLayout(head)
+        self.zone_grid = QGridLayout()
+        self.zone_grid.setHorizontalSpacing(8)
+        self.zone_grid.setVerticalSpacing(4)
+        self.zone_grid.setColumnStretch(1, 1)
+        box.addLayout(self.zone_grid)
+        box.addWidget(label("Alle Angaben gelten zusammen, bei einer Einstellung des Objektivs, Tageslicht und üblicher Montagehöhe. "
+                            "Beim Einsetzen stellt BuildWatch den passenden Winkel ein.", "muted", True))
+        box.addStretch(1)
+        self.zones: dict[float, OptionalSpin] = {}
+        return box
+
+    def _fill_zones(self):
+        """Zonen der Norm des Projekts mit Eingabefeld, dazu die Hilfeseite."""
+        while self.zone_grid.count():
+            self.zone_grid.takeAt(0).widget().deleteLater()
+        self.zones = {}
+        for r, v in enumerate(reversed(catalog.levels(self.norm))):
+            s = OptionalSpin(9999, " m")
+            s.setAccessibleName(f"Reichweite {v.name}")
+            s.setValue(int(self.reach.get(v.px_m, 0)))
+            s.valueChanged.connect(lambda m, px=v.px_m: self._zone(px, m))
+            name = label(f"{swatch(v.color)} {v.name}")
+            for w in (name, s):
+                w.setToolTip(f"{num(v.px_m, 0 if v.px_m % 1 == 0 else 1)} Pixel je Meter. {v.more}")
+            self.zone_grid.addWidget(name, r, 0)
+            self.zone_grid.addWidget(s, r, 1)
+            self.zones[v.px_m] = s
+        if self.pages.count() > 1:
+            self.pages.removeWidget(old := self.pages.widget(1))
+            old.deleteLater()
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.setContentsMargins(16, 12, 16, 16)
+        back = button("Zurück zu den Filtern", lambda: self._page(0))
+        back.setAutoDefault(False)
+        box.addWidget(ZoneHelp(self.norm), 1)
+        box.addWidget(back, 0, Qt.AlignmentFlag.AlignLeft)
+        self.pages.addWidget(page)
+
+    def set_norm(self, norm: str):
+        if norm != self.norm:
+            self.norm = norm
+            self._fill_zones()
+            self.fill()
+
+    def _zone(self, px: float, m: int):
+        self.reach[px] = m
+        self._edited()
+
+    def _page(self, i: int):
+        self.pages.setCurrentIndex(i)
+
+    def _limits_set(self) -> dict:
+        """Filter auf Winkel und Zonen, nur die der gewählten Norm."""
+        return {"angle": tuple(s.value() for s in self.angle), "zones": {px: s.value() for px, s in self.zones.items() if s.value()}}
+
+    def aim(self, p: products.Product) -> float | None:
+        """Einzustellender Winkel, wenn nach Winkel oder Reichweite gefiltert ist."""
+        f = self._limits_set()
+        return products.aim(p, **f) if any(f["angle"]) or f["zones"] else None
+
+    def template(self, p: products.Product) -> dict:
+        a = self.aim(p)
+        return {"katalog": p.name, **({"winkel": a} if a else {})}
+
+    # --- Merken ---
+    def _edited(self):
+        state = {"form": self.form.currentData(), "chips": [w for w, b in self.chips.items() if b.isChecked()],
+                 "limits": {k: c.currentData() for k, c in self.limits.items() if c.currentIndex() > 0},
+                 "angle": [s.value() for s in self.angle], "reach": {str(px): m for px, m in self.reach.items() if m}}
+        QSettings().setValue(self.key, json.dumps(state))
+        self.fill()
+
+    def _restore(self):
+        """Gespeicherte Filter einsetzen. Unbekanntes, etwa aus einer anderen Version, bleibt weg."""
+        try:
+            v = json.loads(QSettings().value(self.key, "") or "{}")
+            form, chips, limits = v.get("form", ""), list(v.get("chips", [])), dict(v.get("limits", {}))
+            angle = [int(a) for a in v.get("angle", [])]
+            self.reach = {float(px): int(m) for px, m in dict(v.get("reach", {})).items()}
+        except (ValueError, TypeError, AttributeError):
+            form, chips, limits, angle, self.reach = "", [], {}, [], {}
+        todo = [(self.form, form), *((c, limits.get(k, 0)) for k, c in self.limits.items())]
+        for c, value in todo:
+            c.blockSignals(True)
+            c.setCurrentIndex(max(c.findData(value), 0))
+            c.blockSignals(False)
+        for word, b in self.chips.items():
+            b.blockSignals(True)
+            b.setChecked(word in chips and not any(word in e and next(iter(e - {word})) in chips for e in EITHER))
+            b.blockSignals(False)
+        for s, a in zip(self.angle, angle):
+            s.blockSignals(True)
+            s.setValue(a)
+            s.blockSignals(False)
+        self._fill_zones()
+
     def _show_more(self):
-        self.more.adjustSize()
+        self._page(0)
+        for w in (self.more, *self.more.findChildren(QWidget)):
+            w.ensurePolished()  # erst mit der Gestaltung stimmt die Höhe
+        hint = max(self.pages.widget(i).heightForWidth(self.more.width()) for i in range(self.pages.count()))
+        self.more.resize(self.more.width(), max(hint, self.pages.widget(0).sizeHint().height()))
         at = self.more_btn.mapToGlobal(self.more_btn.rect().topRight())
-        area = self.screen().availableGeometry()
+        # Am Fenster ausrichten: Wayland verrät nicht, wo es auf dem Bildschirm liegt
+        area = QRect(self.window().mapToGlobal(QPoint(0, 0)), self.window().size())
         x = min(at.x() + 12, area.right() - self.more.width())
         y = max(min(at.y() - 40, area.bottom() - self.more.height()), area.top())
         self.more.move(x, y)
@@ -286,21 +454,26 @@ class CatalogView(QWidget):
                 other.blockSignals(True)
                 other.setChecked(False)
                 other.blockSignals(False)
-        self.fill()
+        self._edited()
 
     def clear(self):
         for w in (self.form, *self.limits.values(), *self.chips.values()):
             w.blockSignals(True)
             w.setChecked(False) if isinstance(w, QPushButton) else w.setCurrentIndex(0)
             w.blockSignals(False)
+        for s in (*self.angle, *self.zones.values()):
+            s.blockSignals(True)
+            s.setValue(0)
+            s.blockSignals(False)
+        self.reach.clear()
         self.text = ""
-        self.fill()
+        self._edited()
         self.reset.emit()
 
     def _hits(self, words) -> list:
         form = self.form.currentData()
         limits = {k: c.currentData() for k, c in self.limits.items()}
-        return [p for p in products.search(" ".join([self.text, *words]), **limits) if not form or p.form == form]
+        return [p for p in products.search(" ".join([self.text, *words]), **limits, **self._limits_set()) if not form or p.form == form]
 
     def _update_chips(self, words: list[str], hits: list):
         """Filter ohne Treffer sperren, damit niemand in eine leere Liste läuft."""
@@ -314,6 +487,7 @@ class CatalogView(QWidget):
             b.setEnabled(any(products.fits(p, w) for p in base))
         first = {w for _, w, _ in CHIPS}
         n = sum(w not in first for w in words) + sum(c.currentIndex() > 0 for c in self.limits.values())
+        n += any(s.value() for s in self.angle) + sum(s.value() > 0 for s in self.zones.values())
         self.more_btn.setText(f"Weitere Filter ({n})" if n else "Weitere Filter")
         self.more_btn.setProperty("active", bool(n))
         self.more_btn.style().unpolish(self.more_btn)
@@ -329,18 +503,25 @@ class CatalogView(QWidget):
         hits = self._hits(words)
         self._update_chips(words, hits)
         self.list.clear()
+        # Bei Filter auf eine Zone steht deren Reichweite in der Zeile, bei mehreren die der strengsten
+        zone = next((v for v in reversed(catalog.levels(self.norm)) if self.zones[v.px_m].value()), None)
         for p in hits:
             it = QListWidgetItem(icons.device_icon(p.type_key), p.name)
             it.setData(ROLE, p)
-            it.setToolTip(f"{p.name}\n{facts(p, True)}\n{details(p)}")
+            if zone:
+                lo, hi = (s.value() for s in self.angle)
+                it.setData(ROLE + 1, f"{zone.name} bis {num(products.reach(p, zone.px_m, max(p.hfov[1], min(lo, hi or lo))), 0)} m, ")
+            it.setToolTip(f"{p.name}\n{facts(p, True)}\n{details(p)}\n\nReichweite der Zonen\n{zone_reach(p, self.norm)}")
             self.list.addItem(it)
             if p == current:
                 self.list.setCurrentItem(it)
         self.count.setText("1 Modell" if len(hits) == 1 else f"{len(hits)} Modelle")
         self.more_count.setText(self.count.text())
-        self.clear_btn.setVisible(bool(words or self.text or any(c.currentIndex() for c in (self.form, *self.limits.values()))))
+        self.clear_btn.setVisible(bool(words or self.text or any(c.currentIndex() for c in (self.form, *self.limits.values()))
+                                      or any(s.value() for s in (*self.angle, *self.zones.values()))))
         self.list.setVisible(bool(hits))
         self.none.setVisible(not hits)
+        self.filled.emit()
         return len(hits)
 
     def select(self, name: str = ""):
@@ -380,7 +561,7 @@ class DevicePanel(QWidget):
         self.search.textChanged.connect(self.find)
         self.catalog.reset.connect(self.search.clear)
         self.palette.chosen.connect(self.chosen)
-        self.catalog.picked.connect(lambda p: self.chosen.emit(p.type_key, {"katalog": p.name}))
+        self.catalog.picked.connect(lambda p: self.chosen.emit(p.type_key, self.catalog.template(p)))
         self.palette.fill(templates)
 
     def find(self, text: str = "") -> None:
@@ -398,13 +579,15 @@ class DevicePanel(QWidget):
 
 
 class ProductDialog(QDialog):
-    def __init__(self, parent, current: str = ""):
+    def __init__(self, parent, current: str = "", norm: str = "iec"):
         super().__init__(parent)
         self.setWindowTitle("Axis-Modell wählen")
-        self.resize(640, 660)
+        self.resize(1020, 720)
         self.search = QLineEdit(placeholderText="Modell oder Schlagwort, z. B. P32, Kuppel, 4K, außen, Vandalismus", clearButtonEnabled=True)
         self.search.setAccessibleName("Axis-Katalog durchsuchen")
-        self.view = CatalogView(len(CHIPS))
+        self.view = CatalogView(3, "modellwechsel", norm, beside=True)
+        self.missing = label("", "muted", True)
+        self.missing.hide()
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.ok = bb.button(QDialogButtonBox.StandardButton.Ok)
         self.ok.setText("Modell übernehmen")
@@ -420,10 +603,26 @@ class ProductDialog(QDialog):
         box.setContentsMargins(16, 16, 16, 16)
         box.setSpacing(8)
         box.addWidget(self.search)
+        box.addWidget(self.missing)
         box.addWidget(self.view, 1)
         box.addWidget(label("Daten: Axis-Produktvergleichstabellen DACH, Q4 2026. Vor der Bestellung im Datenblatt prüfen.", "muted", True))
         box.addWidget(bb)
-        self.view.select(current)
+        self.current = current
+        self.view.filled.connect(self._note)
+        self._note()
+        if current and not self.missing.isHidden():  # nicht heimlich ein anderes Modell vorschlagen
+            self.ok.setEnabled(False)
+        elif self.view.list.count():
+            self.view.select(current)
+        else:
+            self.ok.setEnabled(False)
+
+    def _note(self):
+        """Sagt, warum das bisherige Modell nicht in der Liste steht."""
+        rows = range(self.view.list.count())
+        gone = bool(self.current) and not self.view.text and all(self.view.list.item(i).data(ROLE).name != self.current for i in rows)
+        self.missing.setText(f"{self.current} passt nicht zu den eingestellten Filtern und steht deshalb nicht in der Liste.")
+        self.missing.setVisible(gone)
 
     def _find(self, text: str):
         if self.view.set_text(text) and not self.view.product():
@@ -431,3 +630,6 @@ class ProductDialog(QDialog):
 
     def product(self):
         return self.view.product()
+
+    def angle(self) -> float | None:
+        return self.view.aim(self.view.product()) if self.view.product() else None

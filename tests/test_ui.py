@@ -450,3 +450,95 @@ def test_more_catalog_filters(win):
     view.clear()
     assert view.list.count() == 141 and view.more_btn.text() == "Weitere Filter"
     assert all(b.isEnabled() for b in view.chips.values())
+
+
+def test_filters_are_remembered_per_place(win, qtbot):
+    from buildwatch.ui.devices import CatalogView, DevicePanel, ProductDialog
+    a = ProductDialog(win, "", "iec")
+    qtbot.addWidget(a)
+    a.view.chips["außen"].setChecked(True)
+    a.view.limits["min_mp"].setCurrentIndex(2)
+    a.view.form.setCurrentIndex(a.view.form.findData("dome"))
+    a.view.angle[0].setValue(90)
+    a.view.zones[500].setValue(5)
+    a.search.setText("P32")  # Suchtext ist kein Filter
+    a.reject()
+    b = ProductDialog(win, "", "iec")
+    qtbot.addWidget(b)
+    v = b.view
+    assert v.chips["außen"].isChecked() and v.limits["min_mp"].currentData() == 5 and v.form.currentData() == "dome"
+    assert v.angle[0].value() == 90 and v.zones[500].value() == 5 and b.search.text() == ""
+    assert v.more_btn.text() == "Weitere Filter (3)" and not v.clear_btn.isHidden()
+    side = DevicePanel([])
+    qtbot.addWidget(side)
+    assert side.catalog.list.count() == 141  # linke Liste hat eigene Filter
+    v.clear()
+    c = CatalogView(6, "modellwechsel")
+    qtbot.addWidget(c)
+    assert c.list.count() == 141
+    for junk in ("{", "[1]", '{"chips": 3}', '{"chips": ["gibtsnicht"], "limits": {"min_mp": 7}, "reach": {"a": 1}}', '{"angle": [null]}',
+                 '{"chips": ["außen", "innen"], "form": "alt"}'):
+        QSettings().setValue("katalog/modellwechsel", junk)
+        c = CatalogView(6, "modellwechsel")
+        qtbot.addWidget(c)
+        assert c.list.count() == 141, junk
+
+
+def test_saved_filter_never_swaps_model_silently(win, qtbot):
+    from buildwatch.ui.devices import ProductDialog
+    QSettings().setValue("katalog/modellwechsel", '{"form": "ptz"}')
+    d = ProductDialog(win, "Axis P3285-LVE 29 mm")
+    qtbot.addWidget(d)
+    assert d.product() is None and not d.ok.isEnabled() and "P3285-LVE" in d.missing.text() and not d.missing.isHidden()
+    d.view.list.setCurrentRow(0)
+    assert d.ok.isEnabled()
+    d.view.clear()
+    assert d.missing.isHidden()
+
+
+def test_zone_filter_sets_lens_and_follows_norm(win, qtbot):
+    from buildwatch import coverage, optics
+    with_plan(win)
+    view = win.devices.catalog
+    view.zones[500].setValue(6)
+    row = next(i for i in range(view.list.count()) if view.list.item(i).data(Qt.ItemDataRole.UserRole).name == "Axis Q1728-LE 13 mm")
+    assert view.list.item(row).data(Qt.ItemDataRole.UserRole + 1).startswith("Ermessen bis 8 m")
+    view.picked.emit(view.list.item(row).data(Qt.ItemDataRole.UserRole))
+    click(qtbot, win, 300, 300)
+    d = win.doc.sheet.devices[0]
+    assert d.product == "Axis Q1728-LE 13 mm" and 49 < d.hfov < 108
+    assert coverage.ground(optics.distance_for(500, d.res_w, d.hfov, d.lens), d.height - 1.6) >= 6  # wie im Plan angezeigt
+    win.doc.project.settings.norm = "en"
+    win.doc.touch()
+    assert list(view.zones) == [250, 125, 62.5, 25] and view.list.count() == 141  # Ermessen gibt es dort nicht
+    win.doc.project.settings.norm = "iec"
+    win.doc.touch()
+    assert view.zones[500].value() == 6
+
+
+def test_zone_help(win, qtbot):
+    from PySide6.QtWidgets import QLabel
+    from buildwatch.ui.zonehelp import ZoneHelp
+    for norm, levels in ((k, v[1]) for k, v in catalog.NORMS.items()):
+        w = ZoneHelp(norm)
+        qtbot.addWidget(w)
+        text = " ".join(x.text() for x in w.findChildren(QLabel))
+        assert all(v.name in text and v.more and v.more in text for v in levels)
+
+
+def test_filter_popup_stays_inside_window(win, qtbot):
+    win.resize(960, 600)
+    win.devices.tabs.setCurrentIndex(1)
+    QApplication.processEvents()
+    v = win.devices.catalog
+    v._show_more()
+    QApplication.processEvents()
+    top = win.mapToGlobal(QPoint(0, 0))
+    assert v.more.x() >= top.x() and v.more.x() + v.more.width() <= top.x() + win.width()
+    assert v.more.y() >= top.y() and v.more.y() + v.more.height() <= top.y() + win.height() + 4  # Rahmen der Testumgebung
+    v.more.hide()
+    from buildwatch.ui.devices import ProductDialog
+    d = ProductDialog(win)
+    qtbot.addWidget(d)
+    d.show()
+    assert not d.view.more.isWindow() and d.view.more.isVisible() and d.view.list.width() > 250

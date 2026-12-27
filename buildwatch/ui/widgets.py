@@ -1,7 +1,7 @@
 """Kleine Bausteine für Formulare."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit,
                                QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
@@ -148,6 +148,22 @@ class Spin(_Typing, QDoubleSpinBox):
 
 class IntSpin(_Typing, QSpinBox):
     pass
+
+
+class OptionalSpin(_Quiet, QSpinBox):
+    """Ganze Zahl, 0 heißt „beliebig“. Wirkt schon beim Tippen."""
+
+    def __init__(self, top: int, unit: str):
+        super().__init__()
+        self.setRange(0, top)
+        self.setSuffix(unit)
+        self.setSpecialValueText("beliebig")
+        self.setSingleStep(5)
+        self.setMinimumWidth(84)
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        QTimer.singleShot(0, self.selectAll)  # sonst steht die Eingabe mitten in „beliebig“
 
 
 def commit_input() -> None:

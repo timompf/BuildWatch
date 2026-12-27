@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QDockWidget, QFileDialog, QFrame, Q
 
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, products, scale, store
 from ..model import Note, Obstacle, Project, new_id
-from . import details, icons, render, report, theme
+from . import details, icons, render, report, theme, zonehelp
 from .canvas import Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
@@ -371,6 +371,7 @@ class MainWindow(QMainWindow):
             t.addAction(a)
         m = mb.addMenu("Hilfe")
         self._act("Bedienung", self.help, "F1", menu=m)
+        self._act("Zonen der Bildqualität", lambda: zonehelp.show(self, self.doc.project.settings.norm), menu=m)
         self._act(f"Über {APP_NAME}", self.about, menu=m)
 
         bar = QToolBar("Projekt und Ansicht")
@@ -448,6 +449,7 @@ class MainWindow(QMainWindow):
         self.a_night.blockSignals(True)
         self.a_night.setChecked(p.settings.night)
         self.a_night.blockSignals(False)
+        self.devices.catalog.set_norm(p.settings.norm)
         if s is None and self.empty.isHidden():
             self._recent_buttons()
         self.empty.setVisible(s is None)
@@ -561,10 +563,12 @@ class MainWindow(QMainWindow):
         sel = [d for d in self.doc.selected() if hasattr(d, "product") and catalog.get(d.type).coverage == "camera"]
         if not sel:
             return
-        dlg = ProductDialog(self, sel[0].product)
+        dlg = ProductDialog(self, sel[0].product, self.doc.project.settings.norm)
         if dlg.exec() and dlg.product():
             for d in sel:
                 products.apply(dlg.product(), d)
+                if dlg.angle():
+                    products.set_hfov(d, dlg.angle())
             self.doc.touch()
             self.doc.commit()
             self.inspector.rebuild()
@@ -1114,7 +1118,8 @@ class MainWindow(QMainWindow):
                           "<p>Sichtbereiche sind Planungswerte. Sie ersetzen keine Probeaufnahme vor Ort.")
 
 
-HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“.
+HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“. „Weitere Filter“ grenzt auch nach Öffnungswinkel und Reichweite je Zone ein. Filter bleiben gespeichert, links und beim Modellwechsel getrennt.
+<p><b>Zonen</b><br>Was Überblicken bis Begutachten bedeutet, steht unter „Hilfe“, „Zonen der Bildqualität“.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.

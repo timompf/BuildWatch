@@ -127,6 +127,8 @@ class Canvas(QWidget):
         template = dict(template or {})
         if p := products.find(template.pop("katalog", "")):
             products.apply(p, d)
+        if angle := template.pop("winkel", None):
+            products.set_hfov(d, angle)
         for k, v in template.items():
             setattr(d, k, v)
         d.name = catalog.next_name(self.doc.project, type_key)

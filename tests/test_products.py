@@ -1,3 +1,5 @@
+import math
+
 import pytest
 from shapely.geometry import Point
 from buildwatch import catalog, coverage, optics, products
@@ -122,3 +124,27 @@ def test_search_limits():
     assert s("", min_mp=8) and all(p.megapixels >= 8 for p in s("", min_mp=8))
     assert s("", min_ir=40) and all(p.ir >= 40 for p in s("", min_ir=40))
     assert s("", max_poe=3) and all(p.poe_class <= 3 for p in s("", max_poe=3))
+
+
+def test_aim_finds_widest_angle_for_all_zones():
+    p = products.find("Axis Q1728-LE 13 mm")  # 3840 Pixel, 108 bis 49°
+    assert products.aim(p) == 108
+    assert products.aim(p, (60, 90)) == 90 and products.aim(p, (90, 60)) == 90  # Reihenfolge egal
+    assert products.aim(p, (110, 0)) is None and products.aim(p, (0, 40)) is None
+    tele = products.reach(p, 500)
+    slant = 3840 / (2 * math.tan(math.radians(24.5))) / 500
+    assert abs(tele - math.sqrt(slant**2 - 1.4**2)) < 1e-6  # Montagehöhe 3 m, Zielhöhe 1,6 m
+    assert products.aim(p, zones={500: tele * 1.01}) is None
+    a = products.aim(p, zones={500: 6, 80: 10})
+    assert 49 < a < 108 and products.reach(p, 500, a) >= 6 > products.reach(p, 500, a + 0.2)
+    assert products.aim(p, (100, 0), {500: 6}) is None  # weit und zugleich so fern geht nicht
+
+
+def test_search_by_angle_and_zone():
+    n = len(products.all_products())
+    assert len(products.search("", angle=(0, 0), zones={})) == n
+    wide = products.search("", angle=(100, 0))
+    assert 0 < len(wide) < n and all(p.hfov[0] >= 100 for p in wide)
+    far = products.search("", zones={250: 40})
+    assert 0 < len(far) < n and all(products.reach(p, 250) >= 40 for p in far)
+    assert {p.name for p in products.search("", angle=(60, 0), zones={250: 40})} < {p.name for p in far}

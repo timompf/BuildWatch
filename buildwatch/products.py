@@ -1,13 +1,14 @@
 """Herstellerkatalog. Weitere Hersteller kommen als zusätzliche Datei im gleichen Format dazu."""
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
 from . import catalog, optics
-from .model import Device
+from .model import Device, Settings
 
 DATA = Path(__file__).parent / "data"
 FILES = {"Axis": "axis.txt"}
@@ -182,7 +183,46 @@ def fits(p: Product, w: str) -> bool:
     return w in _title(p) or any(k == w or len(w) > 3 and k.startswith(w) for k in keywords(p))
 
 
-def search(text: str, min_mp: int = 0, min_ir: float = 0, max_poe: int = 0) -> list[Product]:
+def _lens(p: Product) -> str:
+    return "ftheta" if p.form in ("fisheye", "pano") else "rect"
+
+
+def reach(p: Product, px_m: float, hfov: float | None = None) -> float:
+    """Entfernung am Boden in m, bis zu der das Modell px_m schafft. Ohne Winkel gilt die engste Einstellung.
+
+    Gerechnet mit der Montagehöhe, die BuildWatch beim Einsetzen vorgibt, damit Filter und Plan dasselbe zeigen.
+    """
+    slant = optics.distance_for(px_m, p.res[0], p.hfov[1] if hfov is None else hfov, _lens(p))
+    drop = create(p, 0, 0).height - Settings().target_h
+    return math.sqrt(max(slant**2 - drop**2, 0.0))
+
+
+def aim(p: Product, angle: tuple[float, float] = (0, 0), zones: dict[float, float] | None = None) -> float | None:
+    """Weitester Bildwinkel, der den Öffnungswinkel (von, bis) und alle Zonen {px/m: m} einhält. None, wenn keiner passt.
+
+    0 heißt beliebig. Alle Zonen gelten bei derselben Einstellung, wie später an der Kamera.
+    """
+    lo, hi = angle
+    if hi and lo > hi:
+        lo, hi = hi, lo
+    wide, tele = p.hfov
+    wide, tele = min(wide, hi or wide), max(tele, lo)
+    if tele > wide:
+        return None
+    ok = lambda a: all(reach(p, px, a) >= m for px, m in (zones or {}).items())
+    if ok(wide):
+        return wide
+    if not ok(tele):
+        return None
+    a, b = tele, wide  # a passt, b nicht
+    for _ in range(30):
+        mid = (a + b) / 2
+        a, b = (mid, b) if ok(mid) else (a, mid)
+    return max(int(a * 10) / 10, tele)  # auf die sichere Seite runden
+
+
+def search(text: str, min_mp: int = 0, min_ir: float = 0, max_poe: int = 0, angle: tuple[float, float] = (0, 0),
+           zones: dict[float, float] | None = None) -> list[Product]:
     """Alle Wörter müssen passen: als Teil von Modell und Bauform oder als Anfang eines Schlagworts."""
     text = re.sub(r"\b(\d+)\s+(mp|megapixel|mpx?|fach|sensoren)\b", r"\1\2", _norm(text))
     text = re.sub(r"(\d)(megapixel|mpx)\b", r"\1mp", text)
@@ -192,6 +232,7 @@ def search(text: str, min_mp: int = 0, min_ir: float = 0, max_poe: int = 0) -> l
 
     return [p for p in all_products()
             if p.megapixels >= min_mp and (not min_ir or (p.ir or 0) >= min_ir) and (not max_poe or p.poe_class <= max_poe)
+            and aim(p, angle, zones) is not None
             and all(fits(p, w) for w in words)]
 
 
@@ -204,7 +245,7 @@ def apply(p: Product, d: Device) -> Device:
     d.focal, d.hfov = p.focal[0], p.hfov[0]
     d.zoom = [*p.focal, *p.hfov]
     d.fov_locked = p.hfov[0] == p.hfov[1]
-    d.lens = "ftheta" if p.form in ("fisheye", "pano") else "rect"
+    d.lens = _lens(p)
     d.ir_m = p.ir
     d.range_m = None
     d.poe_w = POE_W[p.poe_class]
