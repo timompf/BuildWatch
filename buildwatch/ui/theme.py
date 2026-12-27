@@ -23,7 +23,8 @@ LABEL_W = 120  # Spalte der Beschriftungen, die Felder beginnen überall an ders
 LEFT_W, RIGHT_W = 272, 372  # Seitenspalten
 
 GROUP_COLORS = {"video": "#1D4F91", "net": "#4E5D68", "intrusion": "#7A3FA0", "fire": "#B3261E", "access": "#1F7A4D"}
-OBSTACLE_COLORS = {"wall": "#22313D", "glass": "#2C9BC4", "hedge": "#3F7D3A", "building": "#5B4A3F", "area": "#0C7C6C"}
+OBSTACLE_COLORS = {"wall": "#22313D", "glass": "#2C9BC4", "hedge": "#3F7D3A", "building": "#5B4A3F", "area": "#0C7C6C",
+                   "tree": "#2F7A45", "object": "#7D5A2A"}
 CABLE_COLORS = {"cat7": "#C05A00", "cat6a": "#C05A00", "fiber": "#0C8A9A", "alarm": "#7A3FA0", "alarm4": "#7A3FA0",
                 "alarm_e30": "#D81B60", "alarm4_e30": "#D81B60", "power": "#B3261E", "power_e30": "#B3261E"}
 
@@ -86,8 +87,9 @@ QToolBar#bar::separator { background: %(line)s; width: 1px; margin: 6px 8px; }
 QToolBar#rail { background: %(panel)s; border: none; border-right: 1px solid %(line)s; spacing: 1px; padding: 6px 5px; }
 QToolBar#rail::separator { background: %(line)s; height: 1px; margin: 5px 8px; }
 QToolBar#rail QToolButton { min-width: 54px; padding: 4px 1px; font-size: 9pt; }
+QToolBar#rail[compact="true"] { padding: 2px 5px; spacing: 0; }
 QToolBar#rail[compact="true"] QToolButton { padding: 1px; }
-QToolBar#rail[compact="true"]::separator { margin: 2px 8px; }
+QToolBar#rail[compact="true"]::separator { margin: 1px 8px; }
 QToolButton { padding: 5px 8px; border-radius: 5px; border: 1px solid transparent; }
 QToolButton:hover { background: %(hover)s; } QToolButton:pressed { background: %(soft)s; }
 QToolButton:checked { background: %(soft)s; color: %(accent)s; }

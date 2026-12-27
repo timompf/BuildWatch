@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from buildwatch import notes, store
+from buildwatch import catalog, notes, store, trees
 from buildwatch.model import Device, Floor, Note, Photo, Project, Sheet, Variant, Zone
 
 APP = Path(__file__).parent.parent / "app"
@@ -38,6 +38,8 @@ import * as zip from "%(web)s/zip.js";
 const d = await zip.lesen(new Uint8Array(readFileSync(process.argv[2]))), j = JSON.parse(new TextDecoder().decode(d.get("projekt.json")));
 const p = m.pruefe(j.projekt), s = p.sheets[0], g = s.floors[0].id;
 s.obstacles.push(m.neuesHindernis("building", [[0, 0], [50, 0], [50, 40]], ""));
+s.obstacles.push(m.neuesHindernis("tree", m.ring([40, 30], 12), ""), m.neuesHindernis("object", [[1, 1], [9, 1], [9, 9]], g), m.neuesHindernis("hedge", [[1, 1], [9, 1]], "", false));
+s.devices.push(m.neueLeuchte(p, 20, 30, g));
 s.zones.push(m.neueZone(s, "watch", [[5, 5], [30, 5], [30, 20]], g), m.neueZone(s, "private", [[60, 5], [80, 5], [80, 20]], ""));
 s.notes.push({ ...m.neueNotiz(12.5, 9, g), text: "Kabelweg prüfen" });
 const f = { id: m.neueId(), device: "", kind: "ort", caption: "Kabelweg prüfen", image_ext: "jpg", note: s.notes.at(-1).id };
@@ -62,6 +64,13 @@ def test_projekt_geht_zur_app_und_zurueck(tmp_path):
     q = store.load(tmp_path / "b.buildwatch")
     t = q.sheets[0]
     assert [[n.nr, n.id] for n in notes.items(q)] == json.loads(r.stdout)  # gleiche Nummern in App und Programm
+    hedge, thing, tree = (t.obstacles.pop() for _ in range(3))
+    assert (hedge.kind, hedge.closed, hedge.solid, hedge.height) == ("hedge", False, False, 1.8)
+    assert (thing.kind, thing.closed, thing.solid, thing.floor) == ("object", True, True, eg.id)
+    assert trees.is_ring(tree) and tree.solid and trees.radius(tree) == pytest.approx(12) and trees.trunk(tree) == pytest.approx((40, 30))
+    lamp, want = t.devices.pop(), catalog.create("lamp", 20, 30)  # genau wie im Programm gesetzt
+    want.id, want.floor, want.name = lamp.id, eg.id, "L01"
+    assert lamp == want
     assert (t.obstacles[-1].kind, t.obstacles[-1].solid, t.obstacles[-1].closed, t.obstacles[-1].height) == ("building", True, True, 6.0)
     assert [(z.name, z.kind, z.floor) for z in t.zones] == [("Tor", "watch", ""), ("Zone 2", "watch", eg.id), ("Privat 1", "private", "")]
     assert t.notes[-1].numbered and t.notes[-1].floor == eg.id

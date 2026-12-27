@@ -19,6 +19,7 @@ const PFADE = {
   zeiger: "M6 4l12 7-5.5 1.5L10 18z", notiz: "M5 4h14v11l-5 5H5zM14 20v-5h5M8.500 9h7M8.500 12.500h4", gebaeude: "M4 20V9l8-5 8 5v11zM10 20v-5h4v5",
   zone: "M5 7l13-2 2 11-9 4-7-5z", privat: "M5 6h14v12H5zM5 12l6-6M5 18L17 6M11 18l8-8", ganz: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   messen: "M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2", kamera: "M4 8h4l1.500-3h5L16 8h4v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7",
+  hindernis: "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9", leuchte: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3",
   mehr: "M12 5h.01M12 12h.01M12 19h.01", zu: "M6 6l12 12M18 6L6 18", karte: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
   bild: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01", blatt: "M4 4h16v16H4zM4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16", suche: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l5 5",
   winkel: "M5 4v15h15M5 13h6v6", haken: "M5 13l4 4L19 7", ebenen: "M12 4l9 5-9 5-9-5zM3 14l9 5 9-5", stift: "M5 19l1-4L16 5l3 3L9 18z", plus: "M12 5v14M5 12h14",

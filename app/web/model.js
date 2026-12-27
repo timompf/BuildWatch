@@ -50,8 +50,24 @@ export const finde = (s, id) => { for (const t of TEILE) { const e = s[t].find(e
 export const entferne = (s, id) => { for (const t of TEILE) s[t] = s[t].filter(e => e.id !== id); };
 
 export const neueNotiz = (x, y, floor) => ({ text: "", x, y, numbered: true, id: neueId(), floor, also: [] });
-export const neuesHindernis = (kind, points, floor) => ({ kind, points, height: D.hindernisse[kind].hoehe, closed: true, solid: kind === "building",
-  holes: [], id: neueId(), floor, also: [] });
+export const neuesHindernis = (kind, points, floor, closed = true) => ({ kind, points, height: D.hindernisse[kind].hoehe, closed, solid: closed && D.hindernisse[kind].fest,
+  holes: [], name: "", id: neueId(), floor, also: [] });
+/** Leuchte wie `catalog.create` und `catalog.next_name`, übrige Felder ergänzt das Programm. */
+export function neueLeuchte(p, x, y, floor) {
+  const k = D.leuchte.kuerzel, nr = p.sheets.flatMap(s => s.devices).map(d => d.name?.startsWith(k) && /^\d+$/.test(d.name.slice(k.length)) ? +d.name.slice(k.length) : 0);
+  return { type: "lamp", x, y, name: k + String(Math.max(0, ...nr) + 1).padStart(2, "0"), ...D.leuchte.vorgabe, id: neueId(), floor };
+}
+
+// --- Bäume: gleichmäßiger Ring um den Stamm wie in buildwatch/trees.py ---
+const SEITEN = 16;
+export const ring = ([x, y], r) => Array.from({ length: SEITEN }, (_, i) => [x + r * Math.cos(2 * Math.PI * i / SEITEN), y + r * Math.sin(2 * Math.PI * i / SEITEN)]);
+export const stamm = o => [0, 1].map(k => o.points.reduce((n, q) => n + q[k], 0) / o.points.length);
+export const krone = o => { const c = stamm(o); return o.points.reduce((n, q) => n + abstand(c, q), 0) / o.points.length; };
+export const istBaum = o => { // Krone über den Durchmesser änderbar
+  if (o?.kind !== "tree" || o.points.length !== SEITEN) return false;
+  const c = stamm(o), r = krone(o);
+  return r > 0 && o.points.every(q => Math.abs(abstand(c, q) - r) < .02 * r);
+};
 export const neueZone = (s, kind, points, floor) => ({ kind, name: `${kind === "watch" ? "Zone" : "Privat"} ${s.zones.filter(z => z.kind === kind).length + 1}`,
   points, level: 1, need: null, masked: false, cut: [], id: neueId(), floor, also: [] });
 
@@ -78,6 +94,7 @@ export function notizen(p) {
 
 // --- Geometrie in Bildpixeln ---
 export const abstand = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const laenge = e => e.points.reduce((n, q, i) => i ? n + abstand(q, e.points[i - 1]) : n, e.closed && e.points.length ? abstand(e.points.at(-1), e.points[0]) : 0);
 export const flaeche = pts => Math.abs(pts.reduce((n, [x, y], i) => { const [u, v] = pts[(i + 1) % pts.length]; return n + x * v - u * y; }, 0)) / 2;
 export function innen([x, y], pts) {
   let r = false;

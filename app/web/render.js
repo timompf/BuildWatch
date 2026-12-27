@@ -1,9 +1,11 @@
 // Zeichnet einen Plan wie buildwatch/ui/render.py, Symbole und Schrift in Bildschirmgröße.
 import D from "./daten.js";
-import { auf, beschriftung, abstand, flaeche } from "./model.js";
+import { auf, beschriftung, abstand, flaeche, stamm, istBaum } from "./model.js";
 
 export const MARKE = "#E0218A", TINTE = "#1A2A37";
-const NOTIZ = "#FFDD57", HIND = { wall: "#22313D", glass: "#2C9BC4", hedge: "#3F7D3A", building: "#5B4A3F", area: "#22313D" };
+const NOTIZ = "#FFDD57";
+export const HIND = { wall: "#22313D", glass: "#2C9BC4", hedge: "#3F7D3A", building: "#5B4A3F", area: "#0C7C6C", tree: "#2F7A45", object: "#7D5A2A" };
+export const LICHT = "#F2B200";
 const GRUPPE = { video: "#1D4F91", net: "#4E5D68", intrusion: "#7A3FA0", fire: "#B3261E", access: "#1F7A4D" };
 const KABEL = { cat7: "#C05A00", cat6a: "#C05A00", fiber: "#0C8A9A", alarm: "#7A3FA0", power: "#B3261E" };
 
@@ -56,6 +58,7 @@ function hindernis(c, u, o, sel, mpp, blass) {
     if (o.kind === "hedge") c.setLineDash([0.1, 8 * u]);
   }
   c.stroke();
+  if (o.kind === "tree" && o.solid) { c.beginPath(); c.arc(...stamm(o), 3 * u, 0, 7); c.fill(); }
   c.restore();
 }
 
@@ -74,11 +77,21 @@ function zone(c, u, z, sel, lv) {
   c.restore();
 }
 
-function geraet(c, u, d, sel) {
-  const t = D.geraete[d.type], f = GRUPPE[t?.gruppe] ?? GRUPPE.net;
+/** Beleuchtete Fläche ohne Verdeckung, die rechnet das Programm. */
+function schein(c, u, d, r) {
+  const w = Math.min(d.hfov ?? 360, 360) * Math.PI / 360, a = ((d.bearing ?? 90) - 90) * Math.PI / 180;
+  c.save(); c.beginPath();
+  if (w < Math.PI) c.moveTo(d.x, d.y);
+  c.arc(d.x, d.y, r, a - w, a + w); c.closePath();
+  c.fillStyle = c.strokeStyle = LICHT; c.globalAlpha = .22; c.fill(); c.globalAlpha = .9; c.lineWidth = 1.4 * u; c.stroke(); c.restore();
+}
+
+function geraet(c, u, d, sel, mpp) {
+  const t = D.geraete[d.type], f = GRUPPE[t?.gruppe] ?? GRUPPE.net, lampe = d.type === "lamp";
+  if (lampe && mpp && d.range_m > 0) schein(c, u, d, d.range_m / mpp);
   c.save();
   c.translate(d.x, d.y); c.scale(u, u);
-  if (t?.bereich) { // nur die Blickrichtung, den Sichtbereich rechnet das Programm
+  if (t?.bereich && !lampe) { // nur die Blickrichtung, den Sichtbereich rechnet das Programm
     c.fillStyle = f; c.globalAlpha = 0.25;
     for (const k of d.heads?.length ? d.heads : [0]) {
       const a = ((d.bearing ?? 90) + k - 90) * Math.PI / 180, h = Math.min(d.hfov ?? 90, 360) * Math.PI / 360;
@@ -86,8 +99,9 @@ function geraet(c, u, d, sel) {
     }
     c.globalAlpha = 1;
   }
-  c.beginPath(); c.arc(0, 0, 10, 0, 7); c.fillStyle = f; c.fill();
-  c.lineWidth = sel ? 4 : 2; c.strokeStyle = sel ? MARKE : "#fff"; c.stroke();
+  c.beginPath(); c.arc(0, 0, 10, 0, 7); c.fillStyle = lampe ? LICHT : f; c.fill();
+  c.lineWidth = sel ? 4 : 2; c.strokeStyle = sel ? MARKE : lampe ? TINTE : "#fff"; c.stroke();
+  if (lampe) { c.fillStyle = TINTE; c.font = "600 13px Barlow, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(D.leuchte.kuerzel, 0, 1); }
   c.restore();
   if (d.name) schild(c, u, d.x, d.y + 14 * u, d.name);
 }
@@ -122,17 +136,18 @@ export function plan(c, { projekt, blatt: s, bild, geschoss: g, auswahl, nr, u }
     c.lineWidth = 5 * u; c.strokeStyle = "#fff"; c.stroke(); c.lineWidth = 2.4 * u; c.strokeStyle = KABEL[k.kind] ?? KABEL.cat7; c.stroke(); c.restore();
   }
   const geraete = auf(s, "devices", g).filter(d => !d.rack);
-  for (const d of geraete) geraet(c, u, d, sel(d));
+  for (const d of geraete) geraet(c, u, d, sel(d), mpp);
   for (const z of zonen) {
     const [x, y] = beschriftung(z.points);
     schild(c, u, x, y - 9 * u, z.name || (z.kind === "private" ? "Privatbereich" : "Zone"));
   }
+  for (const o of eigene) if (o.name && ["object", "tree"].includes(o.kind)) { const [x, y] = beschriftung(o.points); schild(c, u, x, y + (o.kind === "tree" ? 6 : -9) * u, o.name); }
   const n = auf(s, "notes", g);
   for (const e of n) if (!e.numbered) schild(c, u, e.x, e.y, e.text || "Text", { bg: "#FFF6CC", px: 13, mitte: false, fg: sel(e) ? MARKE : TINTE });
   for (const d of geraete) if (nr.has(d.id)) nummer(c, u, d.x + 16 * u, d.y - 16 * u, String(nr.get(d.id)), false);
   for (const e of n) if (e.numbered) nummer(c, u, e.x, e.y, String(nr.get(e.id) ?? "?"), sel(e));
   const e = [...eigene, ...zonen].find(sel);
-  if (e) {
+  if (e && !istBaum(e)) {
     kantenmasse(c, u, e.points, mpp, e.closed !== false);
     if (e.points.length <= 60) griffe(c, u, e);
   }

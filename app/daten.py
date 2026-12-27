@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from buildwatch import catalog, floors, geo, store  # noqa: E402
+from buildwatch import catalog, floors, geo, store, trees  # noqa: E402
 
 WEB = Path(__file__).parent / "web"
 
@@ -22,7 +22,9 @@ def files() -> dict[str, str]:
         "umrisse": geo.OVERPASS,
         "stufen": {k: [dict(name=v.name, px_m=v.px_m, farbe=v.color, hinweis=v.hint) for v in lv] for k, (_, lv) in catalog.NORMS.items()},
         "geraete": {t.key: dict(name=t.label, gruppe=t.group, bereich=t.coverage != "none") for t in catalog.TYPES.values()},
-        "hindernisse": {k: dict(name=n, hoehe=catalog.OBSTACLE_HEIGHT[k]) for k, n in catalog.OBSTACLES.items()},
+        "hindernisse": {k: dict(name=n, hoehe=catalog.OBSTACLE_HEIGHT[k], fest=k in catalog.SOLID) for k, n in catalog.OBSTACLES.items()},
+        "leuchte": dict(kuerzel=catalog.get("lamp").prefix, vorgabe=catalog.get("lamp").defaults),
+        "krone": trees.CROWN_M,
         "geschosse": [dict(name=n, base=b, indoor=i) for n, b, i in floors.PRESETS],
     }
     hosts = {urlparse(u).hostname for u in [geo.NOMINATIM, *geo.OVERPASS, *(k["url"] for k in d["karten"])]}

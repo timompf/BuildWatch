@@ -33,7 +33,8 @@ FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
 PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf *.dxf *.dwg);;Alle Dateien (*)"
 
 TOOLS = [("select", "Auswahl", "V"), ("scale", "Maßstab", "M"), ("measure", "Messen", "L"), None,
-         ("wall", "Wand", "W"), ("glass", "Glas", "G"), ("hedge", "Hecke", "H"), ("building", "Gebäude", "B"), ("area", "Fläche", "F"), None,
+         ("wall", "Wand", "W"), ("glass", "Glas", "G"), ("hedge", "Hecke", "H"), ("building", "Gebäude", "B"), ("area", "Fläche", "F"),
+         ("object", "Objekt", "J"), ("tree", "Baum", "U"), None,
          ("watch", "Zone", "Z"), ("private", "Privat", "P"), ("cable", "Kabel", "K"), ("note", "Text", "T"), ("memo", "Notiz", "O")]
 
 
@@ -256,7 +257,7 @@ class MainWindow(QMainWindow):
     def _fit_rail(self):
         """In niedrigen Fenstern nur Symbole, damit alle Werkzeuge sichtbar bleiben."""
         s = Qt.ToolButtonStyle
-        style = s.ToolButtonTextUnderIcon if self.canvas.height() >= 760 else s.ToolButtonIconOnly
+        style = s.ToolButtonTextUnderIcon if self.canvas.height() >= 860 else s.ToolButtonIconOnly
         if self.rail.toolButtonStyle() != style:
             self.rail.setToolButtonStyle(style)
             side = 22 if style == s.ToolButtonTextUnderIcon else 18
