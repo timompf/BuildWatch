@@ -12,6 +12,7 @@ KINDS = {"all": "Gesamtplan", "video": "Kameraplan", "zones": "Zonenplan", "cabl
 PAPERS = ("A4", "A3", "A2", "A1", "A0")
 ORIENTS = {"auto": "Automatisch", "quer": "Querformat", "hoch": "Hochformat"}
 OUTS = {"pdf": "Eine PDF", "pdfs": "Eine PDF je Blatt", "pngs": "Ein Bild (PNG) je Blatt"}
+SYMBOLS = {"klein": ("Klein, 3 mm", 0.45), "mittel": ("Mittel, 4 mm", 0.62), "gross": ("Groß, 7 mm", 1.0)}  # Anteil der Größe am Bildschirm
 LISTS = {"notes": "Notizliste", "devices": "Geräteliste", "cables": "Kabelliste", "tech": "Technik"}
 RATIOS = (10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 5000)
 LIMIT = 60  # Teile je Planblatt bei festem Maßstab

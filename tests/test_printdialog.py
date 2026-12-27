@@ -89,3 +89,10 @@ def test_long_names_end_with_an_ellipsis(floors3, qtbot):
     slot = next(w for w in d.findChildren(Slot) if w.text() == s.name)
     assert slot.cut
     assert any(isinstance(b, Trimmed) and b.full == s.floors[0].name for b in d.findChildren(QPushButton))
+
+
+def test_symbol_size_is_chosen_and_kept(dlg):
+    win, s, d = dlg
+    d.symbols.setCurrentIndex(d.symbols.findData("klein"))
+    d.accept()
+    assert win.doc.project.prints.symbols == "klein"
