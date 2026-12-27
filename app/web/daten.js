@@ -400,25 +400,49 @@ export default {
  "hindernisse": {
   "wall": {
    "name": "Wand",
-   "hoehe": 2.5
+   "hoehe": 2.5,
+   "fest": false
   },
   "glass": {
    "name": "Glas",
-   "hoehe": 2.5
+   "hoehe": 2.5,
+   "fest": false
   },
   "hedge": {
    "name": "Hecke / Zaun",
-   "hoehe": 1.8
+   "hoehe": 1.8,
+   "fest": false
   },
   "building": {
    "name": "Gebäude",
-   "hoehe": 6.0
+   "hoehe": 6.0,
+   "fest": true
   },
   "area": {
    "name": "Freie Fläche",
-   "hoehe": 0.0
+   "hoehe": 0.0,
+   "fest": false
+  },
+  "tree": {
+   "name": "Baum",
+   "hoehe": 8.0,
+   "fest": true
+  },
+  "object": {
+   "name": "Gegenstand",
+   "hoehe": 2.0,
+   "fest": true
   }
  },
+ "leuchte": {
+  "kuerzel": "L",
+  "vorgabe": {
+   "hfov": 360.0,
+   "range_m": 8.0,
+   "height": 3.5
+  }
+ },
+ "krone": 5.0,
  "geschosse": [
   {
    "name": "Innenraum EG",

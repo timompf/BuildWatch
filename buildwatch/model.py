@@ -193,11 +193,11 @@ class Device(_Base):
 
 @dataclass
 class Obstacle(_Base):
-    kind: str = "wall"  # wall | glass | hedge | building | area (freie Fläche: Innenhof, Balkon)
+    kind: str = "wall"  # wall | glass | hedge | building | area (freie Fläche: Innenhof, Balkon) | tree | object
     points: list[Point] = field(default_factory=list)
     height: float = 2.5
     closed: bool = False
-    solid: bool = False  # gefüllte Fläche (Gebäude, erkannte Mauer), nicht nur Umriss
+    solid: bool = False  # gefüllte Fläche (Gebäude, Baum, Gegenstand, erkannte Mauer), nicht nur Umriss
     holes: list = field(default_factory=list)  # Räume innerhalb einer Mauerfläche
     name: str = ""
     id: str = field(default_factory=new_id)

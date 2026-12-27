@@ -14,7 +14,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath,
 from shapely.geometry import Point
 from shapely.ops import unary_union
 
-from .. import catalog, coverage, floors, layers, notes, optics, racks
+from .. import catalog, coverage, floors, layers, notes, optics, racks, trees
 from ..model import Settings, Sheet, floors_of
 from . import icons
 from .theme import CABLE_COLORS, MARK, OBSTACLE_COLORS, font
@@ -262,6 +262,10 @@ def _layer(p, whole: Sheet, view: Sheet, sheet: Sheet, floor: str, st, covs, u, 
                     text += f"\nim Kamerabild{where}"
             plate(p, x, y, text, u, fg="#1A2A37" if all(q.ok for q in rs) else "#B3261E")
     if opt.labels:
+        for o in obstacles:
+            if o.kind in ("tree", "object") and o.name and len(o.points) > 2:
+                x, y = _label_point(o.points)
+                plate(p, x, y + (6 * u if o.kind == "tree" else 0), o.name, u)
         for n in layers.stacked(whole, sheet.notes):
             if n.numbered:
                 continue
@@ -400,6 +404,9 @@ def _obstacle(p, o, u, sel, mpp, faint=False, fill=True):
         p.setBrush(c)
         p.setPen(_pen(color, (2.4 if faint else 1.4) * u))
         p.drawPath(path)
+        if o.kind == "tree":
+            p.setBrush(QColor(color))
+            p.drawEllipse(QPointF(*trees.trunk(o)), 2.5 * u, 2.5 * u)
         return
     p.setBrush(Qt.BrushStyle.NoBrush)
     pen = _pen(color, width if o.kind == "wall" else 3 * u, Qt.PenStyle.DotLine if o.kind == "hedge" else Qt.PenStyle.SolidLine)

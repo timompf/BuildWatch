@@ -156,8 +156,10 @@ _T = [
 TYPES = {t.key: t for t in _T}
 UNKNOWN = DeviceType("unknown", "Unbekanntes Gerät", "net", "X", "unknown")
 
-OBSTACLES = {"wall": "Wand", "glass": "Glas", "hedge": "Hecke / Zaun", "building": "Gebäude", "area": "Freie Fläche"}
-OBSTACLE_HEIGHT = {"wall": 2.5, "glass": 2.5, "hedge": 1.8, "building": 6.0, "area": 0.0}
+OBSTACLES = {"wall": "Wand", "glass": "Glas", "hedge": "Hecke / Zaun", "building": "Gebäude", "area": "Freie Fläche",
+             "tree": "Baum", "object": "Gegenstand"}
+SOLID = ("building", "tree", "object")  # verdecken auch sich selbst, nicht nur am Umriss
+OBSTACLE_HEIGHT = {"wall": 2.5, "glass": 2.5, "hedge": 1.8, "building": 6.0, "area": 0.0, "tree": 8.0, "object": 2.0}
 CABLES = {  # Bezeichnung, höchste Länge in m (0 = keine Prüfung)
     "cat7": ("Netzwerkkabel Cat 7", 90.0),
     "cat6a": ("Netzwerkkabel Cat 6A", 90.0),

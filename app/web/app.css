@@ -56,12 +56,14 @@ h1 { font: 600 24px/1.2 Barlow; } h2 { font: 600 18px/1.3 Barlow; }
 .anfang button, .wahl { display: flex; align-items: center; gap: 16px; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; min-height: 64px; }
 .anfang button span span, .wahl span span { display: block; color: var(--muted); font-size: 14px; }
 .zeichnen { display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--line); min-height: 57px; }
+.zeichnen { flex-wrap: wrap; }
+.arten { flex: 0 0 100%; display: flex; gap: 4px; padding-top: 4px; } .arten button { flex: 1 1 auto; min-height: 44px; padding: 0 6px; border: 1px solid var(--line); font-size: 14px; }
 .zeichnen .voll { flex: 1; min-width: 0; font-size: 14px; line-height: 1.25; }
 .werkzeug { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--panel); border-top: 1px solid var(--line); padding: 4px; gap: 2px; }
 .werkzeug button { min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 13px; }
 .angaben { background: var(--panel); border-top: 1px solid var(--line); max-height: 52%; overflow-y: auto; padding: 4px 16px 16px; flex: none; user-select: text; -webkit-user-select: text; }
 .angaben > .kopf { display: flex; align-items: center; position: sticky; top: 0; background: var(--panel); margin-right: -12px; z-index: 1; } .kopf h2 { flex: 1; min-width: 0; }
-label.feld { display: block; margin-top: 8px; } label.feld > span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+.feld { display: block; margin-top: 8px; } .feld > span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
 input, select, textarea { width: 100%; min-height: 48px; background: var(--field); border: 1px solid var(--edge); border-radius: 5px; padding: 8px 12px; }
 textarea { min-height: 88px; resize: none; display: block; }
 .schritt { display: grid; grid-template-columns: 56px 1fr 56px; gap: 4px; } .schritt input { text-align: center; } .schritt button { border: 1px solid var(--edge); font-size: 22px; }
