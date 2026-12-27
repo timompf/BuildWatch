@@ -122,7 +122,9 @@ class ProductDialog(QDialog):
         self.search.setAccessibleName("Axis-Katalog durchsuchen")
         self.view = CatalogView("modellwechsel", norm, beside=True)
         self.plan_note = label("", "muted")
+        self.plan_note.setParent(self)  # ohne Fenster darüber blitzte die Zeile beim Einblenden als eigenes Fenster auf
         self.saved_btn = button("Gespeicherte Filter dazunehmen", self._add_saved)
+        self.saved_btn.setParent(self)
         self.saved_btn.setProperty("link", True)
         self.saved_btn.setAutoDefault(False)
         self._suggest(planned)
@@ -155,7 +157,9 @@ class ProductDialog(QDialog):
         self.current = current
         self.view.filled.connect(self._note)
         self._note()
-        if current and not self.missing.isHidden():  # nicht heimlich ein anderes Modell vorschlagen
+        self.view.reset.connect(self._plan_text)
+        no_match = bool(planned) and self.view.suggested is None
+        if no_match or current and not self.missing.isHidden():  # nicht heimlich ein anderes Modell vorschlagen
             self.ok.setEnabled(False)
         elif self.view.list.count():
             self.view.select(current)
@@ -165,11 +169,16 @@ class ProductDialog(QDialog):
     def _suggest(self, planned: str):
         """Modelle der geplanten Art vorschlagen und sagen, was mit den gespeicherten Filtern ist."""
         self.planned = catalog.get(planned).label if planned else ""
-        found = bool(planned) and self.view.suggest(planned)
+        if planned:
+            self.view.suggest(planned)
+        self._plan_text()
+
+    def _plan_text(self):
+        found = self.view.suggested is not None
         saved = found and self.view.has_saved()
         self.plan_note.setText(f"Für „{self.planned}“ hat der Katalog keine Modelle." if not found else
                                f"Geplant ist „{self.planned}“." + (" Gespeicherte Filter sind aus." if saved else ""))
-        self.plan_note.setVisible(bool(planned))
+        self.plan_note.setVisible(bool(self.planned))
         self.saved_btn.setVisible(saved)
 
     def _add_saved(self):

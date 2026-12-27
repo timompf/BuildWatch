@@ -559,9 +559,10 @@ class CatalogView(QWidget):
 
     # --- Vorschlag zur geplanten Art ---
     def has_saved(self) -> bool:
-        """Ist mindestens ein Filter gespeichert? Die Sortierung zählt nicht."""
+        """Gibt es gespeicherte Filter, die hier etwas ändern? Nicht dazu zählen Sortierung und eine Bauform, die der Vorschlag vorgibt."""
         v = self._saved()
-        return any(any(v[k].values() if isinstance(v[k], dict) else v[k]) for k in v if k not in ("sort", "flip"))
+        skip = {"sort", "flip"} | ({"forms"} if (self.suggested or {}).get("forms") else set())
+        return any(any(v[k].values() if isinstance(v[k], dict) else v[k]) for k in v if k not in skip)
 
     def suggest(self, type_key: str) -> bool:
         """Nur Modelle der geplanten Art zeigen, ohne die gespeicherten Filter und ohne sie zu ändern."""
@@ -573,10 +574,14 @@ class CatalogView(QWidget):
         return True
 
     def add_saved(self):
-        """Gespeicherte Filter dazunehmen. Bei Widerspruch gewinnt, was gerade gesetzt ist."""
-        v, now = self._saved(), self._state()
+        """Gespeicherte Filter dazunehmen. Bei Widerspruch gewinnt, was gerade gesetzt ist, dann die geplante Art."""
+        v, now, plan = self._saved(), self._state(), self.suggested or {}
         if not v:
             return
+        now["forms"] = now["forms"] or plan.get("forms", [])
+        now["chips"] = list(dict.fromkeys([*now["chips"], *plan.get("chips", [])]))
+        if now["series"] and not now["lines"]:  # eine gespeicherte Linie würde die gewählte Serie verdrängen
+            v["lines"] = []
         blocked = set().union(*(e for e in EITHER if e & set(now["chips"])))
         self.apply_state({**now, **{k: now[k] or v[k] for k in ("lines", "forms", "series")},
                           "chips": now["chips"] + [w for w in v["chips"] if w not in blocked],

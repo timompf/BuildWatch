@@ -784,3 +784,60 @@ def test_model_dialog_for_door_station_and_empty_combination(win, qtbot):
     assert dome.ok.isEnabled()
     dome.saved_btn.click()
     assert dome.view.list.count() == 0 and not dome.view.none.isHidden() and not dome.ok.isEnabled()
+
+
+def test_door_station_never_gets_a_camera_preselected(win, qtbot):
+    from buildwatch.ui.devices import ProductDialog
+    door = ProductDialog(win, planned="cam_door")
+    qtbot.addWidget(door)
+    assert door.product() is None and not door.ok.isEnabled() and door.missing.isHidden()
+    door.view.list.setCurrentRow(0)
+    assert door.ok.isEnabled()
+
+
+def test_plan_note_is_never_a_window_of_its_own(win, qtbot):
+    from PySide6.QtCore import QEvent, QObject
+    from buildwatch.ui.devices import ProductDialog
+    QSettings().setValue("katalog/modellwechsel", '{"chips": ["außen"]}')
+    stray = []
+
+    class Watch(QObject):
+        def eventFilter(self, o, e):
+            if e.type() == QEvent.Type.Show and o.isWidgetType() and o.isWindow():
+                stray.append(o)
+            return False
+    watch = Watch()
+    QApplication.instance().installEventFilter(watch)
+    try:
+        dlg = ProductDialog(win, planned="cam_dome")
+        qtbot.addWidget(dlg)
+    finally:
+        QApplication.instance().removeEventFilter(watch)
+    assert dlg.plan_note not in stray and dlg.saved_btn not in stray and not dlg.saved_btn.isHidden()
+
+
+def test_plan_note_stays_true_after_reset(win, qtbot):
+    from buildwatch.ui.devices import ProductDialog
+    QSettings().setValue("katalog/modellwechsel", '{"forms": ["ptz"], "chips": ["außen"]}')
+    dlg = ProductDialog(win, planned="cam_dome")
+    qtbot.addWidget(dlg)
+    dlg.saved_btn.click()
+    dlg.view.clear()
+    assert dlg.plan_note.text().endswith("Gespeicherte Filter sind aus.") and not dlg.saved_btn.isHidden()
+    dlg.saved_btn.click()  # die geplante Art gilt wieder, nicht die gespeicherte Bauform
+    assert {p.form for p in listed(dlg.view)} == {"dome"} and dlg.view.chips["außen"].isChecked()
+    QSettings().setValue("katalog/modellwechsel", '{"forms": ["ptz"]}')  # hier gibt es nichts dazuzunehmen
+    dlg = ProductDialog(win, planned="cam_dome")
+    qtbot.addWidget(dlg)
+    assert dlg.saved_btn.isHidden() and dlg.plan_note.text() == "Geplant ist „Dome-Kamera“."
+
+
+def test_adding_saved_filters_keeps_the_chosen_series(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    QSettings().setValue("katalog/modellwechsel", '{"lines": ["M"], "chips": ["außen"]}')
+    v = CatalogView("modellwechsel")
+    qtbot.addWidget(v)
+    v.suggest("cam_dome")
+    v.series.setCurrentIndex(v.series.findData("P32"))
+    v.add_saved()
+    assert v.series.currentData() == "P32" and not v.lines["M"].isChecked() and v.chips["außen"].isChecked()
