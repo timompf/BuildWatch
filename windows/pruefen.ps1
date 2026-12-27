@@ -37,8 +37,8 @@ Py "summe" @("windows\pruefen.py", "summe", "`"$dir`"") 60
 Write-Host "== Bausteine, Karte, DWG"
 Py "bausteine" @("windows\pruefen.py", "bausteine", "pruefung") 180
 Write-Host "== Tests mit dem installierten Programm"
-Py "tests-windows" @("windows\pruefen.py", "tests", "windows") 600
-Py "tests-offscreen" @("windows\pruefen.py", "tests", "offscreen") 600
+# Ohne echte Oberfläche ("offscreen") fehlen unter Windows Schriften, PDF-Texte bleiben dann leer
+Py "tests" @("windows\pruefen.py", "tests", "windows") 900
 
 Write-Host "== Start wie durch den Benutzer, Projektdatei per Doppelklick"
 Copy-Item windows\probe.buildwatch "$env:TEMP\Prüfung Köln.buildwatch"
