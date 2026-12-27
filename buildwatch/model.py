@@ -341,10 +341,12 @@ class Sheet(_Base):
         f = self.floor(id_)
         return f.name if f else self.ground
 
-    def views(self) -> list[str | None]:
-        """Blätter für die Ausgabe: Übersicht (None), dann jedes belegte Geschoss für sich."""
+    def views(self, empty: bool = False) -> list[str | None]:
+        """Blätter für die Ausgabe: Übersicht (None), dann jedes belegte Geschoss für sich. `empty`: auch die leeren."""
         if not self.floors:
             return [None]
+        if empty:
+            return [None, "", *(f.id for f in self.floors)]
         used = {f for e in self.elements() if getattr(e, "kind", "") != "building" for f in floors_of(e)}
         used = [f for f in ("", *(f.id for f in self.floors)) if f in used]
         return [None] + (used if len(used) > 1 else [])
@@ -415,6 +417,29 @@ class Variant(_Base):
 
 
 @dataclass
+class PrintSet(_Base):
+    """Auswahl für die PDF-Ausgabe. Zulässige Werte stehen in plansets.py."""
+    pages: dict = field(default_factory=dict)  # "<Plan>/<Geschoss>" -> Planarten, ohne Eintrag ["all"]
+    paper: str = "A3"
+    orient: str = "auto"  # auto | quer | hoch
+    ratio: int = 0  # 1:n, 0 = so groß wie möglich
+    toc: bool = True
+    lists: list[str] = field(default_factory=lambda: ["notes", "devices", "cables", "tech"])
+    ghost: bool = False  # andere Geschosse blass dazu
+    hidden: bool = False  # Ausgeblendetes mitdrucken
+    out: str = "pdf"  # pdf | pdfs | pngs
+
+    def check(self) -> None:
+        from . import plansets
+        for name, known, default in (("paper", plansets.PAPERS, "A3"), ("orient", plansets.ORIENTS, "auto"),
+                                     ("ratio", (0, *plansets.RATIOS), 0), ("out", plansets.OUTS, "pdf")):
+            if getattr(self, name) not in known:
+                setattr(self, name, default)
+        self.lists = [k for k in plansets.LISTS if k in self.lists]
+        self.pages = {k: [n for n in plansets.KINDS if n in v] for k, v in self.pages.items() if isinstance(v, list)}
+
+
+@dataclass
 class Project(_Base):
     name: str = "Neues Projekt"
     customer: str = ""
@@ -430,6 +455,7 @@ class Project(_Base):
     variants: list[Variant] = field(default_factory=list)
     prices: dict = field(default_factory=dict)  # Zubehör und Kabel: Bezeichnung -> €
     docs: dict = field(default_factory=dict)  # Angaben und Aufbau der Dokumente, siehe docs/
+    prints: PrintSet = field(default_factory=PrintSet)
 
     _lists = {"sheets": Sheet, "photos": Photo, "revisions": Revision, "variants": Variant}
 
@@ -462,4 +488,9 @@ class Project(_Base):
         p = super().from_dict(d)
         if not isinstance(p.settings, Settings):
             p.settings = Settings.from_dict(p.settings)
+        if not isinstance(p.prints, PrintSet):
+            p.prints = PrintSet.from_dict(p.prints) if isinstance(p.prints, dict) else PrintSet()
+        there = {f"{s.id}/{f}" for s in p.sheets for f in ("*", "", *(g.id for g in s.floors))}
+        there |= {f"{s.id}/{f}" for v in p.variants for s in v.sheets for f in ("*", "", *(g.id for g in s.floors))}
+        p.prints.pages = {k: v for k, v in p.prints.pages.items() if k in there}
         return p
