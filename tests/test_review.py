@@ -390,5 +390,5 @@ def test_first_window_uses_the_bundled_font():
             "theme.load_fonts(); w = window.MainWindow(); w.show()\n"
             "print({x.font().families()[0] for x in w.findChildren(QLabel)})")
     call = [sys.executable, "--python", "-c"] if sys.executable.endswith("BuildWatch.exe") else [sys.executable, "-c"]
-    out = subprocess.run([*call, code], capture_output=True, text=True, timeout=30).stdout
+    out = subprocess.run([*call, code], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).stdout
     assert out.strip() == "{'Barlow'}"

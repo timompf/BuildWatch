@@ -94,7 +94,7 @@ def tests(platform: str):
     groups = [[b] for b in big] + [sorted(p.name for p in folder.glob("test_*.py") if p.name not in big)]
     env = dict(os.environ, QT_QPA_PLATFORM=platform)
     runs = [subprocess.Popen([sys.executable, "--python", __file__, "teil", *(str(folder / n) for n in g)], text=True, encoding="utf-8",
-                             errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) for g in groups]
+                             errors="replace", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) for g in groups]
     with ThreadPoolExecutor() as pool:
         for out in pool.map(lambda r: r.communicate()[0], runs):
             print(out)
