@@ -2,7 +2,7 @@
 import pytest
 from shapely.geometry import Point
 
-from buildwatch import coverage
+from buildwatch import coverage, limits, products
 from buildwatch.model import Floor, Obstacle, Settings, Zone
 from buildwatch.ui import render, report
 from test_floors import ST, cam, house
@@ -151,3 +151,28 @@ def test_lists_name_the_reach_below_when_the_own_floor_is_out_of_sight():
     c = coverage.compute(s, s.devices[-1], ST)
     c.visible = coverage.EMPTY
     assert c.far == c.below[""].reach > 1
+
+
+@pytest.mark.parametrize("mount", ["", "decke", "wand"])
+def test_datasheet_limits_hold_below_as_well(mount):
+    """Neigung und senkrechter Winkel laut Datenblatt, Sicht nach unten und Höhe über Gelände ergeben dasselbe Bild."""
+    s, seen = house(), 0
+    for p in products.all_products():
+        up, out = (products.create(p, 300, 340) for _ in range(2))
+        for d in (up, out):
+            d.bearing, d.mounting = 180, mount
+        up.floor = "ba"
+        s.devices = [up, out]
+        c, lim = coverage.compute(s, up, ST), limits.tilt(up)
+        if lim:
+            assert lim[0] - 1e-6 <= c.tilt <= lim[1] + 1e-6, p.name
+        out.height, out.tilt, out.tilt_auto = up.height + 3, c.tilt, False
+        want, got = coverage.compute(s, out, ST), c.below.get("")
+        if not got:
+            assert want.visible.is_empty, p.name
+            continue
+        seen += 1
+        assert got.tilt == c.tilt
+        for a, b in ((got.visible, want.visible), (got.swivel, want.swivel)):
+            assert a.symmetric_difference(b).area < 0.01, p.name
+    assert seen > 100
