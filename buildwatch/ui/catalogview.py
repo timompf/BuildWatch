@@ -175,6 +175,7 @@ class CatalogView(QWidget):
         super().__init__()
         self.text = ""
         self.key, self.norm = f"katalog/{key}", norm
+        self.suggested: dict | None = None  # Vorschlag zur geplanten Art, solange er gilt, wird nichts gespeichert
         self.reach: dict[float, float] = {}  # px/m: Mindestentfernung in m, auch für Zonen der anderen Norm
         self.lines: dict[str, Option] = {}
         self.forms: dict[str, Option] = {}
@@ -507,13 +508,17 @@ class CatalogView(QWidget):
         self.reset.emit()
 
     # --- Merken ---
-    def _edited(self):
+    def _state(self) -> dict:
+        """Gerade gesetzte Filter und Sortierung, im Format von `apply_state`."""
         on = lambda group: [k for k, b in group.items() if b.isChecked()]
-        state = {"lines": on(self.lines), "series": self.series.currentData(), "forms": on(self.forms), "chips": on(self.chips),
-                 "limits": {k: c.currentData() for k, c in self.limits.items() if c.currentIndex() > 0},
-                 "angle": [s.value() for s in self.angle], "reach": {str(px): m for px, m in self.reach.items() if m},
-                 "sort": self.sort.currentData(), "flip": self.flip.isChecked()}
-        QSettings().setValue(self.key, json.dumps(state))
+        return {"lines": on(self.lines), "series": self.series.currentData(), "forms": on(self.forms), "chips": on(self.chips),
+                "limits": {k: c.currentData() for k, c in self.limits.items() if c.currentIndex() > 0},
+                "angle": [s.value() for s in self.angle], "reach": {px: m for px, m in self.reach.items() if m},
+                "sort": self.sort.currentData(), "flip": self.flip.isChecked()}
+
+    def _edited(self):
+        if self.suggested is None:
+            QSettings().setValue(self.key, json.dumps(self._state()))
         self.fill()
 
     def _saved(self) -> dict:
@@ -551,6 +556,32 @@ class CatalogView(QWidget):
         self._fill_series(v.get("series", ""))
         self._fill_zones()
         self.fill()
+
+    # --- Vorschlag zur geplanten Art ---
+    def has_saved(self) -> bool:
+        """Ist mindestens ein Filter gespeichert? Die Sortierung zählt nicht."""
+        v = self._saved()
+        return any(any(v[k].values() if isinstance(v[k], dict) else v[k]) for k in v if k not in ("sort", "flip"))
+
+    def suggest(self, type_key: str) -> bool:
+        """Nur Modelle der geplanten Art zeigen, ohne die gespeicherten Filter und ohne sie zu ändern."""
+        state = products.SUGGEST.get(type_key)
+        if not state:
+            return False
+        self.suggested, v = state, self._saved()
+        self.apply_state({**state, "sort": v.get("sort", ""), "flip": v.get("flip", False)})
+        return True
+
+    def add_saved(self):
+        """Gespeicherte Filter dazunehmen. Bei Widerspruch gewinnt, was gerade gesetzt ist."""
+        v, now = self._saved(), self._state()
+        if not v:
+            return
+        blocked = set().union(*(e for e in EITHER if e & set(now["chips"])))
+        self.apply_state({**now, **{k: now[k] or v[k] for k in ("lines", "forms", "series")},
+                          "chips": now["chips"] + [w for w in v["chips"] if w not in blocked],
+                          "limits": {**v["limits"], **now["limits"]}, "reach": {**v["reach"], **now["reach"]},
+                          "angle": now["angle"] if any(now["angle"]) else v["angle"]})
 
     # --- Treffer ---
     def _limits_set(self) -> dict:

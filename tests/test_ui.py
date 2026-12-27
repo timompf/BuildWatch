@@ -699,3 +699,49 @@ def test_filters_of_older_versions_still_apply(win, qtbot):
         v = CatalogView("alt")
         qtbot.addWidget(v)
         assert {p.form for p in listed(v)} == {"ptz"} and v.chips["außen"].isChecked()
+
+
+def test_suggestion_ignores_and_keeps_saved_filters(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    saved = '{"forms": ["ptz"], "chips": ["außen", "4k"], "limits": {"min_mp": 8}, "sort": "name", "flip": true}'
+    QSettings().setValue("katalog/modellwechsel", saved)
+    v = CatalogView("modellwechsel")
+    qtbot.addWidget(v)
+    assert v.has_saved() and {p.form for p in listed(v)} == {"ptz"}
+    assert v.suggest("cam_dome")
+    assert [p.form for p in listed(v)] == ["dome"] * 56
+    assert v.sort.currentData() == "name" and v.flip.isChecked()  # Sortierung ist kein Filter
+    v.add_saved()
+    assert v.forms["dome"].isChecked() and not v.forms["ptz"].isChecked()
+    assert v.chips["außen"].isChecked() and v.limits["min_mp"].currentData() == 8
+    assert 0 < v.list.count() < 56 and {p.form for p in listed(v)} == {"dome"}
+    v.clear()
+    assert v.list.count() == 141
+    assert QSettings().value("katalog/modellwechsel") == saved
+
+
+def test_adding_saved_filters_keeps_what_is_set_now(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    QSettings().setValue("katalog/modellwechsel", '{"chips": ["außen", "ir"], "limits": {"min_mp": 8}, "angle": [90, 0], "reach": {"500": 4}}')
+    v = CatalogView("modellwechsel")
+    qtbot.addWidget(v)
+    v.suggest("cam_dome")
+    v.chips["innen"].setChecked(True)
+    v.limits["min_mp"].setCurrentIndex(1)
+    v.zones[125].setValue(3)
+    v.add_saved()
+    assert v.chips["innen"].isChecked() and not v.chips["außen"].isChecked() and v.chips["ir"].isChecked()
+    assert v.limits["min_mp"].currentData() == 4 and v.angle[0].value() == 90
+    assert v.zones[125].value() == 3 and v.zones[500].value() == 4
+
+
+def test_suggestion_for_tele_and_door_station(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    v = CatalogView("modellwechsel")
+    qtbot.addWidget(v)
+    v.sort.setCurrentIndex(1)
+    assert not v.has_saved() and not v.suggest("cam_door") and v.list.count() == 141
+    v.chips["außen"].setChecked(True)  # ohne Vorschlag wird weiter gespeichert
+    assert v.has_saved()
+    assert v.suggest("cam_tele") and v.chips["tele"].isChecked() and not any(b.isChecked() for b in v.forms.values())
+    assert listed(v) and all(p.hfov[1] <= 35 for p in listed(v))
