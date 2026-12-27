@@ -38,23 +38,26 @@ def labels(p: Project) -> dict[str, str]:
     return {d.id: f"{d.name} ({names[d.rack]})" if names.get(d.rack) else d.name for d in p.devices()}
 
 
-def _shift_ends(s: Sheet, d: Device, old, new, near: float) -> None:
+def _shift_ends(s: Sheet, d: Device, olds, new, near: float) -> None:
     """Kabel, die am Gerät enden, enden danach an der neuen Stelle. Von Hand zugeordnete weit weg bleiben liegen."""
     for c in s.cables:
         for i, id_ in ((0, c.start), (-1, c.end)):
-            if id_ == d.id and math.dist(c.points[i], old) <= near:
+            if id_ == d.id and any(math.dist(c.points[i], o) <= near for o in olds):
                 pts = list(c.points)
                 pts[i] = new
                 c.points = pts
 
 
-def put(s: Sheet, items: list[Device], rack: Device) -> list[Cable]:
-    """Geräte einbauen. Kabel mit beiden Enden in diesem Schrank entfallen im Plan und werden zurückgegeben."""
+def put(s: Sheet, items: list[Device], rack: Device, was: dict | None = None) -> list[Cable]:
+    """Geräte einbauen. Kabel mit beiden Enden in diesem Schrank entfallen im Plan und werden zurückgegeben.
+
+    `was`: Platz je Geräte-ID vor dem Ziehen, dort enden die Kabel noch.
+    """
     near = max(s.width, s.height) * 0.03
     before = {d.id for d in contents(s, rack)}
     for d in items:
         if fits(d) and d.rack != rack.id:
-            _shift_ends(s, d, (d.x, d.y), (rack.x, rack.y), near)
+            _shift_ends(s, d, [(d.x, d.y), (was or {}).get(d.id, (d.x, d.y))], (rack.x, rack.y), near)
             d.rack = rack.id
     s.settle()
     inside = {rack.id, *(d.id for d in contents(s, rack))}
@@ -71,7 +74,7 @@ def take_out(s: Sheet, items: list[Device]) -> None:
             old = d.x, d.y
             d.rack = ""
             d.x, d.y = s.free_spot(*old)
-            _shift_ends(s, d, old, (d.x, d.y), 1e-3)
+            _shift_ends(s, d, [old], (d.x, d.y), 1e-3)
 
 
 def add(p: Project, s: Sheet, rack: Device, key: str) -> Device:

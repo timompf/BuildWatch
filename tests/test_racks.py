@@ -137,6 +137,23 @@ def test_drag_onto_the_rack_and_back_with_undo(win, qtbot):  # noqa: F811
     assert win.doc.project.device(sw.id).rack == ns.id
 
 
+def test_cables_follow_a_device_dragged_from_far_away(win, qtbot):  # noqa: F811
+    s = with_plan(win)
+    ns, sw, nvr, ups, cam = fill(s)
+    sw.x, sw.y = 500, 200
+    s.cables += [Cable(name="W01", points=[(200, 200), (500, 200)], start=cam.id, end=sw.id)]
+    win.resize(700, 420)
+    QApplication.processEvents()
+    win.canvas.fit()
+    win.doc.touch()
+    win.doc.commit()
+    drag(qtbot, win, (500, 200), (801, 601))
+    assert sw.rack == ns.id and tuple(s.cables[0].points[-1]) == (800, 600)
+    win.doc.undo()
+    s = win.doc.sheet
+    assert not s.devices[1].rack and tuple(s.cables[0].points[-1]) == (500, 200)
+
+
 def test_moving_the_rack_takes_everything_along(win):  # noqa: F811
     s = with_plan(win)
     s.floors.append(Floor(name="Keller", id="k"))
