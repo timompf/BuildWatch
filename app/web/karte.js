@@ -3,8 +3,9 @@ import D from "./daten.js";
 import * as geo from "./geo.js";
 import { neuerPlan, neuesHindernis } from "./model.js";
 import { massstab, meter } from "./render.js";
-import { $, h, icon, knopf, netz, alsBild, frage } from "./teile.js";
+import { $, h, icon, knopf, netz, alsBild, frage, ortungAn } from "./teile.js";
 
+const LUFT = 15, MAL = 2; // gröbste Stufe, die alle Landesdienste zeigen; so oft wird ein Kartenbild erneut geholt
 let letzte = 0;
 const warte = ms => new Promise(j => setTimeout(j, ms));
 
@@ -12,14 +13,15 @@ const warte = ms => new Promise(j => setTimeout(j, ms));
 export function karte(anschrift) {
   return new Promise(fertig => {
     const wurzel = $("#karte"), cv = h("canvas", { "aria-label": "Karte" }), c = cv.getContext("2d");
-    let quelle = D.karten[0], [cx, cy] = geo.hin(51.2, 10.4), k = 3000, w = 1, hh = 1, dpr = 1, land = "", ort = "", bild = 0, weg = false, grund = "";
-    const kacheln = new Map(), offen = new Map(), fehler = new Set(), finger = new Map();
+    let quelle = D.karten[0], [cx, cy] = geo.hin(51.2, 10.4), k = 3000, w = 1, hh = 1, dpr = 1, ort = "", genau = null, bild = 0, weg = false, grund = "";
+    const kacheln = new Map(), offen = new Map(), fehler = new Map(), finger = new Map();
 
     const suche = h("input", { type: "search", placeholder: "Adresse suchen", "aria-label": "Adresse", value: anschrift ?? "", enterKeyHint: "search" });
     const treffer = h("div", { className: "treffer", hidden: true }), info = h("p", { className: "leise", role: "status" }), herkunft = h("div", { className: "quelle" });
     const nehmen = h("button", { type: "button", className: "haupt", onclick: uebernehmen }, "Ausschnitt übernehmen");
-    const alsKarte = h("button", { type: "button", onclick: () => setze(D.karten[0]) }, "Karte"), alsLuft = h("button", { type: "button", onclick: () => luftbild() }, "Luftbild");
-    const flaeche = h("div", { className: "flaeche" }, cv, herkunft, treffer);
+    const alsKarte = h("button", { type: "button", onclick: () => setze(D.karten[0]) }, "Karte"), alsLuft = h("button", { type: "button", onclick: luftbild }, "Luftbild");
+    const orten = knopf("standort", "Mein Standort", standort, { className: "icon orten" });
+    const flaeche = h("div", { className: "flaeche" }, cv, herkunft, orten, treffer);
     wurzel.replaceChildren(
       h("div", { className: "leiste" }, knopf("zurueck", "Zurück", () => schluss(null)), h("form", { onsubmit: e => { e.preventDefault(); suche.blur(); finden(); } }, suche), knopf("suche", "Suchen", () => { suche.blur(); finden(); })),
       flaeche, h("footer", {}, info, h("div", { className: "zwei" }, alsKarte, alsLuft), nehmen));
@@ -32,16 +34,19 @@ export function karte(anschrift) {
     });
     groesse.observe(flaeche);
 
-    function schluss(e) { weg = true; groesse.disconnect(); for (const a of offen.values()) a.abort(); for (const b of kacheln.values()) b.close(); wurzel.hidden = true; wurzel.replaceChildren(); fertig(e); }
+    const sicht = () => { if (document.hidden) ruhe(); else if (ich || folgt) suchen(); };
+    document.addEventListener("visibilitychange", sicht);
+
+    function schluss(e) { weg = true; ruhe(); document.removeEventListener("visibilitychange", sicht); groesse.disconnect(); for (const a of offen.values()) a.abort(); for (const b of kacheln.values()) b.close(); wurzel.hidden = true; wurzel.replaceChildren(); fertig(e); }
     const mitte = () => geo.her(cx, cy), boden = () => geo.boden(mitte()[0], k);
-    const stufe = () => Math.max(3, Math.min(quelle.zoom, Math.ceil(Math.log2(geo.WELT / geo.kachelPx(quelle) / (k / Math.min(dpr, 2))) - .35)));
+    const stufe = () => Math.max(quelle.wms ? LUFT : 3, Math.min(quelle.zoom, Math.ceil(Math.log2(geo.WELT / geo.kachelPx(quelle) / (k / Math.min(dpr, 2))) - .35)));
 
     function* sichtbar(z) {
       const g = geo.WELT / 2 ** z, n = 2 ** z, x0 = cx - w / 2 * k + geo.WELT / 2, y0 = geo.WELT / 2 - cy - hh / 2 * k;
       for (let y = Math.max(0, Math.floor(y0 / g)); y <= Math.min(n - 1, Math.floor((y0 + hh * k) / g)); y++)
         for (let x = Math.max(0, Math.floor(x0 / g)); x <= Math.min(n - 1, Math.floor((x0 + w * k) / g)); x++) yield [z, x, y];
     }
-    function malen() { if (!bild && !weg) bild = requestAnimationFrame(() => { bild = 0; if (!weg) { zeichne(); laden(); } }); }
+    function malen() { if (!bild && !weg) bild = requestAnimationFrame(() => { bild = 0; if (!weg) { passend(); zeichne(); laden(); } }); }
 
     /** Kacheln in eine Fläche mit `f` Bildpunkten je Bildschirmpunkt zeichnen. */
     function kachelnAuf(x, f, z) {
@@ -61,19 +66,27 @@ export function karte(anschrift) {
       c.fillStyle = "#DDE4E8"; c.fillRect(0, 0, cv.width, cv.height);
       kachelnAuf(c, dpr, stufe());
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (ich) {
+        const x = w / 2 + (ich.x - cx) / k, y = hh / 2 - (ich.y - cy) / k, r = ich.radius / k;
+        const kreis = (r, farbe) => { c.fillStyle = farbe; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+        if (r > 10) { kreis(r, "rgba(31,111,178,.16)"); c.strokeStyle = "rgba(31,111,178,.7)"; c.lineWidth = 1.5; c.stroke(); }
+        kreis(10, "#fff"); kreis(7, "#1F6FB2");
+      }
       const [l, t] = massstab(120, boden());
       c.fillStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.roundRect(8, hh - 40, l + 20, 32, 5); c.fill();
       c.fillStyle = "#1A2A37"; c.fillRect(18, hh - 17, l, 3); c.font = "500 13px Barlow"; c.fillText(t, 18, hh - 22);
       herkunft.textContent = quelle.quelle;
       const nah = boden() <= 1;
       nehmen.disabled = !nah;
-      const luecke = [...sichtbar(stufe())].some(t => fehler.has(t.join("/")));
-      if (!info.dataset.fest) info.textContent = luecke ? `Kartenbilder fehlen. ${grund}` : !kacheln.size ? "Karte wird geladen …" : nah ? `Ausschnitt ${Math.round(w * boden())} × ${meter(hh * boden(), 0)}` : "Näher heranzoomen, um den Ausschnitt zu übernehmen";
+      const luecke = [...sichtbar(stufe())].some(t => fehler.get(t.join("/")) > MAL);
+      if (!info.dataset.fest) info.textContent = luecke ? `${quelle.wms ? quelle.name : "Karte"} unvollständig. ${grund}` : !kacheln.size ? "Karte wird geladen …" : nah ? `Ausschnitt ${Math.round(w * boden())} × ${meter(hh * boden(), 0)}` : quelle.wms && k >= weit() ? "Weiter heraus geht es nur mit „Karte“" : "Näher heranzoomen, um den Ausschnitt zu übernehmen";
+      orten.classList.toggle("an", folgt); orten.ariaPressed = String(folgt);
       alsKarte.classList.toggle("an", !quelle.wms); alsLuft.classList.toggle("an", quelle.wms);
       alsKarte.ariaPressed = String(!quelle.wms); alsLuft.ariaPressed = String(quelle.wms);
     }
-    const sag = (t, fest = true) => { info.textContent = t; if (fest) { info.dataset.fest = 1; setTimeout(() => { delete info.dataset.fest; malen(); }, 5000); } };
+    const sag = (t, fest = true) => { info.textContent = t; if (fest) { info.dataset.fest = 1; setTimeout(() => { delete info.dataset.fest; malen(); }, Math.max(5000, t.length * 90)); } };
 
+    const wartet = new Set();
     let pause = 0;
     function laden() { clearTimeout(pause); pause = setTimeout(holen, 90); }
     function holen() { // nur sichtbare Kacheln, so verlangen es die Betreiber
@@ -82,11 +95,11 @@ export function karte(anschrift) {
       for (const [n, a] of offen) if (!will.has(n)) { a.abort(); offen.delete(n); }
       for (const n of will) {
         if (offen.size >= 6) break;
-        if (kacheln.has(n) || offen.has(n) || fehler.has(n)) continue;
+        if (kacheln.has(n) || offen.has(n) || fehler.get(n) > MAL || wartet.has(n)) continue;
         const a = new AbortController(), [z, x, y] = n.split("/").map(Number), q = quelle;
         offen.set(n, a);
         netz(geo.kachelUrl(q, x, y, z), a.signal).then(r => r.blob()).then(b => createImageBitmap(b)).then(b => { if (q === quelle && !weg) kacheln.set(n, b); else b.close(); })
-          .catch(e => { if (e.name !== "AbortError" && q === quelle) { fehler.add(n); grund = e instanceof DOMException ? "Hier liefert der Dienst kein Bild." : e.message; } })
+          .catch(e => { if (e.name !== "AbortError" && q === quelle) { fehler.set(n, (fehler.get(n) ?? 0) + 1); wartet.add(n); setTimeout(() => { wartet.delete(n); malen(); }, 1500); grund = e instanceof DOMException ? "Hier liefert der Dienst kein Bild." : e.message; } })
           .finally(() => { if (offen.get(n) === a) offen.delete(n); malen(); });
       }
       if (kacheln.size > 240) for (const [n, b] of kacheln) { if (kacheln.size <= 160) break; if (!will.has(n)) { b.close(); kacheln.delete(n); } }
@@ -101,10 +114,20 @@ export function karte(anschrift) {
       offen.clear(); kacheln.clear(); fehler.clear(); grenze(); malen();
     }
     function luftbild() {
-      const q = D.karten.find(q => q.laender.includes(land));
-      q ? setze(q) : sag("Suche erst eine Adresse. Das Luftbild kommt vom jeweiligen Bundesland.");
+      const q = amtlich();
+      if (!q) return sag("Luftbilder gibt es nur für Orte in Deutschland.");
+      if (boden() > 60) return sag("Erst den Ort heranzoomen, die Adresse suchen oder „Mein Standort“ antippen."); // sonst landet man irgendwo
+      fehler.clear(); setze(q); malen();
     }
-    const grenze = () => { k = Math.max(geo.WELT / 256 / 2 ** (quelle.zoom + 2), Math.min(k, 20000)); };
+    /** Luftbild des Landes in der Kartenmitte. Nahe der gesuchten Adresse gilt deren genaues Land. */
+    function amtlich() {
+      const land = genau && Math.hypot(genau.x - cx, genau.y - cy) < 1500 ? genau.land : geo.land(...mitte());
+      return D.karten.find(q => q.laender.includes(land));
+    }
+    /** Beim Verschieben über eine Landesgrenze den Dienst wechseln. */
+    function passend() { if (quelle.wms && !finger.size) { const q = amtlich(); if (q && q !== quelle) setze(q); } }
+    const weit = () => quelle.wms ? geo.WELT / 512 / 2 ** LUFT * 1.6 : 20000;
+    const grenze = () => { k = Math.max(geo.WELT / 256 / 2 ** (quelle.zoom + 2), Math.min(k, weit())); };
 
     // --- Suche ---
     async function finden() {
@@ -125,10 +148,45 @@ export function karte(anschrift) {
     }
     function hin(e) {
       treffer.hidden = true;
-      land = e.address?.["ISO3166-2-lvl4"] ?? ""; ort = geo.kurz(e.display_name, e.address);
+      folgt = false; ort = geo.kurz(e.display_name, e.address);
       [cx, cy] = geo.hin(+e.lat, +e.lon); k = geo.WELT / 256 / 2 ** 19;
-      if (quelle.wms && !quelle.laender.includes(land)) setze(D.karten[0]);
+      genau = e.address?.["ISO3166-2-lvl4"] ? { x: cx, y: cy, land: e.address["ISO3166-2-lvl4"] } : null;
+      if (quelle.wms && !amtlich()) setze(D.karten[0]);
       malen();
+    }
+
+    // --- Standort: nur auf Tippen, nur solange die Karte offen und sichtbar ist ---
+    let ich = null, folgt = false, uhr = 0;
+    function ruhe() { if (uhr) navigator.geolocation.clearWatch(uhr); uhr = 0; }
+    function standort() {
+      if (folgt) { folgt = false; ich = null; ruhe(); delete info.dataset.fest; return malen(); }
+      if (!navigator.geolocation) return sag("Dieses Gerät liefert keinen Standort.");
+      if (!ortungAn()) return sag("Der Standort ist am Gerät ausgeschaltet. Schalte ihn in den Schnelleinstellungen ein.");
+      treffer.hidden = true; folgt = true;
+      if (ich) { [cx, cy] = [ich.x, ich.y]; return malen(); }
+      sag("Standort wird gesucht …", false); info.dataset.fest = 1; orten.classList.add("an");
+      suchen();
+    }
+    function suchen() {
+      ruhe();
+      uhr = navigator.geolocation.watchPosition(({ coords: o }) => {
+        if (weg) return;
+        const erst = !ich, [x, y] = geo.hin(o.latitude, o.longitude);
+        ich = { x, y, radius: o.accuracy / Math.cos(geo.rad(o.latitude)) };
+        if (erst) {
+          delete info.dataset.fest;
+          k = Math.max(geo.WELT / 256 / 2 ** 19, ich.radius * 2.4 / Math.min(w, hh)); grenze();
+          genau = null; ort = "";
+          if (o.accuracy > 100) sag(`Standort nur auf ${meter(o.accuracy, 0)} genau. Im Freien wird er besser.`);
+        }
+        if (folgt) [cx, cy] = [x, y];
+        malen();
+      }, e => {
+        if (weg || (ich && e.code !== 1)) return; // kurze Aussetzer: die letzte Lage bleibt stehen
+        folgt = false; ich = null; ruhe();
+        sag(e.code === 1 ? "Der Standort ist nicht erlaubt. Erlaube ihn in den Android-Einstellungen unter Apps, BuildWatch Vor Ort, Berechtigungen." : "Kein Standort gefunden. Versuche es im Freien noch einmal.");
+        malen();
+      }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 5000 });
     }
 
     // --- Finger ---
@@ -141,12 +199,12 @@ export function karte(anschrift) {
       finger.set(e.pointerId, lage(e));
       const p = [...finger.values()], m = [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length], d = p.length > 1 ? Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) : 0;
       if (vor && vor.n === p.length) {
-        cx -= (m[0] - vor.m[0]) * k; cy += (m[1] - vor.m[1]) * k;
+        folgt = false; cx -= (m[0] - vor.m[0]) * k; cy += (m[1] - vor.m[1]) * k;
         if (d && vor.d) zoomen(vor.d / d, ...m);
       }
       vor = { m, d, n: p.length }; malen();
     };
-    cv.onpointerup = cv.onpointercancel = e => { finger.delete(e.pointerId); vor = null; };
+    cv.onpointerup = cv.onpointercancel = e => { finger.delete(e.pointerId); vor = null; malen(); };
     cv.onwheel = e => { e.preventDefault(); zoomen(Math.exp(e.deltaY / 400), ...lage(e)); };
 
     // --- Übernehmen ---
@@ -176,6 +234,6 @@ export function karte(anschrift) {
         schluss({ blatt, daten, anschrift: ort, ohne });
       } catch { sag("Der Ausschnitt lässt sich nicht speichern."); } finally { wurzel.inert = false; nehmen.disabled = false; delete info.dataset.fest; }
     }
-    if (anschrift) finden(); else suche.focus();
+    if (anschrift) finden();
   });
 }

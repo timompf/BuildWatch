@@ -17,6 +17,7 @@ const PFADE = {
   zurueck: "M15 5l-7 7 7 7", undo: "M9 7H15a5 5 0 0 1 0 10H8M9 7l3-3M9 7l3 3", redo: "M15 7H9a5 5 0 0 0 0 10h7M15 7l-3-3M15 7l-3 3",
   liste: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01", teilen: "M12 15V4M8 8l4-4 4 4M5 13v6h14v-6",
   zeiger: "M6 4l12 7-5.5 1.5L10 18z", notiz: "M5 4h14v11l-5 5H5zM14 20v-5h5M8.500 9h7M8.500 12.500h4", gebaeude: "M4 20V9l8-5 8 5v11zM10 20v-5h4v5",
+  standort: "M12 2v3M12 19v3M2 12h3M19 12h3M12 5a7 7 0 1 0 0 14a7 7 0 0 0 0-14M12 10a2 2 0 1 0 0 4a2 2 0 0 0 0-4",
   zone: "M5 7l13-2 2 11-9 4-7-5z", privat: "M5 6h14v12H5zM5 12l6-6M5 18L17 6M11 18l8-8", ganz: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   messen: "M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2", kamera: "M4 8h4l1.500-3h5L16 8h4v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7",
   hindernis: "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9", leuchte: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3",
@@ -87,6 +88,8 @@ export async function alsBild(c, guete = .92, png = false) {
 // --- Android: `Geraet` stellt app/android bereit. Im Browser wird stattdessen heruntergeladen. ---
 const G = globalThis.Geraet;
 export const amGeraet = !!G;
+/** Ist die Ortung am Gerät eingeschaltet? */
+export const ortungAn = () => G?.ortungAn ? G.ortungAn() : true;
 export async function weitergeben(blob, name, art) {
   if (!G) {
     const a = h("a", { href: URL.createObjectURL(blob), download: name });
@@ -109,6 +112,7 @@ export const eingang = () => G?.eingang() || "";
 export async function netz(url, signal) {
   let r;
   try { r = await fetch(`netz?u=${encodeURIComponent(url)}`, { signal }); } catch (e) { if (e.name === "AbortError") throw e; throw new Error("Keine Verbindung zum Kartendienst."); }
-  if (!r.ok) throw new Error(r.status === 504 ? "Keine Verbindung zum Kartendienst." : `Der Kartendienst meldet Fehler ${r.status}.`);
+  const g = r.headers.get("X-Grund"); // Art des Fehlers, so wie Android ihn nennt
+  if (!r.ok) throw new Error(r.status === 504 ? `Keine Verbindung zum Kartendienst${g ? ` (${g})` : ""}.` : `Der Kartendienst meldet Fehler ${r.status}.`);
   return r;
 }

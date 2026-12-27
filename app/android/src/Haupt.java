@@ -1,12 +1,15 @@
 package io.github.timompf.buildwatch.vorort;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Insets;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.net.http.HttpResponseCache;
 import android.os.Build;
@@ -15,6 +18,7 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.ValueCallback;
@@ -37,17 +41,19 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /** Hülle um die Oberfläche in app/web: Dateien, Kamera, Weitergeben und Kartenabruf. */
 public final class Haupt extends Activity {
     private static final String HOST = "appassets.androidplatform.net"; // von Google für App-Inhalte reserviert, geht nie ins Netz
-    private static final int WAEHLEN = 1, SICHERN = 2;
+    private static final int WAEHLEN = 1, SICHERN = 2, ORTEN = 3;
     private static final long MAX = 400L << 20;
 
     private WebView web;
     private Set<String> dienste;
     private ValueCallback<Uri[]> wahl;
+    private GeolocationPermissions.Callback ortung;
     private File foto;
     private File ausgabe; // Projektdatei, die gerade weitergegeben wird
     private volatile File eingang;
@@ -195,11 +201,24 @@ public final class Haupt extends Activity {
             if (code != 200) { c.disconnect(); return antwort(code >= 400 && code < 600 ? code : 502, "text/plain", null); }
             String art = c.getContentType();
             return antwort(200, art == null ? "application/octet-stream" : art.split(";")[0].trim(), new ByteArrayInputStream(alles(c.getInputStream())));
-        } catch (IOException e) { return antwort(504, "text/plain", null); }
+        } catch (IOException e) {
+            WebResourceResponse a = antwort(504, "text/plain", null);
+            a.setResponseHeaders(Map.of("Cache-Control", "no-store", "X-Grund", e.getClass().getSimpleName()));
+            return a;
+        }
     }
 
     // --- Dateien und Kamera ---
     private final class Fenster extends WebChromeClient {
+        @Override public void onGeolocationPermissionsShowPrompt(String seite, GeolocationPermissions.Callback cb) {
+            if (!HOST.equals(Uri.parse(seite).getHost())) { cb.invoke(seite, false, false); return; }
+            if (darfOrten()) { cb.invoke(seite, true, false); return; }
+            ortung = cb;
+            requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, ORTEN);
+        }
+
+        @Override public void onGeolocationPermissionsHidePrompt() { ortung = null; }
+
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (wahl != null) wahl.onReceiveValue(null);
             wahl = cb;
@@ -223,6 +242,17 @@ public final class Haupt extends Activity {
             }
             return true;
         }
+    }
+
+    private boolean darfOrten() { // „Ungefähr“ reicht, dann ist der Kreis in der Karte größer
+        return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override public void onRequestPermissionsResult(int was, String[] rechte, int[] antworten) {
+        super.onRequestPermissionsResult(was, rechte, antworten);
+        if (was != ORTEN || ortung == null) return;
+        ortung.invoke("https://" + HOST + "/", darfOrten(), false);
+        ortung = null;
     }
 
     @Override protected void onActivityResult(int was, int code, Intent i) {
@@ -276,6 +306,11 @@ public final class Haupt extends Activity {
             runOnUiThread(() -> {
                 try { startActivityForResult(i, SICHERN); } catch (ActivityNotFoundException e) { melde("fehler", "Auf diesem Gerät ist keine Dateiauswahl."); }
             });
+        }
+
+        @JavascriptInterface public boolean ortungAn() {
+            LocationManager m = getSystemService(LocationManager.class);
+            return m != null && m.isLocationEnabled();
         }
 
         @JavascriptInterface public String eingang() { return eingang == null ? "" : "da"; }
