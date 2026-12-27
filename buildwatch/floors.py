@@ -10,6 +10,7 @@ Ein Element kann für weitere Geschosse gelten (`also`). Seine Höhe zählt dann
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 
 from shapely.geometry import Point
@@ -173,6 +174,41 @@ def buildings_in(sheet: Sheet, z: Zone, floor: str | None = None) -> list[tuple[
         if part.area > 0.05:
             out.append((o, f"Gebäude {n}", part))
     return out
+
+
+def levels(sheet: Sheet, e) -> list[str]:
+    """Geschosse, ab deren Boden die Höhe eines Elements zählt. Gebäude der untersten Ebene stehen nur dort."""
+    on = floors_of(e)
+    return [""] if getattr(e, "kind", "") == "building" and "" in on else on
+
+
+def base(sheet: Sheet, floor: str) -> float:
+    """Fußboden eines Geschosses über Gelände."""
+    f = sheet.floor(floor)
+    return f.base if f else 0.0
+
+
+def ground_text(h: float) -> str:
+    return f"{abs(h):.2f}".replace(".", ",") + (" m über Gelände" if h > -0.005 else " m unter Gelände")
+
+
+def height_text(sheet: Sheet, d: Device) -> str:
+    """Montagehöhe mit ihrem Bezug, für Dokumente."""
+    if not sheet.floors:
+        return f"{d.height:.2f}".replace(".", ",") + " m über Boden"
+    own = "" if not sheet.floor(d.floor) else f"{d.height:.2f}".replace(".", ",") + " m über Fußboden, "
+    return own + ground_text(base(sheet, d.floor) + d.height)
+
+
+def depth(sheet: Sheet, d: Device, dist: float) -> float:
+    """Wie viel tiefer als der eigene Fußboden ein Ziel in `dist` Metern steht: jenseits von Balkon oder Dachfläche auf dem Gelände."""
+    f = sheet.floor(d.floor)
+    if not f or f.indoor or f.base <= 0 or not sheet.m_per_px:
+        return 0.0
+    ground = [_shape(o) for o in sheet.obstacles if o.kind == "area" and f.id in floors_of(o) and len(o.points) > 2]
+    b, far = math.radians(d.bearing), dist / sheet.m_per_px
+    at = Point(d.x + far * math.sin(b), d.y - far * math.cos(b))
+    return f.base if ground and not any(g.covers(at) for g in ground) else 0.0
 
 
 def in_building(sheet: Sheet, d: Device) -> bool:

@@ -58,13 +58,13 @@ def task(i, sel: list[Device]):
     f.text("Anlass", "interest", tip="Belegt das berechtigte Interesse, z. B. „zwei Einbrüche 2025“")
     f.choice("Zielstufe", "goal", [(None, "Bitte wählen")] + [(v.px_m, f"{v.name}, {_num(v.px_m)} px/m") for v in lv]
              + ([(d.goal, f"{_num(d.goal)} px/m")] if d.goal is not None and d.goal not in [v.px_m for v in lv] else []))
-    f.number("Abstand zum Ziel", "goal_dist", 0, 1000, 1, 1, "m", empty=None, tip="Entfernung, in der die Zielstufe erreicht sein muss").setSpecialValueText("offen")
+    f.number("Abstand zum Ziel", "goal_dist", 0, 1000, 1, 1, "m", empty=None, tip="Entfernung, in der die Zielstufe erreicht sein muss. Das Ziel steht auf dem Boden des Geschosses, jenseits der gezeichneten Fläche auf dem Gelände").setSpecialValueText("offen")
     box.addLayout(f)
 
     def check():
         if d.goal is None or not d.goal_dist:
             return "", True
-        px = calc.density_at(d, d.goal_dist, st.target_h)
+        px = calc.density_at(i.doc.sheet, d, d.goal_dist, st.target_h)
         ok = px >= d.goal * 0.999
         return f"Erreicht {px:.0f} px/m in {_num(d.goal_dist)} m" + ("." if ok else f", gefordert sind {_num(d.goal)}."), ok
     box.addWidget(_result(i, check))
@@ -162,10 +162,10 @@ def notes_fold(i):
 
 def lpr(i, sel):
     d = sel[0]
-    box = i._fold("Kfz-Kennzeichen", lambda: "aus" if not d.lpr else f"{calc.plate(d).px:.0f} px in {_num(d.lpr_dist)} m")
+    box = i._fold("Kfz-Kennzeichen", lambda: "aus" if not d.lpr else f"{calc.plate(i.doc.sheet, d).px:.0f} px in {_num(d.lpr_dist)} m")
     f = i._form(sel)
     f.check("Kennzeichen erfassen", "lpr")
-    f.number("Entfernung", "lpr_dist", 1, 200, 1, 1, "m", tip="Von der Kamera bis zum Kennzeichen")
+    f.number("Entfernung", "lpr_dist", 1, 200, 1, 1, "m", tip="Von der Kamera bis zum Kennzeichen, 0,50 m über der Fahrbahn")
     f.number("Seitlicher Winkel", "lpr_angle", 0, 89, 5, 0, "°", tip="Zwischen Blickrichtung und Fahrtrichtung")
     f.number("Geschwindigkeit", "lpr_speed", 1, 250, 5, 0, "km/h")
     f.choice("Bauart", "lpr_rows", [(1, "Einzeilig, 52 cm"), (2, "Zweizeilig, z. B. Motorrad")])
@@ -174,7 +174,7 @@ def lpr(i, sel):
     def check():
         if not d.lpr:
             return "Erfassung ist aus.", True
-        x = calc.plate(d)
+        x = calc.plate(i.doc.sheet, d)
         t = ("" if x.px < x.need else f"{x.px:.0f} px breit, nötig {x.need}. ") + f"Winkel {x.angle:.0f}°. Belichtung höchstens 1/{1 / x.shutter:.0f} s."
         return "\n".join([*x.problems, t]), not x.problems
     box.addWidget(_result(i, check, 4))

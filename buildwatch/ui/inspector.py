@@ -151,7 +151,9 @@ class Inspector(QScrollArea):
         name.text("Name", "name" if g else "ground", tip="" if g else "Name der Ebene, auf der die Gebäude stehen, sonst „Außen“")
         self.box.addLayout(name)
         f = self._form([g or Floor(base=0.0, indoor=False)])
-        base = f.number("Fußboden", "base", -50, 300, 0.1, 2, "m", tip="Höhe über Grund. Montage- und Zielhöhen zählen ab hier")
+        base = f.number("Fußboden", "base", -50, 300, 0.1, 2, "m", tip="Montagehöhen, Wandhöhen und die Zielhöhe auf diesem Geschoss zählen ab hier")
+        above = Slot(2)
+        f.addRow(above)
         kind = f.choice("Art", "indoor", [(True, "Innenraum"), (False, "Balkon, Terrasse, Dach" if g else "Gelände")])
         for w in (base, kind):
             w.setEnabled(g is not None)
@@ -160,6 +162,8 @@ class Inspector(QScrollArea):
         self.box.addWidget(hint)
 
         def show():
+            above.setText("Gelände ist 0,00 m. Alle Höhen auf dieser Ebene zählen ab hier." if not g else
+                          f"{floors.ground_text(g.base)}. Alle Höhen auf diesem Geschoss zählen ab seinem Fußboden.")
             if not g:
                 hint.setText("Unterste Ebene, hier stehen die Gebäude. Räume, Etagen und Balkone mit „+ Geschoss“ über dem Plan anlegen.")
                 return
@@ -194,6 +198,32 @@ class Inspector(QScrollArea):
         box.setDefaultButton(keep)
         box.exec()
         return {keep: True, drop: False}.get(box.clickedButton())
+
+    def _height_hint(self, f, sel, what="", zone=False):
+        """Unter einem Höhenfeld: ab wo der Wert gilt und was er über Gelände ergibt. Zonen gelten in der Zielhöhe."""
+        w = Slot(2)
+        f.addRow(w)
+
+        def show():
+            s = self.doc.sheet
+            on = list(dict.fromkeys(i for e in sel for i in floors.levels(s, e)))
+            h = self.doc.project.settings.target_h if zone else sel[0].height
+            lead = f"Zielhöhe {num(h, 2)} m" if zone else "Gilt"
+            tops = list(dict.fromkeys(floors.ground_text(floors.base(s, i) + h) for i in on))
+            if getattr(sel[0], "rack", ""):
+                w.setText("Im Schrank zählt die Höhe des Schranks.")
+            elif not s.floors:
+                w.setText(f"{lead} ab dem Boden des Plans.")
+            elif on == [""]:
+                w.setText(f"{lead} ab Gelände, Ebene „{s.ground}“.")
+            elif len(on) == 1:
+                same = zone or all(e.height == h for e in sel)
+                w.setText(f"{lead} ab Fußboden „{s.floor_name(on[0])}“." + (f"\n{what}{tops[0]}" if same else ""))
+            elif not zone and any(e.height != h for e in sel):
+                w.setText(f"{lead} je Element ab dem Boden seines Geschosses.")
+            else:
+                w.setText(f"{lead} je Geschoss ab dessen Boden.\n{what}" + " und ".join(tops))
+        self._refresh.append(show)
 
     def _section(self, text):
         self.box.addWidget(label(text, "section"))
@@ -251,6 +281,8 @@ class Inspector(QScrollArea):
             old = st.norm
         f.choice("Norm", "norm", [(k, v[0]) for k, v in catalog.NORMS.items()], after=norm_changed)
         f.number("Zielhöhe", "target_h", 0, 10, 0.1, 2, "m", tip="Höhe, in der eine Person erfasst werden soll, meist das Gesicht")
+        f.addRow(aim := Slot(2))
+        aim.setText("Gilt ab dem Boden des Geschosses, auf dem das Ziel steht, im Freien ab Gelände.")
         f.check("Nachtansicht", "night", tip="Sichtweite höchstens bis zur IR-Reichweite. Glas spiegelt das IR-Licht und sperrt.")
         box.addLayout(f)
         box = self._fold("Speicher und Kabel", lambda: f"{num(st.retention_days, 0 if st.retention_days % 1 == 0 else 1)} Tage, {st.cable_reserve:.0f} %")
@@ -288,6 +320,7 @@ class Inspector(QScrollArea):
         camera = same and t.coverage == "camera"
         if not camera:
             height = f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
+            self._height_hint(f, sel)
         if d.type == "sign":
             f.text("Standort", "mount", tip="z. B. „Zaun neben dem Haupttor“. Vor dem überwachten Bereich, etwa in Augenhöhe")
         self.box.addLayout(f)
@@ -406,6 +439,7 @@ class Inspector(QScrollArea):
         lo, hi = (d.zoom[3], d.zoom[2]) if d.zoom else (1, 360)
         ang = f.number("Öffnungswinkel", "hfov", lo, hi, 1, 1, "°", after=from_angle, tip="Waagerechter Bildwinkel")
         f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
+        self._height_hint(f, sel)
         f.check("Sichtbereich anzeigen", "show_area")
         self.box.addLayout(f)
 
@@ -478,6 +512,7 @@ class Inspector(QScrollArea):
         f.choice("Art", "kind", [(k, v) for k, v in catalog.OBSTACLES.items() if k != "area"])
         f.number("Höhe", "height", 0.1, 200, 0.1, 2, "m",
                  tip="Niedrige Hindernisse verdecken nur einen Teil des Bereichs dahinter")
+        self._height_hint(f, sel, "Oberkante ")
         f.check("Umriss geschlossen", "closed")
         self.box.addLayout(f)
 
@@ -493,6 +528,7 @@ class Inspector(QScrollArea):
         else:
             f.choice("Mindestens", "level", [(i, f"{v.name} ({num(v.px_m, 0 if v.px_m % 1 == 0 else 1)} px/m)") for i, v in enumerate(lv)],
                      after=lambda e: setattr(e, "need", None))
+        self._height_hint(f, sel, zone=True)
         self.box.addLayout(f)
         res = Slot(5, "")
         self.box.addWidget(res)

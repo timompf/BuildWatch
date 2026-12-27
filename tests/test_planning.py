@@ -108,17 +108,17 @@ def test_plate_shutter_matches_axis_table():
     # Axis-Whitepaper: 30 km/h bei 10° 9,7 ms, 130 km/h bei 20° 1,1 ms
     d = catalog.create("cam_tele", 0, 0)
     d.height, d.lpr_angle, d.lpr_speed = calc.PLATE_H, 10, 30
-    assert calc.plate(d).shutter == pytest.approx(0.0097, rel=.03)
+    assert calc.plate(Sheet(), d).shutter == pytest.approx(0.0097, rel=.03)
     d.lpr_angle, d.lpr_speed = 20, 130
-    assert calc.plate(d).shutter == pytest.approx(0.0011, rel=.06)
+    assert calc.plate(Sheet(), d).shutter == pytest.approx(0.0011, rel=.06)
 
 
 def test_plate_width_and_angle():
     d = catalog.create("cam_tele", 0, 0)
     d.height, d.lpr_dist = 6.0, 5.0
-    assert any("steil" in t for t in calc.plate(d).problems)
+    assert any("steil" in t for t in calc.plate(Sheet(), d).problems)
     d.height, d.lpr_dist = 2.0, 60.0
-    assert any("px breit" in t for t in calc.plate(d).problems)
+    assert any("px breit" in t for t in calc.plate(Sheet(), d).problems)
 
 
 def test_cable_joins_devices_and_assigns_the_switch():
