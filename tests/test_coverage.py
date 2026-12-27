@@ -1,7 +1,7 @@
 import math
 import pytest
-from shapely.geometry import Point
-from buildwatch import catalog, coverage as c
+from shapely.geometry import GeometryCollection, LineString, Point, box
+from buildwatch import catalog, coverage as c, products
 from buildwatch.model import Obstacle, Settings, Sheet, Zone
 
 S = Settings(norm="en")
@@ -157,3 +157,27 @@ def test_ptz_has_swivel_area_and_pir_has_sector():
     cov = c.compute(s, pir, S)
     assert sees(cov, 11) and not sees(cov, 13)
     assert c.compute(s, catalog.create("nvr", 5, 5), S) is None
+
+
+def test_multi_head_camera_with_sliver_does_not_crash():
+    """Ein hauchdünner Rest wird in GEOS zur Linie, daran scheiterte das Verrechnen der Köpfe."""
+    s = Sheet(width=1000, height=1000, m_per_px=0.02)
+    d = catalog.create("cam_multi", 491.5642772961701, 481.0093382910955)
+    products.apply(products.find("Axis P3748-PLVE"), d)
+    d.bearing, d.height = 45.53344606491694, 4
+    s.devices.append(d)
+    r, t = 496.66666666666663, 496.6666666666667
+    s.obstacles = [Obstacle(kind="building", points=[(250, 470), (r, 470), (r, t), (250, t)], height=8, closed=True),
+                   Obstacle(kind="wall", points=[(190, 750), (350, 380)], height=3),
+                   Obstacle(kind="wall", points=[(140, 210), (920, 380)], height=8),
+                   Obstacle(kind="wall", points=[(390, 30), (530, 350)], height=3)]
+    cov = c.compute(s, d, Settings(norm="iec"))
+    assert cov.visible.area > 1
+    assert all(b.geom_type in ("Polygon", "MultiPolygon") for b in (cov.visible, cov.weak, *cov.bands))
+
+
+def test_area_math_drops_lines():
+    mixed = GeometryCollection([Point(0, 0).buffer(5), LineString([(0, 0), (9, 9)])])
+    assert c.minus(c.EMPTY, c.solid(mixed)).is_empty
+    assert c.solid(mixed).area == pytest.approx(Point(0, 0).buffer(5).area)
+    assert c.common(box(0, 0, 1, 1), box(1, 0, 2, 1)).is_empty
