@@ -1,5 +1,6 @@
 """Vor-Ort-App: gleiche Stammdaten wie das Programm, Projektdateien gehen hin und zurück."""
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,11 @@ def test_stammdaten_sind_aktuell():
         sys.path.pop(0)
     for name, text in daten.files().items():
         assert (APP / "web" / name).read_text(encoding="utf-8") == text, "python app/daten.py ausführen"
+
+
+def test_versionshinweis_passt_zur_version():
+    neu = (APP / "web/neu.js").read_text(encoding="utf-8")
+    assert re.search(r'version: "([^"]+)"', neu)[1] == (APP / "VERSION").read_text().strip(), "app/web/neu.js ergänzen"
 
 
 @node
