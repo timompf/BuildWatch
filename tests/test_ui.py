@@ -745,3 +745,42 @@ def test_suggestion_for_tele_and_door_station(win, qtbot):
     assert v.has_saved()
     assert v.suggest("cam_tele") and v.chips["tele"].isChecked() and not any(b.isChecked() for b in v.forms.values())
     assert listed(v) and all(p.hfov[1] <= 35 for p in listed(v))
+
+
+def test_rough_plan_is_suggested_in_the_model_dialog(win, qtbot, monkeypatch):
+    from buildwatch.ui import window
+    QSettings().setValue("katalog/modellwechsel", '{"forms": ["ptz"], "chips": ["außen"]}')
+    with_plan(win)
+    d = win.canvas.place_device("cam_dome", 300, 300)
+    d.product = "Dome Eingang"
+    seen = []
+
+    class Dialog(window.ProductDialog):
+        def exec(self):
+            seen.append(self)
+            return True
+    monkeypatch.setattr(window, "ProductDialog", Dialog)
+    win.pick_product()
+    dlg = seen[0]
+    assert dlg.plan_note.text() == "Geplant ist „Dome-Kamera“. Gespeicherte Filter sind aus."
+    assert dlg.missing.isHidden() and not dlg.saved_btn.isHidden() and dlg.view.list.count() == 56
+    assert products.find(d.product).form == "dome"  # erstes Modell ist vorgewählt und wurde übernommen
+    dlg.saved_btn.click()
+    assert dlg.plan_note.text().endswith("Gespeicherte Filter sind dazugenommen.") and dlg.saved_btn.isHidden()
+    assert dlg.view.forms["dome"].isChecked() and dlg.view.chips["außen"].isChecked()
+    win.pick_product()  # Modell steht fest: gespeicherte Filter wie bisher
+    assert seen[1].plan_note.isHidden() and seen[1].view.forms["ptz"].isChecked()
+
+
+def test_model_dialog_for_door_station_and_empty_combination(win, qtbot):
+    from buildwatch.ui.devices import ProductDialog
+    door = ProductDialog(win, planned="cam_door")
+    qtbot.addWidget(door)
+    assert door.plan_note.text() == "Für „Türstation mit Kamera“ hat der Katalog keine Modelle."
+    assert door.saved_btn.isHidden() and door.view.list.count() == 141
+    QSettings().setValue("katalog/modellwechsel", '{"chips": ["radar"]}')
+    dome = ProductDialog(win, planned="cam_dome")
+    qtbot.addWidget(dome)
+    assert dome.ok.isEnabled()
+    dome.saved_btn.click()
+    assert dome.view.list.count() == 0 and not dome.view.none.isHidden() and not dome.ok.isEnabled()
