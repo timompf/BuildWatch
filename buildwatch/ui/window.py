@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar, QTableWidget,
                                QTableWidgetItem, QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, __version__, catalog, detect, geo, importer, notes, products, scale, store
+from .. import APP_NAME, __version__, catalog, detect, geo, importer, notes, products, racks, scale, store
 from ..docs.engine import Book
 from ..model import Note, Obstacle, Project, floors_of, new_id
 from . import details, icons, render, report, theme, zonehelp
@@ -163,6 +163,7 @@ class MainWindow(QMainWindow):
         self.doc.replaced.connect(self._sheets)
         self.doc.replaced.connect(self._sync)
         self.doc.replaced.connect(self._sheet_shown)
+        self.doc.told.connect(lambda t: self.statusBar().showMessage(t, 8000))
         self.canvas.status.connect(self.pos_label.setText)
         self.canvas.scale_drawn.connect(self.ask_length)
         self.canvas.note_placed.connect(self.edit_note)
@@ -500,16 +501,16 @@ class MainWindow(QMainWindow):
 
     def _fill_table(self):
         s = self.doc.sheet
-        devs = s.devices if s else []
+        devs = [x for d in s.devices if not d.rack for x in (d, *racks.contents(s, d))] if s else []  # Eingebautes unter seinem Schrank
         covs = self.doc.coverages()
         self.table.blockSignals(True)
         self.table.setRowCount(len(devs))
         for r, d in enumerate(devs):
             cov = covs.get(d.id)
-            for c, t in enumerate([d.name, d.product or catalog.get(d.type).label, f"{num(cov.reach)} m" if cov else ""]):
+            for c, t in enumerate(["    " * bool(d.rack) + d.name, d.product or catalog.get(d.type).label, f"{num(cov.reach)} m" if cov else ""]):
                 it = QTableWidgetItem(t)
                 it.setData(Qt.ItemDataRole.UserRole, d.id)
-                it.setToolTip(t)
+                it.setToolTip(f"{t.strip()}, im Schrank {racks.host(s, d).name}" if d.rack else t)
                 self.table.setItem(r, c, it)
         self.table.clearSelection()
         self.table.setSelectionMode(QTableWidget.SelectionMode.MultiSelection)
@@ -659,6 +660,7 @@ class MainWindow(QMainWindow):
             sel = self.doc.selected()
             if len(sel) == 1 and hasattr(sel[0], "bearing"):
                 m.addAction("Notiz …", lambda: self.edit_device_note(sel[0]))
+            self._rack_actions(m, sel)
             if len(sel) == 1 and hasattr(sel[0], "bearing") and catalog.get(sel[0].type).coverage == "camera":
                 m.addSeparator()
                 m.addAction("Axis-Modell wählen …", self.pick_product)
@@ -667,6 +669,17 @@ class MainWindow(QMainWindow):
             m.addAction("Einfügen", self.paste)
             m.addAction("Ganzen Plan zeigen", self.canvas.fit)
         m.exec(pos)
+
+    def _rack_actions(self, m, sel):
+        """Einbauen in einen Netzwerkschrank, für den Schrank selbst und für einbaubare Geräte."""
+        if not sel or not all(hasattr(d, "rack") for d in sel):
+            return
+        if len(sel) == 1 and sel[0].type == "rack":
+            details.rack_menu(self.inspector, sel[0], m.addMenu("Gerät einbauen"))
+        elif all(racks.fits(d) and not d.rack for d in sel) and (found := racks.all_racks(self.doc.sheet)):
+            sub = m.addMenu("In Schrank einbauen")
+            for r in found:
+                sub.addAction(r.name or "Netzwerkschrank", lambda r=r: self.doc.put_in_rack(sel, r))
 
     def delete(self):
         if self.doc.selection:
@@ -677,7 +690,7 @@ class MainWindow(QMainWindow):
         if isinstance(w, (QLineEdit, QPlainTextEdit)):
             w.copy()
             return
-        self._clip = copy.deepcopy(self.doc.selected())
+        self._clip = copy.deepcopy(racks.with_contents(self.doc.sheet, self.doc.selected()) if self.doc.sheet else [])
         if self._clip:
             # Kein eigenes QMimeData: PySide stürzt damit beim Beenden ab
             self._clip_text = "BuildWatch: " + ", ".join(getattr(e, "name", "") or "Element" for e in self._clip)
@@ -691,7 +704,7 @@ class MainWindow(QMainWindow):
         m = QGuiApplication.clipboard().mimeData()
         if self._clip and m.text() == self._clip_text:  # sonst wurde inzwischen etwas anderes kopiert
             if self.doc.sheet:
-                self.doc.duplicate(self._clip, 24)
+                self.doc.duplicate(self._clip, 24, racks_too=False)
         elif m.hasImage():
             self.add_image(QGuiApplication.clipboard().image(), "Zwischenablage")
         elif m.hasUrls() and any(u.isLocalFile() for u in m.urls()):
@@ -1230,6 +1243,7 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Strg+0 zeigt den ganzen Plan.
 <p><b>Kabel</b><br>Beim ersten Gerät beginnen, beim letzten enden. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu.
+<p><b>Netzwerkschrank</b><br>Switch, Rekorder, USV, Patchfeld, Monitor und Alarmzentrale lassen sich einbauen: im Plan auf den Schrank ziehen, oder am Schrank rechts „Einbauen“ und „Aus dem Plan …“. Im Plan steht dann nur der Schrank. Ein Klick auf ein Gerät in seiner Liste öffnet dessen Eigenschaften, unter „Schrank“ kommt es wieder einzeln in den Plan. Ein Kabel zum Schrank führt zum Switch darin.
 <p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.
 <p><b>Hinweisschild</b><br>Ohne Auswahl zeigt die rechte Seite „Hinweisschild“: Nutzung und Bundesland wählen, dann steht dort, ob ein Schild vorgeschrieben ist. „Übernimmt: Betreiber“ übergibt die Aufgabe im Übergabeprotokoll. Das Gerät „Hinweisschild“ markiert die Standorte im Plan.

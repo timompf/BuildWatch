@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, optics, products
+from .. import calc, catalog, coverage, floors, optics, products, racks
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import details, floorbar, theme, zonehelp
 from .devices import facts
@@ -95,7 +95,8 @@ class Inspector(QScrollArea):
         w.activated.connect(lambda _: QTimer.singleShot(0, lambda id_=w.currentData(): self.doc.move_to_floor(sel, id_)))
         f = self._form(sel)
         f.row("Geschoss", w)
-        w.setEnabled(bool(s.floors))
+        w.setEnabled(bool(s.floors) and not any(getattr(e, "rack", "") for e in sel))
+        w.setToolTip("Eingebaute Geräte folgen ihrem Schrank" if any(getattr(e, "rack", "") for e in sel) else "")
         self.box.addSpacing(8)
         self.box.addLayout(f)
         if all(hasattr(e, "also") for e in sel):
@@ -172,10 +173,27 @@ class Inspector(QScrollArea):
         self.box.addWidget(drop)
 
     def delete(self):
-        self.doc.sheet.remove(set(self.doc.selection))
+        s, ids = self.doc.sheet, set(self.doc.selection)
+        inside = [d for d in racks.with_contents(s, self.doc.selected()) if d.id not in ids]
+        if inside:
+            keep = self._ask_contents(inside)
+            if keep is None:
+                return
+            racks.take_out(s, inside) if keep else ids.update(d.id for d in inside)
+        s.remove(ids)
         self.doc.select([])
         self.doc.touch()
         self.doc.commit()
+
+    def _ask_contents(self, inside) -> bool | None:
+        """Was mit dem Inhalt eines Schranks geschieht, der gelöscht wird: behalten, mitlöschen oder abbrechen (None)."""
+        box = QMessageBox(QMessageBox.Icon.Question, "Schrank löschen", "Im Schrank stecken noch: " + ", ".join(d.name for d in inside) + ".", parent=self)
+        keep = box.addButton("Geräte in den Plan stellen", QMessageBox.ButtonRole.AcceptRole)
+        drop = box.addButton("Mitlöschen", QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton("Abbrechen", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(keep)
+        box.exec()
+        return {keep: True, drop: False}.get(box.clickedButton())
 
     def _section(self, text):
         self.box.addWidget(label(text, "section"))
@@ -269,10 +287,15 @@ class Inspector(QScrollArea):
         f.text("Produkt", "product", tip="Hersteller und Modell")
         camera = same and t.coverage == "camera"
         if not camera:
-            f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
+            height = f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
         if d.type == "sign":
             f.text("Standort", "mount", tip="z. B. „Zaun neben dem Haupttor“. Vor dem überwachten Bereich, etwa in Augenhöhe")
         self.box.addLayout(f)
+        if len(sel) == 1 and d.type == "rack":
+            details.rack(self, d)
+        elif all(racks.fits(e) for e in sel):
+            details.rack_choice(self, f, sel)
+            height.setEnabled(not d.rack)
         if camera:
             self._camera(sel)
         elif same and t.coverage == "sector":
@@ -525,7 +548,7 @@ class Inspector(QScrollArea):
         f = self._form(sel)
         f.text("Name", "name")
         f.choice("Art", "kind", [(k, v[0]) for k, v in catalog.CABLES.items()])
-        ends = [("", "offen")] + [(d.id, d.name) for d in self.doc.project.devices()]
+        ends = [("", "offen")] + list(racks.labels(self.doc.project).items())
         f.choice("Von", "start", ends)
         f.choice("Nach", "end", ends)
         f.text("Verlegung", "route", tip="z. B. „Kabelkanal, Brandschott Achse C“")

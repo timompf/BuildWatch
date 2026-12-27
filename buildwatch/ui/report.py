@@ -9,7 +9,7 @@ from datetime import date
 from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
-from .. import APP_NAME, __version__, calc, catalog, notes, products
+from .. import APP_NAME, __version__, calc, catalog, notes, products, racks
 from ..model import floors_of
 from . import icons, render
 from .doc import Doc
@@ -30,7 +30,7 @@ def shown_notes(doc: Doc, opt, sheet=None) -> list:
     """Notizen, deren Nummer im Plan steht."""
     if not opt.notes:
         return []
-    ids = {e.id for s in doc.project.sheets for e in (*s.notes, *(d for d in s.devices if render._shown(d, opt)))
+    ids = {e.id for s in doc.project.sheets for e in (*s.notes, *(d for d in s.devices if render._shown(racks.host(s, d), opt)))
            if sheet is None or s is sheet and (opt.floor is None or opt.floor in floors_of(e) or opt.others)}
     return [x for x in notes.items(doc.project) if x.id in ids]
 
@@ -44,7 +44,7 @@ def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
         for d in sorted(s.devices, key=lambda d: d.name):
             t = catalog.get(d.type)
             area, cam, cov = t.coverage != "none", t.coverage == "camera", covs.get(d.id)
-            rows.append([d.name, t.label, d.product, s.place(d), num(d.height, 2), num(d.bearing, 0) if area else "",
+            rows.append([d.name, t.label, d.product, s.place(d), "" if d.rack else num(d.height, 2), num(d.bearing, 0) if area else "",
                          num(d.hfov, 0) if area else "", num(cov.reach) if cov else "",
                          f"{d.res_w} × {d.res_h}" if cam else "", num(d.poe_w) if d.poe_w else "",
                          num(d.price, 2) if d.price else "", d.note.replace("\n", " ")])
@@ -53,11 +53,12 @@ def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
 
 def cable_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
     rows = []
+    names = racks.labels(doc.project)
     for s in doc.project.sheets:
         for c in s.cables:
             n = calc.cable_length(s, c, doc.project.settings.cable_reserve)
-            rows.append([c.name, catalog.CABLES.get(c.kind, (c.kind,))[0], s.place(c), num(n) if n is not None else "kein Maßstab"])
-    return ["Kabel", "Art", "Plan", "Länge mit Reserve (m)"], rows
+            rows.append([c.name, catalog.CABLES.get(c.kind, (c.kind,))[0], names.get(c.start, ""), names.get(c.end, ""), s.place(c), num(n) if n is not None else "kein Maßstab"])
+    return ["Kabel", "Art", "Von", "Nach", "Plan", "Länge mit Reserve (m)"], rows
 
 
 def _safe(v: str) -> str:
@@ -348,7 +349,7 @@ def write_pdf(doc: Doc, path: str, opt, size=QPageSize.PageSizeId.A3) -> None:
                 if y > pdf.H - 110:
                     pdf.new_page()
                     y = 24
-                y = pdf.table("Kabelliste", ch, cr, [10, 14, 12, 10], y)
+                y = pdf.table("Kabelliste", ch, cr, [10, 14, 10, 10, 12, 10], y)
             facts = summary_rows(doc)
             if y > pdf.H - 60 - 15 * len(facts):
                 pdf.new_page()

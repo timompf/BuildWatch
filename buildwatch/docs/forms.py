@@ -406,6 +406,7 @@ DOCUMENTS: tuple[Document, ...] = (
     )),
     Document("montage", "Montageliste", "Intern", internal=True, basis="Arbeitsblatt für die Montage", sections=(
         Section("m_kameras", "Kameras montieren", (F("auto.montage", "Kameras", "auto"),)),
+        Section("m_schraenke", "Schränke bestücken", (F("auto.schraenke", "Schränke", "auto"),)),
         Section("m_notizen", "Notizen", (F("auto.alle_notizen", "Notizliste", "auto"),)),
         Section("m_kabel", "Kabel verlegen", (F("auto.kabel", "Kabelliste", "auto"),)),
         Section("m_material", "Material", (F("auto.stueckliste", "Stückliste", "auto"),)),

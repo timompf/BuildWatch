@@ -14,7 +14,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath,
 from shapely.geometry import Point
 from shapely.ops import unary_union
 
-from .. import catalog, coverage, floors, notes, optics
+from .. import catalog, coverage, floors, notes, optics, racks
 from ..model import Settings, Sheet, floors_of
 from . import icons
 from .theme import CABLE_COLORS, MARK, OBSTACLE_COLORS, font
@@ -251,7 +251,12 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
 def _notes(p, sheet: Sheet, u, opt, selection, marks):
     """Notizen liegen über allem anderen, damit kein Bezug verdeckt ist."""
     how, nr = marks
-    spots = [(d, d.x + BADGE_AT * u, d.y - BADGE_AT * u, d.note) for d in sheet.devices if d.id in nr and _shown(d, opt)]
+    spots, count = [], {}
+    for d in sheet.devices:  # Notizen am Eingebauten stehen nebeneinander am Schrank
+        h = racks.host(sheet, d)
+        if d.id in nr and _shown(h, opt):
+            n = count[h.id] = count.get(h.id, -1) + 1
+            spots.append((d, d.x + (BADGE_AT + n * (BADGE + 3)) * u, d.y - BADGE_AT * u, f"{d.name}: {d.note}" if d.rack else d.note))
     spots += [(n, n.x, n.y, n.text) for n in sheet.notes if n.numbered]
     half, low = SYMBOL * 0.6, SYMBOL * 0.62 + (17 if opt.labels else 0)
     taken = [QRectF(d.x - half * u, d.y - half * u, 2 * half * u, (half + low) * u) for d in sheet.devices if _shown(d, opt)]
@@ -312,7 +317,8 @@ def _label_point(points):
 
 
 def _shown(d, opt) -> bool:
-    return d.id not in opt.hidden_ids and (opt.other or catalog.get(d.type).group in ("video", "net"))
+    """Steht das Gerät selbst im Plan? Im Schrank eingebaute Geräte nicht."""
+    return not d.rack and d.id not in opt.hidden_ids and (opt.other or catalog.get(d.type).group in ("video", "net"))
 
 
 def _hatch(color: str, u: float) -> QBrush:

@@ -165,6 +165,7 @@ class Device(_Base):
     mac: str = ""
     firmware: str = ""
     floor: str = ""  # ID des Geschosses, leer = Außen
+    rack: str = ""  # ID des Netzwerkschranks, in dem es steckt. Ort und Geschoss kommen dann von dort
 
     @property
     def resolution(self) -> tuple[int, int]:
@@ -283,6 +284,29 @@ class Sheet(_Base):
                 e.floor = ""
             if getattr(e, "also", None):
                 e.also = [i for i in dict.fromkeys(e.also) if i != e.floor and (i == "" or i in known)]
+        self.settle()
+
+    def settle(self) -> None:
+        """Eingebaute Geräte stehen dort, wo ihr Schrank steht. Ohne Schrank kommen sie daneben in den Plan."""
+        racks = {d.id: d for d in self.devices if d.type == "rack"}
+        for d in self.devices:
+            if d.rack:
+                r = racks.get(d.rack) if d.type != "rack" else None
+                if r:
+                    d.x, d.y, d.floor = r.x, r.y, r.floor
+                else:
+                    d.rack = ""
+                    d.x, d.y = self.free_spot(d.x, d.y)
+
+    def free_spot(self, x: float, y: float) -> Point:
+        """Nächster Platz neben (x, y), an dem noch kein Gerät steht."""
+        step = max(self.width, self.height, 800) / 25
+        side = -1 if self.width and x > self.width * 0.6 else 1
+        for n in range(1, 200):
+            q = x + side * step * ((n - 1) % 5 + 1), y + step * ((n - 1) // 5)
+            if not any(abs(d.x - q[0]) < step * 0.7 and abs(d.y - q[1]) < step * 0.7 for d in self.devices if not d.rack):
+                return q
+        return x, y
 
     def elements(self):
         for name in self._parts:
@@ -313,7 +337,8 @@ class Sheet(_Base):
     def place(self, e, floor: str | None = None) -> str:
         """Plan und Geschoss eines Elements für Listen. Ohne `floor` alle Geschosse, auf denen es gilt."""
         on = floors_of(e) if floor is None else [floor]
-        return f"{self.name}, {' + '.join(map(self.floor_name, on))}" if self.floors else self.name
+        rack = next((d.name for d in self.devices if d.id == e.rack), "") if getattr(e, "rack", "") else ""
+        return (f"{self.name}, {' + '.join(map(self.floor_name, on))}" if self.floors else self.name) + (f", Schrank {rack}" if rack else "")
 
     def zone_pairs(self, results) -> list[tuple[Zone, object]]:
         """Zonen mit ihren Ergebnissen. Eine Zone für mehrere Geschosse kommt je Geschoss einmal vor."""
@@ -326,6 +351,7 @@ class Sheet(_Base):
     def remove(self, ids: set[str]) -> None:
         for name in self._parts:
             setattr(self, name, [e for e in getattr(self, name) if e.id not in ids])
+        self.settle()
 
 
 @dataclass
