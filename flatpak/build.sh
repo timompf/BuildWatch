@@ -1,6 +1,6 @@
 #!/bin/bash
 # Baut BuildWatch.flatpak. Braucht flatpak, ostree und Python 3.13 mit pip (PYTHON=...).
-# Für dwg2dxf zusätzlich gcc, make und curl.
+# Zusätzlich curl, unzip und zstd, für dwg2dxf gcc und make.
 # Die Laufzeit org.freedesktop.Platform//25.08 muss zum Bauen nicht installiert sein.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(dirname "$here")
@@ -12,6 +12,7 @@ rm -rf "$b"; mkdir -p "$lib" "$t/files/bin" "$share"
   --target "$lib" -r "$here/requirements.txt"
 rm -rf "$lib/bin"
 "$py" "$here/prune.py" "$lib/PySide6"
+"$here/krb5.sh" "$lib/PySide6/Qt/lib" "$share/licenses"
 cp -r "$root/buildwatch" "$lib/"
 find "$lib" -name __pycache__ -prune -exec rm -rf {} +
 # ostree setzt alle Zeitstempel zurück, daher Bytecode ohne Zeitprüfung
