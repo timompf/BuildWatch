@@ -9,6 +9,8 @@ async function bis(was, fn, ms = 60000) {
   let letzte;
   for (const ende = Date.now() + ms; Date.now() < ende; await warte(500)) { try { letzte = await fn(); if (letzte) return letzte; } catch (e) { letzte = e.message; } }
   bild("fehler");
+  if (ws) console.log("Seite: " + await js("document.body.innerText.slice(0, 600)").catch(e => e.message));
+  console.log(sh("logcat -d -t 3000 | grep -E 'UriGrants|AndroidRuntime|chromium|vorort' | tail -25"));
   console.log(`::error::Nicht erreicht: ${was}. Zuletzt: ${String(letzte).slice(0, 300)}. Vorn: ${vorn()}`);
   process.exit(1);
 }
@@ -65,7 +67,8 @@ sag(`Kartenkachel: Status ${k1[0]}, ${k1[1]} Bytes. Fremder Dienst gesperrt`);
 adb("push", "pruefung/probe.zip", "/sdcard/Download/probe.zip");
 sh("content call --uri content://media --method scan_volume --arg external_primary");
 const id = await bis("Datei im Medienspeicher", () => /_id=(\d+)/.exec(sh(`content query --uri content://media/external/file --projection _id --where "_display_name='probe.zip'"`))?.[1]);
-sh(`am start -W -a android.intent.action.VIEW -d content://media/external/file/${id} -t application/zip --grant-read-uri-permission -n ${APP}/.Haupt`);
+// Als Nutzer „shell“: Freigaben von root lehnt Android ab
+sh(`su shell am start -W -a android.intent.action.VIEW -d content://media/external/file/${id} -t application/zip --grant-read-uri-permission -n ${APP}/.Haupt`);
 await bis("Projekt geöffnet", () => js(`document.querySelector(".titel strong")?.textContent === "Probe"`));
 sag("Projektdatei aus einer anderen App geöffnet");
 
