@@ -8,3 +8,7 @@ build-win/
 .cache-win/
 .libredwg-win/
 *.msi
+windows/probe.dwg
+pruef-lib/
+pruef-qt/
+pruefung/

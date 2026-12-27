@@ -32,6 +32,8 @@ foreach ($f in $exe, "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Bui
     if (-not (Test-Path $f)) { $bad += "fehlt: $f" }
 }
 
+Write-Host "== Inhalt"
+Py "summe" @("windows\pruefen.py", "summe", "`"$dir`"") 60
 Write-Host "== Bausteine, Karte, DWG"
 Py "bausteine" @("windows\pruefen.py", "bausteine", "pruefung") 180
 Write-Host "== Tests mit dem installierten Programm"

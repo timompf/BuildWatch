@@ -1,17 +1,18 @@
-"""Prüfungen im installierten Windows-Programm: BuildWatch.exe --python windows\\pruefen.py bausteine|tests"""
+"""Prüfungen im installierten Windows-Programm: BuildWatch.exe --python windows\\pruefen.py bausteine|tests|summe"""
+import hashlib
 import importlib
+import os
 import pkgutil
 import sys
 import time
 from pathlib import Path
 
-import buildwatch
-
 here = Path(__file__).resolve().parent
-assert Path(buildwatch.__file__).is_relative_to(Path(sys.executable).parent), buildwatch.__file__
 
 
 def bausteine(out: Path):
+    import buildwatch
+    assert Path(buildwatch.__file__).is_relative_to(Path(sys.executable).parent), buildwatch.__file__
     from PySide6.QtNetwork import QSslSocket
     from PySide6.QtWidgets import QApplication
     n = 0
@@ -48,6 +49,8 @@ def bausteine(out: Path):
 
     from buildwatch.ui import mapdialog, theme
     theme.load_fonts()
+    from PySide6.QtGui import QFontInfo
+    print("Schrift:", QFontInfo(theme.font(14)).family())
     theme.apply(app)
     cls = next(c for c in vars(mapdialog).values() if isinstance(c, type) and hasattr(c, "find") and hasattr(c, "_found"))
     d = cls()
@@ -75,10 +78,28 @@ def bausteine(out: Path):
 
 def tests():
     sys.path.insert(0, str(here.parent / "pruef-lib"))
+    # QtTest gehört nicht ins Paket. Alles andere kommt weiter aus dem installierten Programm.
+    import PySide6
+    qt = here.parent / "pruef-qt" / "PySide6"
+    PySide6.__path__.append(str(qt))
+    os.add_dll_directory(str(Path(PySide6.__file__).parent))
+    os.add_dll_directory(str(qt))
     import pytest
     return pytest.main(["-q", "-p", "no:cacheprovider", str(here.parent / "tests")])
 
 
-if sys.argv[1] == "tests":
-    sys.exit(tests())
-bausteine(Path(sys.argv[2]).resolve())
+def summe(root: Path):
+    """Eine Prüfsumme je Teil: zeigt, ob zwei Bauten denselben Inhalt haben."""
+    parts = {}
+    for f in sorted(p for p in root.rglob("*") if p.is_file()):
+        rel = f.relative_to(root)
+        parts.setdefault(rel.parts[0] if rel.parts[0] != "app" else "/".join(rel.parts[:2]), hashlib.sha256()).update(
+            rel.as_posix().encode() + hashlib.sha256(f.read_bytes()).digest())
+    for k in sorted(parts):
+        print(parts[k].hexdigest()[:16], k)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "tests":
+        sys.exit(tests())
+    {"bausteine": bausteine, "summe": summe}[sys.argv[1]](Path(sys.argv[2]).resolve())

@@ -26,7 +26,7 @@ find "$t" -name __pycache__ -prune -exec rm -rf {} +
 i=$root/icons/buildwatch/linux/hicolor
 convert $(for s in 16 24 32 48 64 128 256; do echo "$i/${s}x$s/apps/buildwatch.png"; done) "$b/buildwatch.ico"
 $host-windres -I "$b" -I "$here" -DVER_COMMA="${version//./,},0" -DVER_TEXT="\\\"$version\\\"" "$here/launcher.rc" -O coff -o "$b/launcher.o"
-$host-gcc -O2 -s -Wall -municode -mwindows -static-libgcc -o "$t/BuildWatch.exe" "$here/launcher.c" "$b/launcher.o" "$t/python313.dll"
+$host-gcc -O2 -s -Wall -municode -mwindows -static-libgcc -Wl,--no-insert-timestamp -o "$t/BuildWatch.exe" "$here/launcher.c" "$b/launcher.o" "$t/python313.dll"
 wait $dwg
 mkdir "$t/dwg2dxf"
 cp "$root/.libredwg-win/dwg2dxf.exe" "$root/.libredwg-win/COPYING" "$t/dwg2dxf/"
