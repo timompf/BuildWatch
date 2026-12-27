@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, 
 
 from .. import calc, catalog, coverage, floors, layers, limits, optics, products, racks
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
-from . import datasheet, details, floorbar, theme, zonehelp
+from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
 from .doc import Doc
 from .render import num
@@ -578,7 +578,10 @@ class Inspector(QScrollArea):
     def _obstacle(self, sel):
         self.box.addWidget(label(catalog.OBSTACLES.get(sel[0].kind, "Hindernis") if len(sel) == 1 else f"{len(sel)} Hindernisse", "heading"))
         f = self._form(sel)
+        name = f.text("Name", "name", tip="Steht im Reiter „Ebenen“, bei Gebäuden auch im Plan und in den Dokumenten")
+        name.setPlaceholderText(picking.title(self.doc.sheet, sel[0]) if not sel[0].name else "")
         if any(o.kind == "area" for o in sel):
+            self.box.addLayout(f)
             self.box.addWidget(label("Freie Fläche ohne Verdeckung: auf der untersten Ebene ein Innenhof im Gebäude, sonst der Boden des Geschosses.", "muted", True))
             return
         f.choice("Art", "kind", [(k, v) for k, v in catalog.OBSTACLES.items() if k != "area"])

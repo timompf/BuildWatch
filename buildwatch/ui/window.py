@@ -12,8 +12,8 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QRunnable, QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QImage, QKeySequence, QPageSize
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                               QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar, QTableWidget,
-                               QTableWidgetItem, QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
+                               QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar,
+                               QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, notes, products, racks, scale, store
 from ..docs.engine import Book
@@ -24,6 +24,7 @@ from .devices import DevicePanel, ProductDialog
 from .doc import Doc
 from .floorbar import FloorBar
 from .inspector import Inspector, zone_text
+from .layertree import LayerTree
 from .render import num
 from .widgets import CheckMenu, Spin, button, commit_input, fixed_scroll, keep_space, label
 
@@ -281,19 +282,10 @@ class MainWindow(QMainWindow):
         self.inspector.detect_scale.connect(lambda: self.detect_scale(True))
         self.inspector.find_walls.connect(self.find_walls)
         self.inspector.pick_product.connect(self.pick_product)
-        self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["Name", "Gerät", "Reichweite"])
-        self.table.verticalHeader().hide()
-        self.table.setShowGrid(False)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self.table.verticalHeader().setDefaultSectionSize(34)
-        self.table.setColumnWidth(0, 68)
-        self.table.setColumnWidth(1, 176)
-        self.table.itemSelectionChanged.connect(self._table_select)
-        fixed_scroll(self.table)
+        self.tree = LayerTree(self.doc, self.canvas.opt)
+        self.tree.revealed.connect(self.canvas.reveal)
+        self.tree.note_opened.connect(self.edit_note)
+        self.tree.show_all.connect(self.show_all)
         self.report_view = QTextBrowser()
         fixed_scroll(self.report_view)
         self.report_view.document().setDocumentMargin(14)
@@ -304,12 +296,12 @@ class MainWindow(QMainWindow):
         self.side.tabBar().setDrawBase(False)
         self.side.tabBar().setExpanding(True)
         self.side.addTab(self.inspector, "Eigenschaften")
-        self.side.addTab(self.table, "Liste")
+        self.side.addTab(self.tree, "Ebenen")
         self.side.addTab(self.report_view, "Auswertung")
         self.side.currentChanged.connect(lambda _: self._sync())
         self.right = self._dock("Eigenschaften", self.side, Qt.DockWidgetArea.RightDockWidgetArea, theme.RIGHT_W)
         self.doc.selection_changed.connect(self._selection)
-        self.doc.floor_changed.connect(lambda: self.doc.selection or self.side.setCurrentIndex(0))
+        self.doc.floor_changed.connect(self._floor_shown)
 
     def _dock(self, title, w, area, width):
         d = QDockWidget(title, self)
@@ -367,7 +359,7 @@ class MainWindow(QMainWindow):
         self._act("Sperren oder entsperren", lambda: self._mark_selection("locked"), "Ctrl+L", menu=m)
         self._act("Alles entsperren", lambda: self.doc.sheet and self.doc.unlock_all(), "Ctrl+Shift+L", menu=m)
         self._act("Ausblenden", lambda: self._mark_selection("hidden"), "Ctrl+H", menu=m)
-        self._act("Alles einblenden", lambda: self.doc.sheet and self.doc.show_all(), "Ctrl+Shift+H", menu=m)
+        self._act("Alles einblenden", self.show_all, "Ctrl+Shift+H", menu=m)
         self._act("In den Vordergrund", lambda: self.doc.selection and self.doc.arrange(self.doc.selected(), True), "Ctrl+PgUp", menu=m)
         self._act("In den Hintergrund", lambda: self.doc.selection and self.doc.arrange(self.doc.selected(), False), "Ctrl+PgDown", menu=m)
         m = mb.addMenu("Plan")
@@ -386,11 +378,13 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         self.a_night = self._act("Nacht", self._night, "N", "night", check=True, menu=m)
         self.layers = CheckMenu("Ebenen", self)
+        self.layer_actions: list[QAction] = []
         m.addMenu(self.layers)
         for text, attr in (("Sichtbereiche", "coverage"), ("Beschriftungen", "labels"), ("Notizen", "notes"), ("Zonen", "zones"), ("Lücken in Zonen", "gaps"),
                            ("Hindernisse", "obstacles"), ("Kabel", "cables"), ("Weitere Gewerke", "other"), ("Legende", "legend")):
-            a = self._act(text, lambda on, attr=attr: (setattr(self.canvas.opt, attr, on), self.canvas.update()), check=True, menu=self.layers)
+            a = self._act(text, lambda on, attr=attr: self._layer(attr, on), check=True, menu=self.layers)
             a.setChecked(True)
+            self.layer_actions.append(a)
         self.layers.addSeparator()
         self.levels = CheckMenu("Zonen der Sichtbereiche", self)
         self.layers.addMenu(self.levels)
@@ -467,6 +461,7 @@ class MainWindow(QMainWindow):
             if getattr(a, "icon_name", None):
                 a.setIcon(icons.tool_icon(a.icon_name, t["accent_text" if getattr(a, "on_accent", False) else "text"], t["accent"], t["disabled"]))
         self.canvas.theme = t
+        self.tree.set_theme(t)
         self.canvas.update()
 
     # --- Abgleich ---
@@ -493,7 +488,7 @@ class MainWindow(QMainWindow):
             self.tabs.setTabText(self.doc.index, s.name)
         i = self.side.currentIndex()
         if i == 1:
-            self._fill_table()
+            self.tree.sync()
         elif i == 2:
             self._fill_report()
 
@@ -506,33 +501,32 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(self.doc.index)
         self.tabs.blockSignals(False)
 
-    def _fill_table(self):
-        s = self.doc.sheet
-        devs = [x for d in s.devices if not d.rack for x in (d, *racks.contents(s, d))] if s else []  # Eingebautes unter seinem Schrank
-        covs = self.doc.coverages()
-        self.table.blockSignals(True)
-        self.table.setRowCount(len(devs))
-        for r, d in enumerate(devs):
-            cov = covs.get(d.id)
-            for c, t in enumerate(["    " * bool(d.rack) + d.name, d.product or catalog.get(d.type).label, f"{num(cov.far)} m" if cov else ""]):
-                it = QTableWidgetItem(t)
-                it.setData(Qt.ItemDataRole.UserRole, d.id)
-                it.setToolTip(f"{t.strip()}, im Schrank {racks.host(s, d).name}" if d.rack else t)
-                self.table.setItem(r, c, it)
-        self.table.clearSelection()
-        self.table.setSelectionMode(QTableWidget.SelectionMode.MultiSelection)
-        for r, d in enumerate(devs):
-            if d.id in self.doc.selection:
-                self.table.selectRow(r)
-        self.table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
-        self.table.blockSignals(False)
+    def _floor_shown(self):
+        if self.side.currentWidget() is self.tree:
+            self.tree.sync()
+        elif not self.doc.selection:
+            self.show_properties()
 
-    def _table_select(self):
-        self.doc.select({i.data(Qt.ItemDataRole.UserRole) for i in self.table.selectedItems()})
+    def show_properties(self):
+        self.side.setCurrentWidget(self.inspector)
+
+    def _layer(self, attr: str, on: bool):
+        setattr(self.canvas.opt, attr, on)
+        self.canvas.update()
+        if self.side.currentWidget() is self.tree:
+            self.tree.sync()
+
+    def show_all(self):
+        """Hebt alles Ausgeblendete auf, auch die Schalter im Menü „Ebenen“."""
+        for a in self.layer_actions:
+            a.setChecked(True)
+        if self.doc.sheet:
+            self.doc.show_all()
+        self.tree.sync()
 
     def _selection(self):
-        if self.side.currentIndex() == 1:
-            self._fill_table()
+        if self.side.currentWidget() is self.tree:
+            self.tree.sync()
         elif self.doc.selection:
             self.side.setCurrentIndex(0)
 
@@ -1282,6 +1276,7 @@ class MainWindow(QMainWindow):
 
 HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“. „Filter“ grenzt nach Produktlinie, Serie, Bauform, Öffnungswinkel, Reichweite je Zone und Ausstattung ein. Die Zahl hinter jeder Auswahl nennt die Treffer, ein Klick auf „×“ über der Liste oder im Feld löst einen Filter, „Alle zurücksetzen“ leert alles auf einmal. Ein zweiter Klick auf eine Auswahl schließt sie aus, etwa alle Dome-Kameras, ein dritter hebt sie auf. Daneben wählst du, wonach sortiert wird. Alles bleibt gespeichert, links und beim Modellwechsel getrennt. Ist im Plan nur die Art gesetzt, etwa „Dome-Kamera“, schlägt die Modellwahl Modelle dieser Art vor, ohne die gespeicherten Filter. Ein Klick nimmt sie dazu, Änderungen gelten dann nur in diesem Fenster.
 <p><b>Zonen</b><br>Was Überblicken bis Begutachten bedeutet, steht unter „Hilfe“, „Zonen der Bildqualität“.
+<p><b>Ebenen</b><br>Kleine Flächen liegen über großen. Noch ein Klick auf dieselbe Stelle wählt das nächste Element darunter, Rechtsklick und „Hier auswählen“ zeigt alle. Zonen und Gebäude lassen sich in der Fläche erst verschieben, wenn sie gewählt sind, am Rand immer. Rechts im Reiter „Ebenen“ steht alles nach Geschoss und Ebene. Das Auge blendet aus, das Schloss sperrt, jeweils für ein Element, eine Ebene oder ein ganzes Geschoss. Doppelklick benennt um, Ziehen legt auf ein anderes Geschoss. Ausgeblendetes fehlt im Plan, im PDF und im Bild, zählt aber weiter in der Berechnung und steht in den Dokumenten. Kürzel: Strg+L sperrt, Strg+H blendet aus, mit Umschalt wird alles frei oder sichtbar. Bild auf und Bild ab wechselt das Geschoss.
 <p><b>Zonen der Sichtbereiche ausblenden</b><br>Ein Klick auf eine Zone in der Legende blendet sie aus oder ein. Rechtsklick blendet ab dieser Zone alles aus, was weiter weg oder näher liegt. Dasselbe steht unter „Ebenen“, „Zonen der Sichtbereiche“. PDF, Bild und Dokumente zeigen dieselbe Auswahl, die Berechnung bleibt gleich.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.

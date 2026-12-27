@@ -109,6 +109,25 @@ class Canvas(QWidget):
         self.zoomed.emit()
         self.update()
 
+    def reveal(self, id_: str) -> None:
+        """Rückt den Plan nur, wenn das Element nicht ganz im Fenster liegt."""
+        s = self.doc.sheet
+        e = s.find(id_) if s else None
+        if not e:
+            return
+        e = racks.host(s, e) if hasattr(e, "rack") else e
+        r = render.polygon(e.points if hasattr(e, "points") else [(e.x, e.y)]).boundingRect()
+        a, b = self.to_win(r.left(), r.top()), self.to_win(r.right(), r.bottom())
+        room = QRectF(self.rect()).adjusted(20, 20, -20, -20)
+        if room.contains(a) and room.contains(b):
+            return
+        big = max(r.width() * self.zoom / room.width(), r.height() * self.zoom / room.height())
+        if big > 1:
+            self.zoom = max(self.zoom / big, 0.02)
+        self.origin = QPointF(self.width() / 2 - r.center().x() * self.zoom, self.height() / 2 - r.center().y() * self.zoom)
+        self.zoomed.emit()
+        self.update()
+
     def _replaced(self) -> None:
         self.points = []
         self._drag = None

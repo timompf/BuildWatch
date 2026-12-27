@@ -114,10 +114,20 @@ class FloorBar(QWidget):
 
     def _context(self, id_, b):
         m = QMenu(self)
-        m.addAction("Eigenschaften", lambda: (self.doc.set_floor(id_), self.doc.select([])))
-        if id_:
-            m.addAction("Geschoss löschen …", lambda: remove(self, self.doc, id_))
+        actions(m, self, self.doc, id_)
         m.popup(b.mapToGlobal(b.rect().bottomLeft()))
+
+
+def actions(m: QMenu, parent, doc: Doc, id_: str) -> None:
+    """Was sich mit einem Geschoss tun lässt, für diese Leiste und den Baum der Ebenen."""
+    fs = [f.id for f in doc.sheet.floors]
+    m.addAction("Eigenschaften", lambda: (doc.set_floor(id_), doc.select([]), parent.window().show_properties()))
+    m.addSeparator()
+    m.addAction("Nach vorn", lambda: doc.move_floor(id_, -1)).setEnabled(id_ in fs[1:])
+    m.addAction("Nach hinten", lambda: doc.move_floor(id_, 1)).setEnabled(id_ in fs[:-1])
+    m.addAction("Alle nach Höhe ordnen", doc.sort_floors).setEnabled(len(fs) > 1)
+    m.addSeparator()
+    m.addAction("Geschoss löschen …", lambda: remove(parent, doc, id_)).setEnabled(id_ in fs)
 
 
 def remove(parent, doc: Doc, id_: str) -> None:

@@ -174,7 +174,7 @@ QTreeWidget::item { padding: 3px 2px; } QListWidget::item { padding: 6px 4px; bo
 QTableWidget::item { padding: 0 6px; }
 QTreeWidget::item:hover, QListWidget::item:hover { background: %(hover)s; }
 QTreeWidget::item:selected, QTableWidget::item:selected, QListWidget::item:selected { background: %(soft)s; color: %(text)s; }
-QTreeWidget::branch { background: transparent; image: none; }
+QTreeWidget::branch { background: transparent; image: none; } QTreeWidget::branch:selected { background: %(soft)s; }
 QTreeWidget::branch:has-children:closed { image: url("%(data)s/right.svg"); } QTreeWidget::branch:has-children:open { image: url("%(data)s/down.svg"); }
 QHeaderView::section { background: %(panel)s; color: %(muted)s; border: none; border-bottom: 1px solid %(line)s; padding: 7px 9px; }
 QTextBrowser { background: %(panel)s; border: none; } QTextBrowser#note { color: %(muted)s; }

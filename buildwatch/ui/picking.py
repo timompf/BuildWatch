@@ -72,8 +72,17 @@ def hits(sheet: Sheet, floor: str, opt, how: str, x: float, y: float, u: float, 
     return [real[i] for i in dict.fromkeys(e.id for e in out) if layers.is_locked(sheet, real[i]) == locked]
 
 
+def titles(sheet: Sheet) -> dict[str, str]:
+    """Namen aller Elemente für Menüs und Listen, Gebäude gezählt wie in `floors.buildings_in`."""
+    houses = {o.id: i for i, o in enumerate((o for o in sheet.obstacles if o.kind == "building"), 1)}
+    return {e.id: _title(e, houses) for e in sheet.elements()}
+
+
 def title(sheet: Sheet, e) -> str:
-    """Name für Menüs und Listen."""
+    return titles(sheet)[e.id]
+
+
+def _title(e, houses: dict[str, int]) -> str:
     if isinstance(e, Note):
         text = " ".join(e.text.split())
         return (text[:40] + "…" if len(text) > 40 else text) or ("Notiz" if e.numbered else "Text")
@@ -85,6 +94,4 @@ def title(sheet: Sheet, e) -> str:
         return "Privatbereich" if e.kind == "private" else "Zone"
     if isinstance(e, Cable):
         return "Kabel"
-    if e.kind == "building":  # gezählt wie in `floors.buildings_in`
-        return f"Gebäude {[o.id for o in sheet.obstacles if o.kind == 'building'].index(e.id) + 1}"
-    return catalog.OBSTACLES.get(e.kind, "Hindernis")
+    return f"Gebäude {houses[e.id]}" if e.kind == "building" else catalog.OBSTACLES.get(e.kind, "Hindernis")

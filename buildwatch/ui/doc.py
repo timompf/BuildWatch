@@ -144,7 +144,8 @@ class Doc(QObject):
         while title in used:
             title, n = f"{name} {n}", n + 1
         f = Floor(name=title, base=base, indoor=indoor)
-        s.floors.append(f)
+        # nach Höhe einreihen, danach gilt die Reihenfolge von Hand
+        s.floors.insert(next((i for i, g in enumerate(s.floors) if g.base > base), len(s.floors)), f)
         self.touch()
         self.commit()
         self.set_floor(f.id)
@@ -163,6 +164,19 @@ class Doc(QObject):
         self.touch()
         self.commit()
         self.floor_changed.emit()
+
+    def move_floor(self, id_: str, step: int) -> None:
+        """Geschoss in Leiste und Ausgabe um `step` Plätze verschieben."""
+        fs = self.sheet.floors
+        i = next(i for i, f in enumerate(fs) if f.id == id_)
+        fs.insert(min(max(i + step, 0), len(fs) - 1), fs.pop(i))
+        self.touch()
+        self.commit()
+
+    def sort_floors(self) -> None:
+        self.sheet.floors.sort(key=lambda f: f.base)
+        self.touch()
+        self.commit()
 
     def move_to_floor(self, items: list, id_: str) -> None:
         for e in items:
