@@ -427,7 +427,7 @@ class Canvas(QWidget):
     def mouseReleaseEvent(self, e):
         if not self._drag:
             return
-        kind, start, _ = self._drag
+        kind, start, extra = self._drag
         rack = self._target  # der Schrank, der zuletzt hervorgehoben war
         self._drag = self._target = None
         self._moving = False
@@ -442,7 +442,7 @@ class Canvas(QWidget):
                 self.doc.select(ids | (self.doc.selection if e.modifiers() else set()))
         else:
             if rack:
-                self.doc.put_in_rack(self.doc.selected(), rack)
+                self.doc.put_in_rack(self.doc.selected(), rack, {el.id: p for el, p in extra})
             self.doc.commit()
         self.update()
 

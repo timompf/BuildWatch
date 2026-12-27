@@ -190,8 +190,8 @@ class Doc(QObject):
         self.floor_changed.emit()
 
     # --- Netzwerkschrank ---
-    def put_in_rack(self, items: list, rack) -> None:
-        gone = racks.put(self.sheet, items, rack)
+    def put_in_rack(self, items: list, rack, was: dict | None = None) -> None:
+        gone = racks.put(self.sheet, items, rack, was)
         self.touch()
         self.commit()
         self.selection_changed.emit()  # Eigenschaften zeigen den neuen Ort
