@@ -223,7 +223,6 @@ class CatalogView(QWidget):
         tools = QHBoxLayout()
         tools.setSpacing(4)
         if beside:
-            outer.addWidget(self.more)
             self.more_btn.hide()
             self.more_count.hide()
             tools.addWidget(label("Sortieren nach", "muted"))
@@ -232,6 +231,8 @@ class CatalogView(QWidget):
             tools.addWidget(self.more_btn)
             tools.addSpacing(4)
         outer.addLayout(box, 1)
+        if beside:
+            outer.addWidget(self.more)
         tools.addWidget(self.sort, 1)
         tools.addWidget(self.flip)
         box.addLayout(tools)
