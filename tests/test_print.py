@@ -240,3 +240,27 @@ def test_one_existing_file_is_counted_as_one(floors3, tmp_path, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No)
     win.export_pdf()
     assert asked[0].startswith("Eine Datei")
+
+
+def test_symbols_print_smaller_than_on_screen(floors3, monkeypatch):
+    from buildwatch.ui import icons
+    win, s = floors3
+    pr = win.doc.project.prints
+    assert pr.symbols == "mittel" and render.Options().symbol == 1
+    sizes = []
+    monkeypatch.setattr(icons, "draw_device", lambda p, key, size, *a: sizes.append(size))
+    shot = report.shots(win.doc.project)[0]
+    got = {}
+    for name in plansets.SYMBOLS:
+        pr.symbols = name
+        sizes.clear()
+        report.shot_image(win.doc, shot, win.canvas.opt, pr, 1, 1, 1)
+        got[name] = max(sizes)
+    assert got["klein"] < got["mittel"] < got["gross"] == render.SYMBOL
+
+
+def test_documents_use_the_same_symbol_size(floors3, monkeypatch):
+    from buildwatch.ui import pages
+    win, s = floors3
+    win.doc.project.prints.symbols = "klein"
+    assert pages.plan_options(win.doc).symbol == plansets.SYMBOLS["klein"][1]

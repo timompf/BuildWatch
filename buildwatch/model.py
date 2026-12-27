@@ -426,7 +426,7 @@ class Variant(_Base):
 @dataclass
 class PrintSet(_Base):
     """Auswahl für die PDF-Ausgabe. Zulässige Werte stehen in plansets.py."""
-    _soft = ("pages", "paper", "orient", "ratio", "toc", "lists", "ghost", "hidden", "out")
+    _soft = ("pages", "paper", "orient", "ratio", "toc", "lists", "ghost", "hidden", "out", "symbols")
     pages: dict = field(default_factory=dict)  # "<Plan>/<Geschoss>" -> Planarten, ohne Eintrag ["all"]
     paper: str = "A3"
     orient: str = "auto"  # auto | quer | hoch
@@ -436,11 +436,12 @@ class PrintSet(_Base):
     ghost: bool = False  # andere Geschosse blass dazu
     hidden: bool = False  # Ausgeblendetes mitdrucken
     out: str = "pdf"  # pdf | pdfs | pngs
+    symbols: str = "mittel"  # Größe der Gerätesymbole, gilt auch für die Dokumente
 
     def check(self) -> None:
         from . import plansets
         for name, known, default in (("paper", plansets.PAPERS, "A3"), ("orient", plansets.ORIENTS, "auto"),
-                                     ("ratio", (0, *plansets.RATIOS), 0), ("out", plansets.OUTS, "pdf")):
+                                     ("ratio", (0, *plansets.RATIOS), 0), ("out", plansets.OUTS, "pdf"), ("symbols", plansets.SYMBOLS, "mittel")):
             if getattr(self, name) not in known:
                 setattr(self, name, default)
         self.lists = [k for k in plansets.LISTS if k in self.lists]
