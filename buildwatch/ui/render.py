@@ -202,7 +202,7 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
             x, y = _label_point(z.points)
             if z.cut or z.id in selection:
                 inside = floors.buildings_in(whole, z)
-                if r and r.cut and r.area:  # neben die Gebäude, soweit dort Platz ist
+                if inside and r and r.area:  # neben die Gebäude, soweit dort Platz ist
                     free = r.rest.difference(unary_union([part for _, _, part in inside]))
                     q = (r.rest if free.is_empty else free).representative_point()
                     x, y = q.x / mpp, q.y / mpp
