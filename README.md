@@ -11,6 +11,10 @@ flatpak run io.github.timompf.BuildWatch
 
 Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
+### Windows
+
+`BuildWatch.msi` doppelklicken (Windows 10 oder 11, 64 Bit). Eine neue Fassung ersetzt die alte. Das Paket ist nicht signiert, SmartScreen fragt daher nach.
+
 ## Ablauf
 
 1. Bild, PDF, DXF oder DWG öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
@@ -34,6 +38,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Start: `python -m buildwatch` (Pakete aus `flatpak/requirements.txt`)
 - Tests: `pytest -n4 -q` (zusätzlich `pytest-qt`, `pytest-xdist`, `pytest-timeout`)
 - Paket: `PYTHON=python3.13 flatpak/build.sh`, danach installieren und `flatpak/pruefen.sh` laufen lassen. Das prüft in der echten Laufzeit, ob alle Bibliotheken und Module laden.
+- Windows: `PYTHON=python3.13 windows/build.sh` baut unter Linux `BuildWatch.msi`, mit denselben Paketversionen. `windows/pakete.py check` prüft dabei, ob jede verlangte DLL beiliegt. Das ersetzt keinen Start unter echtem Windows.
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
 - Rekorder und Switches: `buildwatch/data/axis-technik.txt`. Zubehör: `buildwatch/data/axis-zubehoer.txt`.
 - DWG liest das eigenständige Programm `dwg2dxf` aus LibreDWG 0.13.3 (GPL-3.0-or-later). `flatpak/libredwg.sh` lädt den Quelltext und baut es.

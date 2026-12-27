@@ -4,3 +4,7 @@ build/
 .flatpak-builder/
 *.flatpak
 .libredwg/
+build-win/
+.cache-win/
+.libredwg-win/
+*.msi

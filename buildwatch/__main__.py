@@ -10,6 +10,9 @@ def main() -> int:
     from . import APP_ID, APP_NAME, __version__
     from .ui import theme
 
+    if sys.platform == "win32":  # eigenes Symbol und eigene Gruppe in der Taskleiste
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     app = QApplication(sys.argv)
     app.setOrganizationName(APP_NAME)
     app.setApplicationName(APP_NAME)

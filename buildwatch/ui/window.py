@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import copy
-import fcntl
 import json
 import os
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -57,7 +57,12 @@ def backup_lock(path: Path):
     """Sperre neben der Sicherung. Das System gibt sie auch nach einem Absturz frei."""
     f = open(path.with_suffix(".lock"), "w")
     try:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if sys.platform == "win32":
+            import msvcrt
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return f
     except OSError:
         f.close()
@@ -999,6 +1004,7 @@ class MainWindow(QMainWindow):
                     store.save(p, self.autosave_path)
                 if do in ("restore", "delete"):
                     f.unlink()
+                    lock.close()  # Windows löscht keine offene Datei
                     f.with_suffix(".lock").unlink(missing_ok=True)
                 if do == "restore":
                     return

@@ -133,10 +133,15 @@ def to_array(img: QImage):
 def dwg2dxf() -> str | None:
     """LibreDWG liegt als eigenes Programm neben BuildWatch."""
     import shutil
+    import sys
+    if sys.platform == "win32":
+        exe = Path(sys.executable).parent / "dwg2dxf" / "dwg2dxf.exe"
+        return str(exe) if exe.is_file() else None
     return shutil.which("dwg2dxf")
 
 
 def load_dwg(path) -> Imported:
+    import shutil
     import subprocess
     import tempfile
     tool = dwg2dxf()
@@ -145,7 +150,10 @@ def load_dwg(path) -> Imported:
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "plan.dxf"
         try:
-            subprocess.run([tool, "-y", "-o", str(out), str(Path(path).resolve())], capture_output=True, timeout=120)
+            # Kopie mit festem Namen: Unter Windows kennt das Programm nur Zeichen der Codepage.
+            shutil.copyfile(path, Path(tmp) / "plan.dwg")
+            subprocess.run([tool, "-y", "-o", out.name, "plan.dwg"], cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
+                           timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except (subprocess.TimeoutExpired, OSError) as e:
             raise ImportFailed(f"„{Path(path).name}“ lässt sich nicht lesen. Die Zeichnung bitte als DXF oder PDF speichern.") from e
         if not out.exists() or not out.stat().st_size:  # der Rückgabewert meldet auch harmlose Warnungen
