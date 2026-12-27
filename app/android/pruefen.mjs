@@ -9,7 +9,7 @@ async function bis(was, fn, ms = 60000) {
   let letzte;
   for (const ende = Date.now() + ms; Date.now() < ende; await warte(500)) { try { letzte = await fn(); if (letzte) return letzte; } catch (e) { letzte = e.message; } }
   bild("fehler");
-  if (ws) console.log("Seite: " + await js("document.body.innerText.slice(0, 600)").catch(e => e.message));
+  if (ws) console.log("Seite: " + await js("document.body.innerText.slice(0, 600) + '\\nEreignisse: ' + (globalThis.spur ?? []).slice(-25).join(' ') + '\\nFokus: ' + document.activeElement?.tagName + document.hasFocus()").catch(e => e.message));
   console.log(sh("logcat -d -t 3000 | grep -E 'UriGrants|AndroidRuntime|chromium|vorort' | tail -25"));
   console.log(`::error::Nicht erreicht: ${was}. Zuletzt: ${String(letzte).slice(0, 300)}. Vorn: ${vorn()}`);
   process.exit(1);
@@ -73,6 +73,7 @@ await bis("Projekt geöffnet", () => js(`document.querySelector(".titel strong")
 sag("Projektdatei aus einer anderen App geöffnet");
 
 // Notiz und Zone mit dem Finger
+await js(`globalThis.spur = []; for (const t of ["pointerdown", "pointerup", "pointercancel", "mousedown", "click", "focusin", "focusout", "blur", "resize"]) addEventListener(t, e => spur.push(t + ":" + (e.target.tagName ?? "Fenster")), true)`);
 await tippe(".werkzeug button:nth-child(2)");
 await tippe(".flaeche canvas", .5, .4);
 await bis("Notizfeld", () => js(`document.activeElement?.tagName === "TEXTAREA"`));

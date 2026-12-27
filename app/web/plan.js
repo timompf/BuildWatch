@@ -520,6 +520,7 @@ function finger(cv) {
     zeichne();
   };
   cv.onpointerup = e => ende(e, true);
+  cv.onmousedown = e => e.preventDefault(); // kommt nach dem Tippen und nähme dem neuen Notizfeld die Tastatur weg
   cv.onpointercancel = e => ende(e, false);
   cv.onwheel = e => { e.preventDefault(); zoome(Math.exp(-e.deltaY / 400), ...lage(e)); massstab(); zeichne(); };
 }
