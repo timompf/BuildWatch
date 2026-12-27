@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QToolTip, QWidget
 
 from .. import calc, catalog, coverage, notes, products, racks
 from ..model import Cable, Note, Obstacle, Zone, floors_of
-from . import render
+from . import picking, render
 from .doc import Doc
 from .theme import LIGHT, MARK, font
 
@@ -61,6 +61,12 @@ class Canvas(QWidget):
         self.highlight = None  # Fundstelle eines Maßstabsvorschlags
         self._drag = None
         self._moving = False
+        self._press: list = []  # Treffer beim Drücken, solange daraus noch ein Klick werden kann
+        self._held = False  # davon war schon etwas gewählt
+        self._last: QPointF | None = None  # Stelle des letzten Klicks
+        self._was: set | None = None  # Auswahl, bevor derselbe Klick eine Ebene tiefer ging
+        self.here: list = []  # fürs Kontextmenü
+        self.here_locked: list = []
         self._target = None  # Schrank, in den das Gezogene beim Loslassen kommt
         self._fit_sheet = None
         self.setMouseTracking(True)
@@ -244,49 +250,19 @@ class Canvas(QWidget):
                 out.append(("angle", QPointF(c.x() + ax * r, c.y() + ay * r), side))
         return out
 
-    def _hit(self, pos: QPointF):
+    def hits(self, pos, locked: bool = False) -> list:
+        """Alles Greifbare unter `pos`, oberstes zuerst. `locked`: stattdessen das Gesperrte."""
         s = self.doc.sheet
-        if not s:
-            return None
-        x, y = self.to_img(pos)
-        mine = s.on_floor(self.doc.floor) if s.floors else s
+        return picking.hits(s, self.doc.floor, self.opt, self._note_mode(), *self.to_img(pos), self.u, locked) if s else []
 
-        def device(items):
-            return next((d for d in reversed(items) if render._shown(d, self.opt)
-                         and math.dist((d.x, d.y), (x, y)) <= render.SYMBOL * 0.62 * self.u), None)
-        # Von anderen Geschossen sind nur die Geräte greifbar, sonst läge das Gebäude über seinem Innenraum
-        if d := device(mine.devices) or (device(s.devices) if self.opt.others else None):
-            return d
-        s = mine
-        if self.opt.notes and self._note_mode() == notes.LISTE:
-            for n in reversed(s.notes):
-                if n.numbered and math.dist((n.x, n.y), (x, y)) <= render.BADGE * 0.7 * self.u:
-                    return n
-        for n in reversed(s.notes):
-            if self.opt.notes and self._note_mode() == notes.PLAN if n.numbered else self.opt.labels:
-                text = notes.wrapped(n.text) if n.numbered else n.text
-                if 0 <= (x - n.x) * self.zoom <= 14 + 8 * max((len(t) for t in (text or "Text").split("\n")), default=1) \
-                        and 0 <= (y - n.y) * self.zoom <= 20 * (text.count("\n") + 1):
-                    return n
-        near = 7 * self.u
-        if self.opt.cables:
-            for c in reversed(s.cables):
-                if _line_dist(c.points, x, y) <= near:
-                    return c
-        if self.opt.obstacles:
-            for o in reversed(s.obstacles):
-                ring = o.points + o.points[:1] if o.closed else o.points
-                if _line_dist(ring, x, y) <= near:
-                    return o
-            for o in reversed(s.obstacles):
-                if o.solid and len(o.points) > 2 and render.polygon(o.points).containsPoint(QPointF(x, y), Qt.FillRule.OddEvenFill) \
-                        and not any(render.polygon(h).containsPoint(QPointF(x, y), Qt.FillRule.OddEvenFill) for h in o.holes):
-                    return o
-        if self.opt.zones:
-            for z in reversed(s.zones):
-                if render.polygon(z.points).containsPoint(QPointF(x, y), Qt.FillRule.OddEvenFill):
-                    return z
-        return None
+    def _hit(self, pos):
+        return next(iter(self.hits(pos)), None)
+
+    def look(self, pos) -> None:
+        """Merkt sich für das Kontextmenü, was an dieser Stelle liegt, und wählt das oberste."""
+        self.here, self.here_locked = self.hits(pos), self.hits(pos, locked=True)
+        if self.here and not any(h.id in self.doc.selection for h in self.here):
+            self.doc.select([self.here[0].id])
 
     # --- Maus ---
     def mousePressEvent(self, e):
@@ -311,9 +287,7 @@ class Canvas(QWidget):
             elif self.tool != "select":
                 self.set_tool("select")
             else:
-                h = self._hit(pos)
-                if h and h.id not in self.doc.selection:
-                    self.doc.select([h.id])
+                self.look(pos)
                 self.context.emit(e.globalPosition().toPoint())
             return
         if e.button() != Qt.MouseButton.LeftButton:
@@ -357,19 +331,33 @@ class Canvas(QWidget):
             if (q - pos).manhattanLength() <= 13:
                 self._drag = (kind, pos, extra)
                 return
-        h = self._hit(pos)
+        found = self.hits(pos)
         multi = e.modifiers() & (Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier)
-        if not h:
+        if not found:
             if not multi:
                 self.doc.select([])
             self._drag = ("rubber", pos, None)
             return
+        top = found[0]
         if multi:
-            self.doc.select(self.doc.selection ^ {h.id})
-        elif h.id not in self.doc.selection:
-            self.doc.select([h.id])
+            self.doc.select(self.doc.selection ^ {top.id})
+        else:
+            self._press, self._held = found, any(h.id in self.doc.selection for h in found)
+            if not self._held:
+                if picking.inside(top, *self.to_img(pos), self.u):  # erst Gewähltes lässt sich in der Fläche ziehen
+                    self._drag = ("rubber", pos, None)
+                    return
+                self.doc.select([top.id])
         start = [(d, _pos_of(d)) for d in self.doc.selected()]
         self._drag = ("move", pos, start)
+
+    def _clicked(self, pos) -> None:
+        """Klick ohne Ziehen: das oberste wählen, bei Wiederholung an derselben Stelle das nächste darunter."""
+        found, again = self._press, self._held and self._last is not None and (pos - self._last).manhattanLength() <= 4
+        at = next((i for i, h in enumerate(found) if h.id in self.doc.selection), -1) if again else -1
+        self._was = set(self.doc.selection) if again else None
+        self._last = QPointF(pos)
+        self.doc.select([found[(at + 1) % len(found)].id])
 
     def mouseMoveEvent(self, e):
         pos = e.position()
@@ -384,7 +372,9 @@ class Canvas(QWidget):
                 self.update()
             elif self.doc.sheet and not self._space:
                 over = any((q - pos).manhattanLength() <= 13 for _, q, _ in self._handles())
-                self.setCursor(Qt.CursorShape.PointingHandCursor if over or self._hit(pos) else Qt.CursorShape.ArrowCursor)
+                h = self._hit(pos)
+                grip = h and (h.id in self.doc.selection or not picking.inside(h, *self.to_img(pos), self.u))
+                self.setCursor(Qt.CursorShape.PointingHandCursor if over or grip else Qt.CursorShape.ArrowCursor)
             return
         kind, start, extra = self._drag
         if kind == "pan":
@@ -429,9 +419,15 @@ class Canvas(QWidget):
             return
         kind, start, extra = self._drag
         rack = self._target  # der Schrank, der zuletzt hervorgehoben war
+        still = bool(self._press) and not self._moving and (e.position() - start).manhattanLength() < 5
         self._drag = self._target = None
         self._moving = False
-        if kind == "pan":
+        if still:
+            self._clicked(e.position())
+        self._press = []
+        if still:
+            pass
+        elif kind == "pan":
             self.setCursor(Qt.CursorShape.OpenHandCursor if self._space else
                            Qt.CursorShape.ArrowCursor if self.tool == "select" else Qt.CursorShape.CrossCursor)
         elif kind == "rubber":
@@ -451,11 +447,15 @@ class Canvas(QWidget):
             self.finish()
             return
         if self.tool == "select":
+            if self._was is not None:  # der erste Klick davon war kein Weiterschalten
+                self.doc.select(self._was)
+                self._was = None
             h = self._hit(e.position())
             if isinstance(h, Note):
                 self.note_placed.emit(h)
                 return
         self.mousePressEvent(e)
+        self._press = []
 
     def wheelEvent(self, e):
         dy = e.angleDelta().y()
@@ -747,13 +747,3 @@ def _move_to(e, start, dx, dy):
             e.holes = [[(x + dx, y + dy) for x, y in h] for h in start[1]]
     else:
         e.x, e.y = start[0] + dx, start[1] + dy
-
-
-def _line_dist(pts, x, y) -> float:
-    best = math.inf
-    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-        lx, ly = bx - ax, by - ay
-        n = lx * lx + ly * ly
-        t = min(max(((x - ax) * lx + (y - ay) * ly) / n, 0), 1) if n else 0
-        best = min(best, math.hypot(ax + t * lx - x, ay + t * ly - y))
-    return best

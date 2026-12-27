@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, notes, products, racks, scale, store
 from ..docs.engine import Book
 from ..model import Note, Obstacle, Project, floors_of, new_id
-from . import datasheet, details, icons, render, report, theme, zonehelp
+from . import datasheet, details, icons, picking, render, report, theme, zonehelp
 from .canvas import Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
@@ -653,11 +653,27 @@ class MainWindow(QMainWindow):
         self.level_menu(px).exec(pos)
 
     def _context(self, pos):
+        self.context_menu().exec(pos)
+
+    def context_menu(self) -> QMenu:
         m = QMenu(self)
+        c, s = self.canvas, self.doc.sheet
+        if len(c.here) > 1:
+            sub = m.addMenu("Hier auswählen")
+            for e in c.here:
+                sub.addAction(picking.title(s, e), lambda e=e: self.doc.select([e.id]))
+        for e in c.here_locked:
+            m.addAction(f"{picking.title(s, e)} entsperren", lambda e=e: self.doc.unlock(e))
+        if not m.isEmpty():
+            m.addSeparator()
         if self.doc.selection:
             m.addAction("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24))
             m.addAction("Löschen", self.delete)
             sel = self.doc.selected()
+            m.addSeparator()
+            m.addAction("In den Vordergrund", lambda: self.doc.arrange(sel, True))
+            m.addAction("In den Hintergrund", lambda: self.doc.arrange(sel, False))
+            m.addSeparator()
             if len(sel) == 1 and hasattr(sel[0], "bearing"):
                 m.addAction("Notiz …", lambda: self.edit_device_note(sel[0]))
             self._rack_actions(m, sel)
@@ -670,7 +686,7 @@ class MainWindow(QMainWindow):
         else:
             m.addAction("Einfügen", self.paste)
             m.addAction("Ganzen Plan zeigen", self.canvas.fit)
-        m.exec(pos)
+        return m
 
     def _rack_actions(self, m, sel):
         """Einbauen in einen Netzwerkschrank, für den Schrank selbst und für einbaubare Geräte."""

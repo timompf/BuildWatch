@@ -7,7 +7,7 @@ import json
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
-from .. import coverage, racks
+from .. import coverage, layers, racks
 from ..model import Floor, Project, Sheet, floors_of
 from .render import Background
 
@@ -189,6 +189,25 @@ class Doc(QObject):
     def set_floor_of(self, e) -> None:
         self._floors[self.sheet.id] = e.floor
         self.floor_changed.emit()
+
+    # --- Ebenen ---
+    def arrange(self, items: list, front: bool) -> None:
+        """Elemente innerhalb ihrer Ebene ganz nach oben oder unten."""
+        s = self.sheet
+        for e in items:
+            rest = [s.order.get(o.id, 0) for o in s.elements() if layers.of(o) == layers.of(e) and o.id != e.id]
+            s.order[e.id] = max(rest, default=0) + 1 if front else min(rest, default=0) - 1
+        s.prune()
+        self.touch()
+        self.commit()
+
+    def unlock(self, e) -> None:
+        """Nimmt jede Sperre weg, die dieses Element festhält: seine eigene, die der Ebene oder des Geschosses."""
+        s = self.sheet
+        gone = {e.id, *(k for f in floors_of(e) for k in (layers.key(f), layers.key(f, layers.of(e))))}
+        s.locked = [k for k in s.locked if k not in gone]
+        self.touch()
+        self.commit()
 
     # --- Netzwerkschrank ---
     def put_in_rack(self, items: list, rack, was: dict | None = None) -> None:
