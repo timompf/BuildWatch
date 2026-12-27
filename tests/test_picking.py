@@ -42,7 +42,7 @@ def test_double_click_does_not_go_deeper(yard, qtbot):
 def test_an_area_moves_only_when_selected(yard, qtbot):
     win, s = yard
     house, was = s.obstacles[0], list(s.obstacles[0].points)
-    drag(qtbot, win, (320, 320), (380, 480))
+    drag(qtbot, win, (350, 450), (410, 610))
     assert house.points == was
     click(qtbot, win, 330, 480)
     assert win.doc.selected() == [house]
