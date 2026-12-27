@@ -4,9 +4,9 @@ import math
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QLocale, QPoint, QPointF, QSettings, QStandardPaths, Qt
+from PySide6.QtCore import QLocale, QPoint, QPointF, QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QDoubleSpinBox, QMessageBox
 
 from buildwatch import catalog, geo, importer, products, store
 from buildwatch.model import Obstacle, Project, Sheet, Zone
@@ -725,3 +725,30 @@ def test_cut_buildings_from_a_zone(win, qtbot, tmp_path):
     report.write_pdf(win.doc, str(tmp_path / "a.pdf"), win.canvas.opt)
     win.doc.undo()
     assert win.doc.sheet.zones[0].cut == []
+
+
+def test_painter_is_closed_after_an_error(win, monkeypatch):
+    """Ein offener QPainter lässt Qt nach einem Rechenfehler abstürzen."""
+    ended = []
+
+    class Painter:
+        def __init__(self, widget): pass
+        def end(self): ended.append(1)
+    monkeypatch.setattr("buildwatch.ui.canvas.QPainter", Painter)
+    monkeypatch.setattr(win.canvas, "_paint", lambda p: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        win.canvas.paintEvent(None)
+    assert ended == [1]
+    monkeypatch.undo()
+
+
+def test_scale_dialog(win, qtbot):
+    s = with_plan(win, None)
+
+    def answer():
+        dlg = QApplication.activeModalWidget()
+        dlg.findChild(QDoubleSpinBox).setValue(10)
+        dlg.accept()
+    QTimer.singleShot(100, answer)
+    win.ask_length((100, 100), (600, 100))
+    assert s.m_per_px == pytest.approx(0.02)
