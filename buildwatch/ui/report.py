@@ -10,6 +10,7 @@ from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
 from .. import APP_NAME, __version__, calc, catalog, notes, products
+from ..model import floors_of
 from . import icons, render
 from .doc import Doc
 from .inspector import zone_text
@@ -30,7 +31,7 @@ def shown_notes(doc: Doc, opt, sheet=None) -> list:
     if not opt.notes:
         return []
     ids = {e.id for s in doc.project.sheets for e in (*s.notes, *(d for d in s.devices if render._shown(d, opt)))
-           if sheet is None or s is sheet and (opt.floor is None or e.floor == opt.floor or opt.others)}
+           if sheet is None or s is sheet and (opt.floor is None or opt.floor in floors_of(e) or opt.others)}
     return [x for x in notes.items(doc.project) if x.id in ids]
 
 
@@ -255,12 +256,12 @@ class Page:
             ly += 22
         if part.zones and opt.zones and ly < bottom - 50:
             section("Zonen")
-            results = {r.id: r for r in zones}
-            for z in part.zones:
-                r = results[z.id]
+            for z, r in part.zone_pairs(zones):
+                if floor is not None and r.floor != floor:
+                    continue
                 if ly > bottom - 40:
                     break
-                self.text(QRectF(lx, ly, side, 11), z.name, 8.2, weight=QFont.Weight.DemiBold)
+                self.text(QRectF(lx, ly, side, 11), f"{z.name}, {sheet.floor_name(r.floor)}" if floor is None and z.also else z.name, 8.2, weight=QFont.Weight.DemiBold)
                 used = self.text(QRectF(lx, ly + 10, side, 60), zone_text(self.doc, z, r, sheet), 7.4, MUTED if r.ok else QColor("#B3261E"))
                 ly += 14 + used
 

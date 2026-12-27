@@ -3,6 +3,7 @@
 Außen ("") steht alles auf Grundniveau. Jedes weitere Geschoss hat eigene Geräte, Hindernisse und Zonen.
 Höhen zählen dort ab dem Fußboden. Von außen wirken nur die Gebäude hinein: im Innenraum als Außenwand,
 auf Balkon und Dach als Block mit der Höhe, die über dem Fußboden übrig bleibt.
+Ein Element kann für weitere Geschosse gelten (`also`). Seine Höhe zählt dann auf jedem ab dessen Fußboden.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from dataclasses import dataclass, replace
 from shapely.geometry import Point
 from shapely.ops import nearest_points, unary_union
 
-from .model import Device, Obstacle, Sheet, Zone
+from .model import Device, Obstacle, Sheet, Zone, floors_of
 
 WALL = 1.2  # m, so weit darf ein Symbol neben der Gebäudekante sitzen
 CEILING = 1000.0  # m, Außenwände reichen im Innenraum bis zur Decke
@@ -49,8 +50,8 @@ def _cut(buildings: list[Obstacle], areas) -> list[Obstacle]:
 
 def surroundings(sheet: Sheet, floor: str) -> tuple[list[Obstacle], object]:
     """Gebäude, wie sie auf diesem Geschoss stehen, und die gezeichneten Flächen in Bildpixeln."""
-    areas = unary_union([_shape(o) for o in sheet.obstacles if o.kind == "area" and o.floor == floor and len(o.points) > 2])
-    buildings = [o for o in sheet.obstacles if o.kind == "building" and o.floor == "" and len(o.points) > 2]
+    areas = unary_union([_shape(o) for o in sheet.obstacles if o.kind == "area" and floor in floors_of(o) and len(o.points) > 2])
+    buildings = [o for o in sheet.obstacles if o.kind == "building" and "" in floors_of(o) and len(o.points) > 2]
     f = sheet.floor(floor)
     if f and f.indoor:
         return [replace(b, solid=False, closed=True, height=CEILING) for b in buildings], areas
@@ -63,7 +64,7 @@ def scene(sheet: Sheet, floor: str) -> Scene:
         return Scene(sheet)
     from shapely import affinity
     buildings, areas = surroundings(sheet, floor)
-    own = [o for o in sheet.obstacles if o.floor == floor and o.kind != "area" and (floor or o.kind != "building")]
+    own = [o for o in sheet.obstacles if floor in floors_of(o) and o.kind != "area" and (o.kind != "building" or "" not in floors_of(o))]
     clip = None
     if floor and not areas.is_empty and sheet.m_per_px:
         clip = affinity.scale(areas, sheet.m_per_px, sheet.m_per_px, origin=(0, 0))
@@ -96,13 +97,17 @@ def settle(sc: Scene, sheet: Sheet, d: Device) -> tuple[Scene, Device]:
     return sc, d
 
 
-def buildings_in(sheet: Sheet, z: Zone) -> list[tuple[Obstacle, str, object]]:
+def buildings_in(sheet: Sheet, z: Zone, floor: str | None = None) -> list[tuple[Obstacle, str, object]]:
     """Gebäude in einer Überwachungszone: Hindernis, Name im Plan und gemeinsame Fläche in m².
 
+    Ohne `floor` jedes Gebäude, das auf einem der Geschosse der Zone steht.
     Innenhöfe („Freie Fläche“ auf der Ebene der Gebäude) zählen nicht zur Grundfläche.
     """
     from .coverage import common, merge, minus, polygon
-    mpp, f = sheet.m_per_px, sheet.floor(z.floor)
+    if floor is None:
+        found = {o.id: (o, name, part) for f in floors_of(z) for o, name, part in buildings_in(sheet, z, f)}
+        return [found[o.id] for o in sheet.obstacles if o.id in found]
+    mpp, f = sheet.m_per_px, sheet.floor(floor)
     if not mpp or z.kind != "watch" or (f and f.indoor):  # im Innenraum ist das Gebäude selbst der Raum
         return []
     zone, out, n = polygon(z.points, mpp), [], 0
@@ -110,10 +115,10 @@ def buildings_in(sheet: Sheet, z: Zone) -> list[tuple[Obstacle, str, object]]:
         if o.kind != "building":
             continue
         n += 1
-        if o.floor not in ("", z.floor):
+        if not {"", floor} & set(floors_of(o)):
             continue
         shape = polygon(o.points, mpp, o.holes)
-        yards = [polygon(a.points, mpp) for a in sheet.obstacles if a.kind == "area" and a.floor == o.floor]
+        yards = [polygon(a.points, mpp) for a in sheet.obstacles if a.kind == "area" and o.floor in floors_of(a)]
         part = common(minus(shape, merge(yards)), zone)
         if part.area > 0.05:
             out.append((o, f"Gebäude {n}", part))

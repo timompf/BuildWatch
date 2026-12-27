@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette, QPen, QTextLayout, QTextOption
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QLabel, QLineEdit, QMenu,
                                QPlainTextEdit, QPushButton, QScrollBar, QSizePolicy, QSpinBox, QTabBar, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
 from . import theme
@@ -24,6 +24,27 @@ def button(text: str, slot, primary: bool = False) -> QPushButton:
     if primary:
         b.setProperty("primary", True)
     return b
+
+
+class CheckMenu(QMenu):
+    """Menü mit Haken: An- und Abwählen lässt es offen. Befehle und Auswahlen mit genau einem Wert schließen es wie üblich."""
+
+    @staticmethod
+    def stays(a) -> bool:
+        return bool(a and a.isEnabled() and (a.property("stays") or a.isCheckable() and not (a.actionGroup() and a.actionGroup().isExclusive())))
+
+    def mouseReleaseEvent(self, e):
+        a = self.actionAt(e.position().toPoint())
+        if a is self.activeAction() and self.stays(a):
+            a.trigger()
+        else:
+            super().mouseReleaseEvent(e)
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and self.stays(self.activeAction()):
+            self.activeAction().trigger()
+        else:
+            super().keyPressEvent(e)
 
 
 class Slot(QLabel):

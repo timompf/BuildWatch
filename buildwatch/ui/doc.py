@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
 from .. import coverage
-from ..model import Floor, Project, Sheet
+from ..model import Floor, Project, Sheet, floors_of
 from .render import Background
 
 
@@ -132,7 +132,7 @@ class Doc(QObject):
     def set_floor(self, id_: str) -> None:
         if self.sheet and id_ != self.floor:
             self._floors[self.sheet.id] = id_
-            self.selection = {e.id for e in self.selected() if e.floor == id_}
+            self.selection = {e.id for e in self.selected() if id_ in floors_of(e)}
             self.floor_changed.emit()
             self.selection_changed.emit()
 
@@ -150,10 +150,13 @@ class Doc(QObject):
         return f
 
     def remove_floor(self, id_: str) -> None:
-        """Geschoss mit allem, was darauf steht."""
+        """Geschoss mit allem, was nur darauf steht. Was auch für andere gilt, bleibt dort."""
         s = self.sheet
         self.set_floor("")
-        s.remove({e.id for e in s.elements() if e.floor == id_})
+        s.remove({e.id for e in s.elements() if floors_of(e) == [id_]})
+        for e in s.elements():
+            if id_ in floors_of(e):
+                e.floor, *e.also = [f for f in floors_of(e) if f != id_]
         s.floors = [f for f in s.floors if f.id != id_]
         self.touch()
         self.commit()
@@ -162,6 +165,8 @@ class Doc(QObject):
     def move_to_floor(self, items: list, id_: str) -> None:
         for e in items:
             e.floor = id_
+            if hasattr(e, "also"):
+                e.also = [f for f in e.also if f != id_]
         ids = {e.id for e in items}
         self.touch()
         self.commit()
@@ -169,11 +174,25 @@ class Doc(QObject):
         self.set_floor(id_)
         self.select(ids)
 
+    def spread(self, items: list, id_: str, on: bool) -> None:
+        """Elemente auch für das Geschoss `id_` gelten lassen oder nicht mehr."""
+        for e in items:
+            if id_ != e.floor:
+                e.also = [f for f in e.also if f != id_] + [id_] * on
+        self.touch()
+        self.commit()
+        if not any(self.floor in floors_of(e) for e in items):  # sonst wäre die Auswahl nicht mehr zu sehen
+            self.set_floor_of(items[0])
+
+    def set_floor_of(self, e) -> None:
+        self._floors[self.sheet.id] = e.floor
+        self.floor_changed.emit()
+
     # --- Auswahl ---
     def select(self, ids) -> None:
         ids = set(ids)
         if ids and self.sheet and self.sheet.floors:  # das Geschoss folgt der Auswahl
-            on = [e.floor for e in self.sheet.elements() if e.id in ids]
+            on = [f for e in self.sheet.elements() if e.id in ids for f in floors_of(e)]
             if on and self.floor not in on:
                 self._floors[self.sheet.id] = on[0]
                 self.floor_changed.emit()
@@ -252,9 +271,9 @@ class Doc(QObject):
             return {}
         st = self.project.settings
         env = (sheet.m_per_px, st.norm, st.target_h, st.night,
-               repr([(o.kind, o.points, o.height, o.closed, o.solid, o.floor) for o in sheet.obstacles]),
+               repr([(o.kind, o.points, o.height, o.closed, o.solid, floors_of(o)) for o in sheet.obstacles]),
                repr([(f.id, f.base, f.indoor) for f in sheet.floors]),
-               repr([(z.points, z.floor) for z in sheet.zones if z.kind == "private" and z.masked]),
+               repr([(z.points, floors_of(z)) for z in sheet.zones if z.kind == "private" and z.masked]),
                repr([(d.x, d.y, d.height, d.hfov, d.bearing, d.range_m, d.floor) for d in sheet.devices if d.type == "lamp"]) if st.night else "")
         old = self._cov.get(sheet.id, {})
         new = {}
@@ -281,7 +300,13 @@ class Doc(QObject):
         for e in items:
             c = copy.deepcopy(e)
             c.id = new_id()
-            c.floor = self.floor
+            if self.floor not in floors_of(c):
+                c.floor = self.floor
+                if hasattr(c, "also"):
+                    c.also = []
+            elif getattr(c, "also", None):
+                c.also = [f for f in c.also if not f or self.sheet.floor(f)]
+                c.floor = c.floor if not c.floor or self.sheet.floor(c.floor) else self.floor
             if hasattr(c, "points"):
                 c.points = [(x + shift, y + shift) for x, y in c.points]
                 if getattr(c, "holes", None):
