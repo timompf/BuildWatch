@@ -1,0 +1,110 @@
+// Bedient die App im Emulator über die Entwicklerschnittstelle des WebView
+import { execFileSync, spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+
+const APP = "io.github.timompf.buildwatch.vorort", adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 28 }), sh = c => adb("shell", c).toString().trim();
+const warte = ms => new Promise(j => setTimeout(j, ms)), sag = t => console.log(`::notice::${t}`);
+const bild = n => writeFileSync(`pruefung/${n}.png`, adb("exec-out", "screencap", "-p"));
+async function bis(was, fn, ms = 60000) {
+  let letzte;
+  for (const ende = Date.now() + ms; Date.now() < ende; await warte(500)) { try { letzte = await fn(); if (letzte) return letzte; } catch (e) { letzte = e.message; } }
+  bild("fehler");
+  console.log(`::error::Nicht erreicht: ${was}. Zuletzt: ${String(letzte).slice(0, 300)}. Vorn: ${vorn()}`);
+  process.exit(1);
+}
+const vorn = () => /topResumedActivity=.*? (\S+\/\S+)/.exec(sh("dumpsys activity activities"))?.[1] ?? "";
+
+let ws, nr = 0;
+async function verbinden() {
+  const pid = await bis("App läuft", () => sh(`pidof ${APP} || true`));
+  adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
+  const seite = await bis("Seite geladen", async () => (await (await fetch("http://127.0.0.1:9333/json")).json()).find(p => p.type === "page" && p.url.endsWith("index.html")));
+  ws = new WebSocket(seite.webSocketDebuggerUrl);
+  await new Promise((j, n) => { ws.onopen = j; ws.onerror = n; });
+}
+const js = expression => new Promise((j, n) => {
+  const id = ++nr, uhr = setTimeout(() => n(new Error("keine Antwort")), 20000);
+  ws.addEventListener("message", function l(e) {
+    const m = JSON.parse(e.data);
+    if (m.id !== id) return;
+    clearTimeout(uhr); ws.removeEventListener("message", l);
+    m.result?.exceptionDetails ? n(new Error(m.result.exceptionDetails.exception?.description)) : j(m.result?.result?.value);
+  });
+  ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true, userGesture: true } }));
+});
+/** Element antippen wie ein Finger, an seiner Stelle auf dem Bildschirm. */
+async function tippe(q, dx = .5, dy = .5) {
+  const [x, y] = await js(`(() => { const b = document.querySelector(${JSON.stringify(q)}).getBoundingClientRect(); return [(b.x + b.width * ${dx}) * devicePixelRatio, (b.y + b.height * ${dy}) * devicePixelRatio]; })()`);
+  sh(`input tap ${Math.round(x)} ${Math.round(y + oben)}`);
+  await warte(600);
+}
+let oben = 0;
+
+// Projekt mit Kamera, geschrieben mit dem Programm
+execFileSync("python", ["-c", `
+from buildwatch import store
+from buildwatch.model import Device, Project, Sheet
+png = open("icons/buildwatch/linux/hicolor/512x512/apps/buildwatch.png", "rb").read()
+store.save(Project(name="Probe", sheets=[Sheet(name="Hof", image=png, width=512, height=512, m_per_px=.05, devices=[Device(name="K01", x=60, y=60)])]), "pruefung/probe.zip")
+`]);
+sh(`am start -W -n ${APP}/.Haupt`);
+await verbinden();
+await bis("Übersicht", () => js(`document.body.innerText.includes("Noch kein Projekt")`));
+oben = +(/mFrame=\[0,(\d+)\]|statusBars.*?frame=\[0,0\]\[\d+,(\d+)\]/.exec(sh("dumpsys window InsetsController; dumpsys window | grep -m1 -E 'type=statusBars.*frame'"))?.slice(1).find(Boolean) ?? 0);
+bild("1-start");
+const [w, h, d] = await js("[innerWidth, innerHeight, devicePixelRatio]");
+sag(`App startet, ${w} × ${h} Punkte bei ${d}-facher Auflösung, Statusleiste ${oben} px, ${await js("navigator.userAgent.match(/Chrome\\/\\d+/)[0]")}`);
+
+// Karten: erlaubter Dienst ja, fremder nein
+const netz = u => js(`fetch("netz?u=" + encodeURIComponent(${JSON.stringify(u)})).then(async r => [r.status, (await r.blob()).size])`);
+const [k1, k2] = [await netz("https://tile.openstreetmap.org/17/68742/42503.png"), await netz("https://example.com/")];
+if (k2[0] !== 403) { console.log(`::error::Fremder Dienst nicht gesperrt: ${k2}`); process.exit(1); }
+sag(`Kartenkachel: Status ${k1[0]}, ${k1[1]} Bytes. Fremder Dienst gesperrt`);
+
+// Datei aus einer anderen App öffnen
+adb("push", "pruefung/probe.zip", "/sdcard/Download/probe.zip");
+sh("content call --uri content://media --method scan_volume --arg external_primary");
+const id = await bis("Datei im Medienspeicher", () => /_id=(\d+)/.exec(sh(`content query --uri content://media/external/file --projection _id --where "_display_name='probe.zip'"`))?.[1]);
+sh(`am start -W -a android.intent.action.VIEW -d content://media/external/file/${id} -t application/zip --grant-read-uri-permission -n ${APP}/.Haupt`);
+await bis("Projekt geöffnet", () => js(`document.querySelector(".titel strong")?.textContent === "Probe"`));
+sag("Projektdatei aus einer anderen App geöffnet");
+
+// Notiz und Zone mit dem Finger
+await tippe(".werkzeug button:nth-child(2)");
+await tippe(".flaeche canvas", .5, .4);
+await bis("Notizfeld", () => js(`document.activeElement?.tagName === "TEXTAREA"`));
+await warte(1500);
+bild("2-tastatur");
+sh("input text 'Vor%sOrt'");
+const frei = await js(`[innerHeight, document.querySelector(".angaben").getBoundingClientRect().bottom]`);
+sag(`Mit Tastatur: ${frei[0]} Punkte Höhe, Angaben enden bei ${Math.round(frei[1])}`);
+sh("input keyevent KEYCODE_BACK"); // schließt die Tastatur
+await warte(1000);
+await tippe(".fotos .neu");
+const kamera = await bis("Kamera geöffnet", () => { const v = vorn(); return !v.startsWith(APP) && v; }, 20000);
+sag(`Kamera öffnet: ${kamera}`);
+for (let i = 0; i < 6 && !vorn().startsWith(APP); i++) { sh("input keyevent KEYCODE_BACK"); await warte(1500); }
+await bis("Zurück aus der Kamera", () => vorn().startsWith(APP));
+await tippe(".werkzeug button:nth-child(4)");
+for (const [x, y] of [[.3, .4], [.7, .4], [.7, .6]]) await tippe(".flaeche canvas", x, y);
+await tippe(".zeichnen .haupt");
+await bis("Zone gezeichnet", () => js(`document.querySelector(".angaben h2")?.textContent === "Überwachungszone"`));
+bild("3-zone");
+sag("Notiz und Zone mit dem Finger gezeichnet");
+
+// Weitergeben
+await tippe('[aria-label="Weitergeben"]');
+sag(`Teilen öffnet: ${await bis("Teilen-Auswahl", () => { const v = vorn(); return !v.startsWith(APP) && v; }, 20000)}`);
+bild("4-teilen");
+adb("pull", `/data/data/${APP}/cache/ablage/Probe.buildwatch`, "pruefung/Probe.buildwatch");
+sh("input keyevent KEYCODE_BACK");
+await bis("Zurück aus dem Teilen", () => vorn().startsWith(APP));
+
+// Neustart: alles noch da
+sh(`am force-stop ${APP}`); sh(`am start -W -n ${APP}/.Haupt`);
+await verbinden();
+await bis("Projekt nach Neustart", () => js(`document.querySelector(".projekt")?.innerText.includes("1 Notiz")`));
+bild("5-neustart");
+sag("Nach dem Neustart ist alles noch da");
+if (/FATAL EXCEPTION/.test(spawnSync("adb", ["logcat", "-d"], { maxBuffer: 1 << 28 }).stdout.toString().split("\n").filter(l => /AndroidRuntime/.test(l)).join("\n"))) { console.log("::error::Absturz im Protokoll"); process.exit(1); }
+process.exit(0);

@@ -23,4 +23,5 @@ Karte und Adresssuche brauchen Internet, alles andere nicht. Beim Löschen der A
 
 - Im Browser ausprobieren: `python app/vorschau.py`, dann http://127.0.0.1:8765
 - Tests: `python -m pytest tests/test_app.py` (braucht Node.js)
+- Prüfung in einem Android-Emulator: `app/android/pruefen.sh`, läuft bei jedem Pull Request zur App (GitHub Actions „App“).
 - Paket: `ANDROID_HOME=… SCHLUESSEL=… SCHLUESSEL_KENNWORT=… app/android/build.sh`. Version in `app/VERSION`. Der Schlüssel gehört nicht ins Repo. Mit einem anderen Schlüssel lässt sich eine installierte App nicht aktualisieren.
