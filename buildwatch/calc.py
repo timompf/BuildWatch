@@ -167,9 +167,9 @@ def sun_hint(d: Device, sheet: Sheet) -> str:
     return "Gegenlicht möglich: " + ", ".join(when) if when else ""
 
 
-def density_at(d: Device, dist: float, target_h: float) -> float:
+def density_at(sheet: Sheet, d: Device, dist: float, target_h: float) -> float:
     """px/m in waagerechter Entfernung `dist`."""
-    return optics.density(d.res_w, d.hfov, math.hypot(dist, d.height - target_h), d.lens)
+    return optics.density(d.res_w, d.hfov, math.hypot(dist, d.height + floors.depth(sheet, d, dist) - target_h), d.lens)
 
 
 # --- Kennzeichen ---
@@ -189,10 +189,10 @@ class Plate:
     problems: list[str] = field(default_factory=list)
 
 
-def plate(d: Device) -> Plate:
+def plate(sheet: Sheet, d: Device) -> Plate:
     """Vorgaben von Axis: 130 px bei einer, 70 px bei zwei Zeilen, höchstens 30° in jede Richtung."""
     dist = max(d.lpr_dist, 0.5)
-    drop = d.height - PLATE_H
+    drop = d.height + floors.depth(sheet, d, dist) - PLATE_H
     v = math.degrees(math.atan2(abs(drop), dist))
     total = math.degrees(math.acos(min(math.cos(math.radians(v)) * math.cos(math.radians(d.lpr_angle)), 1.0)))
     width = PLATE_W2 if d.lpr_rows == 2 else PLATE_W
@@ -327,7 +327,7 @@ def check(p: Project) -> list[Issue]:
             if d.goal is None:
                 add(f"{d.name}: Zielstufe fehlt", d, True)
             elif d.goal_dist:
-                px = density_at(d, d.goal_dist, p.settings.target_h)
+                px = density_at(s, d, d.goal_dist, p.settings.target_h)
                 if px < d.goal * 0.999:
                     add(f"{d.name}: in {_num(d.goal_dist)} m nur {px:.0f} px/m, gefordert sind {_num(d.goal)} px/m", d, True)
             else:
@@ -345,7 +345,7 @@ def check(p: Project) -> list[Issue]:
             if h := sun_hint(d, s):
                 add(f"{d.name}: {h}", d)
             if d.lpr:
-                for t in plate(d).problems:
+                for t in plate(s, d).problems:
                     add(f"{d.name}: {t}", d, True)
         for c in s.cables:
             n, limit = cable_length(s, c, p.settings.cable_reserve), catalog.CABLES.get(c.kind, ("", 0))[1]

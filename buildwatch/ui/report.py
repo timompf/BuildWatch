@@ -9,7 +9,7 @@ from datetime import date
 from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
-from .. import APP_NAME, __version__, calc, catalog, notes, products
+from .. import APP_NAME, __version__, calc, catalog, floors, notes, products
 from ..model import floors_of
 from . import icons, render
 from .doc import Doc
@@ -36,7 +36,7 @@ def shown_notes(doc: Doc, opt, sheet=None) -> list:
 
 
 def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
-    head = ["Kennzeichen", "Gerät", "Produkt", "Plan", "Höhe (m)", "Ausrichtung (°)", "Winkel (°)", "Reichweite (m)",
+    head = ["Kennzeichen", "Gerät", "Produkt", "Plan", "Höhe ab Boden (m)", "Über Gelände (m)", "Ausrichtung (°)", "Winkel (°)", "Reichweite (m)",
             "Auflösung", "PoE (W)", "Preis (€)", "Notiz"]
     rows = []
     for s in doc.project.sheets:
@@ -44,8 +44,8 @@ def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
         for d in sorted(s.devices, key=lambda d: d.name):
             t = catalog.get(d.type)
             area, cam, cov = t.coverage != "none", t.coverage == "camera", covs.get(d.id)
-            rows.append([d.name, t.label, d.product, s.place(d), num(d.height, 2), num(d.bearing, 0) if area else "",
-                         num(d.hfov, 0) if area else "", num(cov.reach) if cov else "",
+            rows.append([d.name, t.label, d.product, s.place(d), num(d.height, 2), num(floors.base(s, d.floor) + d.height, 2) if s.floors else "", num(d.bearing, 0) if area else "",
+                         num(d.hfov, 0) if area else "", num(cov.far) if cov else "",
                          f"{d.res_w} × {d.res_h}" if cam else "", num(d.poe_w) if d.poe_w else "",
                          num(d.price, 2) if d.price else "", d.note.replace("\n", " ")])
     return head, rows
@@ -232,7 +232,7 @@ class Page:
                 h = 11 * (1 + len(text) // 62)
                 self.text(QRectF(lx, ly + 2, side, h), text, 7.5, MUTED)
                 ly += h + 2
-            self.text(QRectF(lx, ly + 2, side, 22), f"Bewertet in {num(st.target_h, 2)} m Höhe, {'bei Nacht mit IR' if st.night else 'bei Tag'}.", 7.5, MUTED)
+            self.text(QRectF(lx, ly + 2, side, 22), f"Bewertet in {num(st.target_h, 2)} m über dem Boden{" des Geschosses" if sheet.floors else ""}, {'bei Nacht mit IR' if st.night else 'bei Tag'}.", 7.5, MUTED)
             ly += 24
         kinds = {}
         for d in part.devices:
@@ -342,7 +342,7 @@ def write_pdf(doc: Doc, path: str, opt, size=QPageSize.PageSizeId.A3) -> None:
         head, rows = device_rows(doc)
         if rows:
             pdf.new_page()  # Notizen stehen schon im Plan oder in der Notizliste
-            y = pdf.table("Geräteliste", head[:-1], [r[:-1] for r in rows], [9, 17, 22, 14, 7, 9, 7, 9, 11, 6, 7], 24)
+            y = pdf.table("Geräteliste", head[:-1], [r[:-1] for r in rows], [9, 16, 18, 14, 10, 9, 9, 7, 9, 11, 6, 7], 24)
             ch, cr = cable_rows(doc)
             if cr:
                 if y > pdf.H - 110:
