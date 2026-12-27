@@ -102,10 +102,10 @@ def _zones(book, ctx):
     rows = []
     for s in book.p.sheets:
         names = {d.id: d.name for d in s.devices}
-        for z, r in zip(s.zones, book.zones(s)):
+        for z, r in s.zone_pairs(book.zones(s)):
             if z.kind == "watch":
                 lv = catalog.levels(book.p.settings.norm)
-                rows.append([z.name, s.place(z), lv[min(z.level, len(lv) - 1)].name, _zone_area(r),
+                rows.append([z.name, s.place(z, r.floor), lv[min(z.level, len(lv) - 1)].name, _zone_area(r),
                              f"{r.share * 100:.0f} %" if r.area else "",
                              _join(names.get(i, "") for i in r.devices)])
     return [Heading("Überwachungszonen", 3), Table(["Zone", "Plan", "Mindeststufe", "Fläche", "Erfüllt auf", "Kameras"], rows, [20, 17, 16, 19, 11, 17])] if rows else []
@@ -301,7 +301,7 @@ def tests(book) -> list[Test]:
     """Prüfpunkte aus der Planung. Die Kennung bleibt gleich, damit Ergebnisse bei Änderungen erhalten bleiben."""
     p, out = book.p, []
     st = p.settings
-    seen = {i for s in p.sheets for z, r in zip(s.zones, book.zones(s)) if z.kind == "private" for i in r.devices}
+    seen = {i for s in p.sheets for z, r in s.zone_pairs(book.zones(s)) if z.kind == "private" for i in r.devices}
     masked = any(z.kind == "private" and z.masked for s in p.sheets for z in s.zones)
     for d in cameras(book):
         t = lambda k, text, soll, must=True: out.append(Test(f"{d.id}.{k}", "pruef_kameras", d.name, text, soll, must))
@@ -465,9 +465,9 @@ def _private(book, ctx):
     rows = []
     for s in book.p.sheets:
         names = {d.id: d.name for d in s.devices}
-        for z, r in zip(s.zones, book.zones(s)):
+        for z, r in s.zone_pairs(book.zones(s)):
             if z.kind == "private":
-                rows.append([z.name, s.place(z), "In den Kameras maskiert" if z.masked else
+                rows.append([z.name, s.place(z, r.floor), "In den Kameras maskiert" if z.masked else
                              f"Im Bild von {_join(names.get(i, '') for i in r.devices)}, noch zu maskieren" if r.devices else "Nicht im Bild"])
     return [Heading("Geschützte Bereiche", 3), Table(["Bereich", "Plan", "Lösung"], rows, [34, 26, 40])] if rows else []
 
@@ -615,7 +615,7 @@ def _variants(book, ctx):
     if not p.variants:
         return []
     sets = [(p.variant, p.sheets)] + [(v.name, v.sheets) for v in p.variants]
-    cols = [calc.variant_facts(p, sh, [(z, r) for s in sh for z, r in zip(s.zones, book.zones(s))]) for _, sh in sets]
+    cols = [calc.variant_facts(p, sh, [(z, r) for s in sh for z, r in s.zone_pairs(book.zones(s))]) for _, sh in sets]
     rows = [[cols[0][i][0], *(c[i][1] for c in cols)] for i in range(len(cols[0]))]
     return [Table(["", *(n for n, _ in sets)], rows, [28] + [72 / len(sets)] * len(sets))]
 

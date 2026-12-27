@@ -6,7 +6,7 @@ Bildpixeln, damit Symbole und Schrift bei jeder Vergrößerung gleich groß blei
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
@@ -15,7 +15,7 @@ from shapely.geometry import Point
 from shapely.ops import unary_union
 
 from .. import catalog, coverage, floors, notes, optics
-from ..model import Sheet, Settings
+from ..model import Settings, Sheet, floors_of
 from . import icons
 from .theme import CABLE_COLORS, MARK, OBSTACLE_COLORS, font
 
@@ -145,13 +145,15 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
             if o.kind == "building":
                 _obstacle(p, o, u, o.id in selection, mpp, faint=True)
     order = ["", *(f.id for f in sheet.floors)]
+    home = {e.id: next((f for f in (opt.floor, *order) if f in floors_of(e)), None) for e in sheet.elements()}  # jedes Element nur einmal zeichnen
+    parts = {f: replace(s := sheet.on_floor(f), **{n: [e for e in getattr(s, n) if home[e.id] == f] for n in s._parts}) for f in order}
     if opt.floor is not None:
         order = [f for f in order if f != opt.floor and opt.others] + [opt.floor]
     for f in order:
         p.save()
         if opt.floor is not None and f != opt.floor:
             p.setOpacity(0.45)
-        _layer(p, sheet, sheet.on_floor(f), st, covs, u, opt, selection, zones, full)
+        _layer(p, sheet, parts[f], st, covs, u, opt, selection, zones, full)
         p.restore()
     if inner and opt.obstacles:  # Außenwände des Gebäudes begrenzen auch dieses Geschoss
         for o in outside.obstacles:
@@ -161,18 +163,21 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
         p.save()
         if opt.floor is not None and f != opt.floor:
             p.setOpacity(0.45)
-        _notes(p, sheet.on_floor(f), u, opt, selection, marks)
+        _notes(p, parts[f], u, opt, selection, marks)
         p.restore()
 
 
 def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, full):
     """Alles, was auf einem Geschoss steht."""
     mpp = sheet.m_per_px
-    res = {r.id: r for r in zones or []}
+    res = {}  # Ergebnisse je Zone: auf dem gewählten Geschoss nur seines, sonst alle
+    for z, r in sheet.zone_pairs(zones or []):
+        if r.floor == opt.floor or opt.floor not in floors_of(z):
+            res.setdefault(z.id, []).append(r)
     if opt.zones:
         for z in sheet.zones:
-            r = res.get(z.id)
-            _zone(p, z, st, u, z.id in selection, to_path(r.rest, mpp) if r and r.cut and mpp else None)
+            r = next((r for r in res.get(z.id, []) if r.cut), None)
+            _zone(p, z, st, u, z.id in selection, to_path(r.rest, mpp) if r and mpp else None)
     if opt.coverage and mpp:
         seen = [d for d in sheet.devices if d.show_area and covs.get(d.id) and _shown(d, opt)]
         focus = any(d.id in selection for d in seen)  # die übrigen treten dann zurück
@@ -182,15 +187,15 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
             _coverage(p, d, covs[d.id], st, mpp, u, d.id in selection, focus and d.id not in selection)
         p.restore()
     if opt.gaps and opt.zones and zones and mpp:
-        mine = {z.id for z in sheet.zones}
-        for r in zones:
-            if r.id in mine and not r.gap.is_empty:
+        for rs in res.values():
+            gap = coverage.merge([r.gap for r in rs])
+            if not gap.is_empty:
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(_hatch("#D9402B", u))
-                p.drawPath(to_path(r.gap, mpp))
+                p.drawPath(to_path(gap, mpp))
     if opt.obstacles:
         for o in sheet.obstacles:
-            if not whole.floors or o.kind != "building" or o.floor:
+            if not whole.floors or o.kind != "building" or "" not in floors_of(o):
                 _obstacle(p, o, u, o.id in selection, mpp)
     if opt.cables:
         for c in sheet.cables:
@@ -215,10 +220,11 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
         for z in sheet.zones:
             if len(z.points) < 3:
                 continue
-            text, r = z.name or ("Privatbereich" if z.kind == "private" else "Zone"), res.get(z.id)
+            text, rs = z.name or ("Privatbereich" if z.kind == "private" else "Zone"), res.get(z.id, [])
+            r = next(iter(rs), None)
             x, y = _label_point(z.points)
             if z.cut or z.id in selection:
-                inside = floors.buildings_in(whole, z)
+                inside = floors.buildings_in(whole, z, r.floor if r else z.floor)
                 if inside and r and r.area:  # neben die Gebäude, soweit dort Platz ist
                     free = r.rest.difference(unary_union([part for _, _, part in inside]))
                     q = (r.rest if free.is_empty else free).representative_point()
@@ -227,11 +233,13 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
                     if o.id in z.cut or z.id in selection:
                         q = part.representative_point()
                         plate(p, q.x / mpp, q.y / mpp, name, u)
-            if r and r.area and z.kind == "watch":
-                text += f"\n{r.share * 100:.0f} % gedeckt"
-            elif r and r.area and not r.ok:
-                text += "\nim Kamerabild"
-            plate(p, x, y, text, u, fg="#1A2A37" if not r or r.ok else "#B3261E")
+            for q in rs:
+                where = f", {whole.floor_name(q.floor)}" if len(rs) > 1 else ""
+                if q.area and z.kind == "watch":
+                    text += f"\n{q.share * 100:.0f} % gedeckt{where}"
+                elif q.area and not q.ok:
+                    text += f"\nim Kamerabild{where}"
+            plate(p, x, y, text, u, fg="#1A2A37" if all(q.ok for q in rs) else "#B3261E")
     if opt.labels:
         for n in sheet.notes:
             if n.numbered:

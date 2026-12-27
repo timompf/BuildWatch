@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QButtonGroup, QCheckBox, QHBoxLayout, QMenu, QMessageBox, QSizePolicy, QWidget
 
 from .. import floors
+from ..model import floors_of
 from .doc import Doc
 from .widgets import Trimmed, button, keep_space, label
 
@@ -121,7 +122,7 @@ class FloorBar(QWidget):
 
 def remove(parent, doc: Doc, id_: str) -> None:
     s = doc.sheet
-    n = sum(e.floor == id_ for e in s.elements())
+    n = sum(floors_of(e) == [id_] for e in s.elements())
     if n and QMessageBox.question(parent, "Geschoss löschen", f"„{s.floor_name(id_)}“ mit {n} {'Element' if n == 1 else 'Elementen'} löschen? "
                                   "Rückgängig holt alles zurück.") != QMessageBox.StandardButton.Yes:
         return

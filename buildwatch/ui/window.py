@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
 
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, notes, products, scale, store
 from ..docs.engine import Book
-from ..model import Note, Obstacle, Project, new_id
+from ..model import Note, Obstacle, Project, floors_of, new_id
 from . import details, icons, render, report, theme, zonehelp
 from .canvas import Canvas
 from .devices import DevicePanel, ProductDialog
@@ -25,7 +25,7 @@ from .doc import Doc
 from .floorbar import FloorBar
 from .inspector import Inspector, zone_text
 from .render import num
-from .widgets import Spin, button, commit_input, fixed_scroll, keep_space, label
+from .widgets import CheckMenu, Spin, button, commit_input, fixed_scroll, keep_space, label
 
 FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
 PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf *.dxf *.dwg);;Alle Dateien (*)"
@@ -361,7 +361,7 @@ class MainWindow(QMainWindow):
         self._act("Einfügen", self.paste, S.Paste, menu=m)
         self._act("Duplizieren", lambda: self.doc.selection and self.doc.duplicate(self.doc.selected(), 24), "Ctrl+Shift+D", menu=m)
         self._act("Löschen", self.delete, S.Delete, menu=m)
-        self._act("Alles auswählen", lambda: self.doc.sheet and self.doc.select(e.id for e in self.doc.sheet.elements() if e.floor == self.doc.floor), S.SelectAll, menu=m)
+        self._act("Alles auswählen", lambda: self.doc.sheet and self.doc.select(e.id for e in self.doc.sheet.elements() if self.doc.floor in floors_of(e)), S.SelectAll, menu=m)
         m = mb.addMenu("Plan")
         self._act("Maßstab automatisch erkennen", lambda: self.detect_scale(True), menu=m)
         self._act("Maßstab mit Strecke anlegen", lambda: self.canvas.set_tool("scale"), menu=m)
@@ -370,19 +370,21 @@ class MainWindow(QMainWindow):
         self._act("Wände im Plan erkennen", self.find_walls, menu=m)
         self._act("Plan umbenennen …", lambda: self.rename_sheet(self.doc.index), "F2", menu=m)
         self._act("Plan entfernen", lambda: self.close_sheet(self.doc.index), menu=m)
-        m = mb.addMenu("Ansicht")
+        m = CheckMenu("Ansicht", self)
+        mb.addMenu(m)
         a_fit = self._act("Ganzen Plan zeigen", self.canvas.fit, "Ctrl+0", "fit", menu=m)
         self._act("Vergrößern", lambda: self.canvas.zoom_at(1.25), S.ZoomIn, menu=m)
         self._act("Verkleinern", lambda: self.canvas.zoom_at(0.8), S.ZoomOut, menu=m)
         m.addSeparator()
         self.a_night = self._act("Nacht", self._night, "N", "night", check=True, menu=m)
-        self.layers = m.addMenu("Ebenen")
+        self.layers = CheckMenu("Ebenen", self)
+        m.addMenu(self.layers)
         for text, attr in (("Sichtbereiche", "coverage"), ("Beschriftungen", "labels"), ("Notizen", "notes"), ("Zonen", "zones"), ("Lücken in Zonen", "gaps"),
                            ("Hindernisse", "obstacles"), ("Kabel", "cables"), ("Weitere Gewerke", "other"), ("Legende", "legend")):
             a = self._act(text, lambda on, attr=attr: (setattr(self.canvas.opt, attr, on), self.canvas.update()), check=True, menu=self.layers)
             a.setChecked(True)
         self.layers.addSeparator()
-        self.levels = QMenu("Zonen der Sichtbereiche", self)
+        self.levels = CheckMenu("Zonen der Sichtbereiche", self)
         self.layers.addMenu(self.levels)
         self.levels.aboutToShow.connect(self._fill_levels)
         m.addSeparator()
@@ -542,7 +544,7 @@ class MainWindow(QMainWindow):
                 else:
                     state = f"{r.share * 100:.0f} % gedeckt"
                 h.append(f"<table width='100%' cellspacing=0 cellpadding=0><tr><td colspan=2 style='font-size:5pt'>&nbsp;</td></tr>"
-                         f"<tr><td><b>{escape(z.name)}</b></td><td align=right>"
+                         f"<tr><td><b>{escape(f'{z.name}, {s.floor_name(r.floor)}' if z.also else z.name)}</b></td><td align=right>"
                          f"<b style='color:{t['good' if r.ok else 'bad']}'>{state}</b></td></tr></table>"
                          f"<p style='margin-top:2px;margin-bottom:4px;color:{t['muted']}'>"
                          + escape(zone_text(self.doc, z, r)).replace("\n", "<br>") + "</p>")
@@ -610,18 +612,27 @@ class MainWindow(QMainWindow):
         m.clear()
         lv = list(reversed(catalog.levels(st.norm)))
         gone = [v.px_m for v in catalog.hidden(st)]
+        ticks = {}
+
+        def sync():  # das Menü bleibt beim An- und Abwählen offen
+            off = {v.px_m for v in catalog.hidden(st)}
+            for px, a in ticks.items():
+                a.setChecked(px not in off)
+            every.setEnabled(bool(off))
         for v in lv:
-            a = m.addAction(v.name.split(" (")[0])
+            a = ticks[v.px_m] = m.addAction(v.name.split(" (")[0])
             a.setCheckable(True)
             a.setChecked(v.px_m not in gone)
-            a.triggered.connect(lambda _, px=v.px_m: self.toggle_level(px))
+            a.triggered.connect(lambda _, px=v.px_m: (self.toggle_level(px), sync()))
         m.addSeparator()
         for text, pick in (("Alles weiter weg ausblenden ab", catalog.farther), ("Alles näher ausblenden ab", catalog.closer)):
             sub = m.addMenu(text)
             for v in lv:
                 sub.addAction(v.name.split(" (")[0], lambda px=v.px_m, pick=pick: self.hide_levels(pick(st.norm, px)))
         m.addSeparator()
-        m.addAction("Alle einblenden", lambda: self.hide_levels([])).setEnabled(bool(gone))
+        every = m.addAction("Alle einblenden", lambda: (self.hide_levels([]), sync()))
+        every.setProperty("stays", True)
+        every.setEnabled(bool(gone))
 
     def level_menu(self, px: float) -> QMenu:
         """Menü einer Zeile der Legende."""
@@ -1215,6 +1226,7 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
 <p><b>Gebäude in einer Zone</b><br>Liegt ein Gebäude in einer Überwachungszone, lässt es sich in den Eigenschaften der Zone abziehen. Fläche und Abdeckung zählen dann ohne seine Grundfläche.
 <p><b>Geschosse</b><br>„+ Geschoss“ über dem Plan legt Innenraum, Etage, Balkon oder Dach an. Jedes Geschoss hat eigene Geräte, Wände und Zonen, Höhen zählen ab seinem Fußboden. Das Werkzeug „Fläche“ zeichnet Balkon oder Terrasse und unter „Außen“ einen Innenhof im Gebäude. Eine Kamera am Balkon, die den Garten zeigt, gehört nach „Außen“, mit ihrer Höhe über dem Grund.
+<p><b>Ein Element für mehrere Geschosse</b><br>Wände, Gebäude, Flächen, Zonen und Texte haben in den Eigenschaften „Gilt auch für“. Mit Haken gilt dasselbe Element auf weiteren Geschossen, Änderungen wirken überall.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Strg+0 zeigt den ganzen Plan.
 <p><b>Kabel</b><br>Beim ersten Gerät beginnen, beim letzten enden. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu.

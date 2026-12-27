@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
 from .. import calc, catalog, coverage, notes, products
-from ..model import Cable, Note, Obstacle, Zone
+from ..model import Cable, Note, Obstacle, Zone, floors_of
 from . import render
 from .doc import Doc
 from .theme import LIGHT, MARK, font
@@ -416,7 +416,7 @@ class Canvas(QWidget):
             r = QRectF(QPointF(*self.to_img(start)), QPointF(*self.to_img(e.position()))).normalized()
             if r.width() * self.zoom > 5 or r.height() * self.zoom > 5:
                 ids = {d.id for d in self.doc.sheet.elements()
-                       if d.floor == self.doc.floor and all(r.contains(QPointF(*q)) for q in (d.points if hasattr(d, "points") else [(d.x, d.y)]))}
+                       if self.doc.floor in floors_of(d) and all(r.contains(QPointF(*q)) for q in (d.points if hasattr(d, "points") else [(d.x, d.y)]))}
                 self.doc.select(ids | (self.doc.selection if e.modifiers() else set()))
         else:
             self.doc.commit()

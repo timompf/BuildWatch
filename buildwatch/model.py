@@ -191,6 +191,7 @@ class Obstacle(_Base):
     holes: list = field(default_factory=list)  # Räume innerhalb einer Mauerfläche
     id: str = field(default_factory=new_id)
     floor: str = ""  # ID des Geschosses, leer = Außen
+    also: list[str] = field(default_factory=list)  # weitere Geschosse, auf denen dasselbe Element gilt
 
 
 @dataclass
@@ -204,6 +205,7 @@ class Zone(_Base):
     cut: list[str] = field(default_factory=list)  # IDs der Gebäude, deren Grundfläche nicht zur Zone zählt
     id: str = field(default_factory=new_id)
     floor: str = ""  # ID des Geschosses, leer = Außen
+    also: list[str] = field(default_factory=list)  # weitere Geschosse, auf denen dasselbe Element gilt
 
 
 @dataclass
@@ -227,6 +229,7 @@ class Note(_Base):
     numbered: bool = False  # Notiz mit Nummer für die Notizliste, sonst Beschriftung im Plan
     id: str = field(default_factory=new_id)
     floor: str = ""  # ID des Geschosses, leer = Außen
+    also: list[str] = field(default_factory=list)  # weitere Geschosse, auf denen dasselbe Element gilt
 
 
 @dataclass
@@ -236,6 +239,11 @@ class Floor(_Base):
     base: float = 0.0  # Fußboden über Grund, m
     indoor: bool = True  # Innenraum: Gebäude umschließen ihn. Sonst Balkon, Terrasse, Dach
     id: str = field(default_factory=new_id)
+
+
+def floors_of(e) -> list[str]:
+    """Alle Geschosse, auf denen ein Element gilt. Das erste ist das, auf dem es gezeichnet wurde."""
+    return [e.floor, *getattr(e, "also", ())]
 
 
 @dataclass
@@ -273,6 +281,8 @@ class Sheet(_Base):
         for e in self.elements():
             if e.floor not in known:
                 e.floor = ""
+            if getattr(e, "also", None):
+                e.also = [i for i in dict.fromkeys(e.also) if i != e.floor and (i == "" or i in known)]
 
     def elements(self):
         for name in self._parts:
@@ -283,7 +293,7 @@ class Sheet(_Base):
 
     def on_floor(self, id_: str) -> Sheet:
         """Derselbe Plan nur mit den Elementen eines Geschosses."""
-        return replace(self, **{n: [e for e in getattr(self, n) if e.floor == id_] for n in self._parts})
+        return replace(self, **{n: [e for e in getattr(self, n) if id_ in floors_of(e)] for n in self._parts})
 
     def floor_name(self, id_: str) -> str:
         f = self.floor(id_)
@@ -293,16 +303,22 @@ class Sheet(_Base):
         """Blätter für die Ausgabe: Übersicht (None), dann jedes belegte Geschoss für sich."""
         if not self.floors:
             return [None]
-        used = {e.floor for e in self.elements() if getattr(e, "kind", "") != "building"}
+        used = {f for e in self.elements() if getattr(e, "kind", "") != "building" for f in floors_of(e)}
         used = [f for f in ("", *(f.id for f in self.floors)) if f in used]
         return [None] + (used if len(used) > 1 else [])
 
     def title(self, floor: str | None) -> str:
         return self.name if not self.floors else f"{self.name}, {'alle Geschosse' if floor is None else self.floor_name(floor)}"
 
-    def place(self, e) -> str:
-        """Plan und Geschoss eines Elements für Listen."""
-        return f"{self.name}, {self.floor_name(e.floor)}" if self.floors else self.name
+    def place(self, e, floor: str | None = None) -> str:
+        """Plan und Geschoss eines Elements für Listen. Ohne `floor` alle Geschosse, auf denen es gilt."""
+        on = floors_of(e) if floor is None else [floor]
+        return f"{self.name}, {' + '.join(map(self.floor_name, on))}" if self.floors else self.name
+
+    def zone_pairs(self, results) -> list[tuple[Zone, object]]:
+        """Zonen mit ihren Ergebnissen. Eine Zone für mehrere Geschosse kommt je Geschoss einmal vor."""
+        by = {z.id: z for z in self.zones}
+        return [(by[r.id], r) for r in results if r.id in by]
 
     def find(self, id_: str):
         return next((e for e in self.elements() if e.id == id_), None)

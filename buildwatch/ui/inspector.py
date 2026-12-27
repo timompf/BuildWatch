@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
 from .. import calc, catalog, coverage, floors, optics, products
-from ..model import Cable, Device, Floor, Note, Obstacle, Zone
+from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import details, floorbar, theme, zonehelp
 from .devices import facts
 from .doc import Doc
@@ -98,6 +98,49 @@ class Inspector(QScrollArea):
         w.setEnabled(bool(s.floors))
         self.box.addSpacing(8)
         self.box.addLayout(f)
+        if all(hasattr(e, "also") for e in sel):
+            self._spread(sel)
+
+    def _spread(self, sel):
+        """Weitere Geschosse, auf denen dieselben Elemente gelten."""
+        s = self.doc.sheet
+        self._section("Gilt auch für")
+        rest = [(id_, name) for id_, name in [("", s.ground)] + [(f.id, f.name) for f in s.floors] if len(sel) > 1 or id_ != sel[0].floor]
+        if not s.floors:
+            self.box.addWidget(label("Weitere Geschosse mit „+ Geschoss“ über dem Plan anlegen.", "muted", True))
+            return
+        part = QWidget()
+        part.setObjectName("side")
+        lay = QVBoxLayout(part)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
+        lay.setAlignment(Qt.AlignmentFlag.AlignTop)
+        checks: dict[str, QCheckBox] = {}
+        for id_, name in rest:
+            w = checks[id_] = QCheckBox(name or "Ohne Namen")
+            w.clicked.connect(lambda _, id_=id_, w=w: QTimer.singleShot(0, lambda on=w.isChecked(): self.doc.spread(sel, id_, on)))
+            lay.addWidget(w)
+        area = QScrollArea()  # mehr als vier Geschosse rollen
+        area.setWidgetResizable(True)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        fixed_scroll(area)
+        area.setFixedHeight(min(len(rest), 4) * 28)
+        area.setWidget(part)
+        self.box.addWidget(area)
+        hint = Slot(3)
+        self.box.addWidget(hint)
+
+        def show():
+            ground = all(getattr(e, "kind", "") == "building" and "" in floors_of(e) for e in sel)
+            for id_, w in checks.items():
+                n = sum(id_ in floors_of(e) for e in sel)
+                w.setTristate(0 < n < len(sel))
+                w.setCheckState(Qt.CheckState.Checked if ground or n == len(sel) else Qt.CheckState.PartiallyChecked if n else Qt.CheckState.Unchecked)
+                w.setEnabled(not (ground and id_) and not all(e.floor == id_ for e in sel))
+            hint.setText(f"Gebäude auf „{s.ground}“ wirken ohnehin auf jedem Geschoss: innen als Außenwand, auf Balkon und Dach mit ihrer Resthöhe." if ground else
+                         "Es bleibt ein Element, Änderungen wirken überall. Die Abdeckung zählt je Geschoss mit dessen Kameras." if isinstance(sel[0], Zone) else
+                         "Es bleibt ein Element, Änderungen wirken überall." + (" Die Höhe zählt je Geschoss ab dessen Fußboden." if isinstance(sel[0], Obstacle) else ""))
+        self._refresh.append(show)
 
     def _floor(self, s):
         """Eigenschaften des gewählten Geschosses. Die unterste Ebene hat dieselben Zeilen, dort ist nur der Name frei."""
@@ -119,7 +162,7 @@ class Inspector(QScrollArea):
             if not g:
                 hint.setText("Unterste Ebene, hier stehen die Gebäude. Räume, Etagen und Balkone mit „+ Geschoss“ über dem Plan anlegen.")
                 return
-            area = any(o.kind == "area" and o.floor == g.id for o in s.obstacles)
+            area = any(o.kind == "area" and g.id in floors_of(o) for o in s.obstacles)
             hint.setText("Der Sichtbereich endet am Rand der gezeichneten Fläche." if area else
                          "Der Umriss des Gebäudes begrenzt den Raum. Innenwände auf diesem Geschoss mit „Wand“ zeichnen." if g.indoor else
                          "Mit „Fläche“ den Balkon oder die Terrasse umfahren. Ohne Fläche reicht der Sichtbereich ins Freie.")
@@ -422,9 +465,9 @@ class Inspector(QScrollArea):
         self.box.addWidget(res)
 
         def show():
-            r = next((r for r in self.doc.zone_results if r.id == z.id), None)
+            r = next((r for r in self.doc.zone_results if r.id == z.id and r.floor == self.doc.floor), None)
             if r:
-                res.setText(zone_text(self.doc, z, r))
+                res.setText((f"Auf „{self.doc.sheet.floor_name(r.floor)}“:\n" if z.also else "") + zone_text(self.doc, z, r))
                 res.setObjectName("good" if r.ok else "bad")
                 res.style().polish(res)
         self._refresh.append(show)

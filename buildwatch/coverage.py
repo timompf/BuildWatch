@@ -10,7 +10,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 from . import catalog, floors, optics
-from .model import Device, Obstacle, Settings, Sheet
+from .model import Device, Obstacle, Settings, Sheet, floors_of
 
 EMPTY = Polygon()
 
@@ -71,6 +71,7 @@ class Coverage:
 
 @dataclass
 class ZoneResult:
+    """Ergebnis einer Zone auf einem Geschoss."""
     id: str
     ok: bool
     area: float
@@ -82,6 +83,7 @@ class ZoneResult:
     cut_area: float = 0.0
     cut: list[str] = field(default_factory=list)  # Namen der abgezogenen Gebäude
     devices: list[str] = field(default_factory=list)
+    floor: str = ""
 
 
 def direction(bearing: float) -> tuple[float, float]:
@@ -318,20 +320,20 @@ def analyse_zones(sheet: Sheet, coverages: dict[str, Coverage | None], st: Setti
     cams = {k: v for k, v in cams.items() if v and not v.visible.is_empty}
     level = {d.id: d.floor for d in sheet.devices}
     out = []
-    for z in sheet.zones:
+    for z, floor in ((z, f) for z in sheet.zones for f in floors_of(z)):
         area = polygon(z.points, mpp) if mpp else EMPTY
-        whole, gone = area.area, [(name, part) for o, name, part in (floors.buildings_in(sheet, z) if z.cut else []) if o.id in z.cut]
+        whole, gone = area.area, [(name, part) for o, name, part in (floors.buildings_in(sheet, z, floor) if z.cut else []) if o.id in z.cut]
         if gone:
             area = minus(area, merge([part for _, part in gone]))
         cut = {"cut": [name for name, _ in gone], "cut_area": whole - area.area}
         if area.is_empty or area.area <= 0.01 * bool(gone):
-            out.append(ZoneResult(z.id, ok=bool(gone), area=0.0, **cut))
+            out.append(ZoneResult(z.id, ok=bool(gone), area=0.0, floor=floor, **cut))
             continue
-        parts = {k: common(area, v.visible) for k, v in cams.items() if level[k] == z.floor}
+        parts = {k: common(area, v.visible) for k, v in cams.items() if level[k] == floor}
         seen_by = [k for k, p in parts.items() if p.area > 0.01]
         seen = merge(list(parts.values())) if parts else EMPTY
         r = ZoneResult(z.id, ok=False, area=area.area, area_seen=seen.area, devices=seen_by,
-                       share_any=seen.area / area.area, rest=area, **cut)
+                       share_any=seen.area / area.area, rest=area, floor=floor, **cut)
         if z.kind == "private":
             r.ok = z.masked or not seen_by
         else:
