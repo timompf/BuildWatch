@@ -13,3 +13,5 @@ pruef-lib/
 pruef-qt/
 pruefung/
 pruef-font/
+app/android/build/
+*.apk

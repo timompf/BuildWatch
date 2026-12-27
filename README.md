@@ -15,6 +15,10 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 `BuildWatch.msi` doppelklicken (Windows 10 oder 11, 64 Bit). Eine neue Fassung ersetzt die alte. Das Paket ist nicht signiert, SmartScreen fragt daher nach.
 
+### Android
+
+**BuildWatch Vor Ort** zeichnet beim Kunden Notizen, Gebäude und Zonen in dieselben Projektdateien: [app/README.md](app/README.md).
+
 ## Ablauf
 
 1. Bild, PDF, DXF oder DWG öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
