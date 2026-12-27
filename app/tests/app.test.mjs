@@ -68,3 +68,10 @@ test("Karte: Umrechnung, Kachel und Umrisse mit Innenhof", () => {
   assert.deepEqual(r.map(([a, h, l]) => [a.length, h, l.length]), [[4, 7.5, 1], [3, 3, 0]]);
   assert.throws(() => geo.umrisse({ remark: "runtime error", elements: [] }, lage));
 });
+
+test("Karte: jedes Land findet sein Luftbild, auch Stadtstaaten in anderen Ländern", () => {
+  const orte = { "DE-NI": [52.373, 9.738], "DE-HB": [53.55, 8.58], "DE-HH": [53.55, 9.993], "DE-BE": [52.517, 13.389], "DE-BB": [52.397, 13.058], "DE-SH": [54.905, 8.31], "DE-BW": [47.66, 9.175], "DE-BY": [47.58, 12.99], "DE-MV": [54.43, 13.43],
+    "DE-NW": [51.226, 6.776], "DE-RP": [49.999, 8.273], "DE-HE": [50.082, 8.243], "DE-SL": [49.234, 6.996], "DE-SN": [51.15, 14.99], "DE-ST": [52.125, 11.632], "DE-TH": [50.978, 11.029] };
+  for (const [land, ort] of Object.entries(orte)) { assert.equal(geo.land(...ort), land); assert.ok(D.karten.some(q => q.laender.includes(land)), land); }
+  assert.equal(geo.land(48.2, 16.37), ""); assert.equal(geo.land(54.5, 7), "");
+});

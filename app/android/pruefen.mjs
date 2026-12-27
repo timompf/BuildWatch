@@ -24,8 +24,8 @@ async function verbinden() {
   ws = new WebSocket(seite.webSocketDebuggerUrl);
   await new Promise((j, n) => { ws.onopen = j; ws.onerror = n; });
 }
-const js = expression => new Promise((j, n) => {
-  const id = ++nr, uhr = setTimeout(() => n(new Error("keine Antwort")), 20000);
+const js = (expression, ms = 20000) => new Promise((j, n) => {
+  const id = ++nr, uhr = setTimeout(() => n(new Error("keine Antwort")), ms);
   ws.addEventListener("message", function l(e) {
     const m = JSON.parse(e.data);
     if (m.id !== id) return;
@@ -62,6 +62,42 @@ const netz = u => js(`fetch("netz?u=" + encodeURIComponent(${JSON.stringify(u)})
 const [k1, k2] = [await netz("https://tile.openstreetmap.org/17/68742/42503.png"), await netz("https://example.com/")];
 if (k2[0] !== 403) { console.log(`::error::Fremder Dienst nicht gesperrt: ${k2}`); process.exit(1); }
 sag(`Kartenkachel: Status ${k1[0]}, ${k1[1]} Bytes. Fremder Dienst gesperrt`);
+
+// Luftbild je Bundesland: So wie das Gerät es holt, mit dessen Zertifikaten. Fremde Ausfälle nur melden
+const orte = { BW: [48.778, 9.18], BY: [48.139, 11.566], BE: [52.517, 13.389], BB: [52.397, 13.058], HB: [53.079, 8.801], HH: [53.55, 9.993], HE: [50.082, 8.243], MV: [53.628, 11.414],
+  NI: [52.373, 9.738], NW: [51.226, 6.776], RP: [49.999, 8.273], SL: [49.234, 6.996], SN: [51.051, 13.737], ST: [52.125, 11.632], SH: [54.323, 10.139], TH: [50.978, 11.029] };
+const luft = await Promise.all(Object.entries(orte).map(([land, [lat, lon]]) => js(`(async () => {
+  const D = (await import("./daten.js")).default, g = await import("./geo.js"), q = D.karten.find(q => q.laender.includes(g.land(${lat}, ${lon}))), z = 18, s = g.WELT / 2 ** z, [x, y] = g.hin(${lat}, ${lon});
+  if (!q.laender.includes("DE-${land}")) return "${land} falsches Land";
+  try { const r = await fetch("netz?u=" + encodeURIComponent(g.kachelUrl(q, Math.floor((x + g.WELT / 2) / s), Math.floor((g.WELT / 2 - y) / s), z)));
+    if (!r.ok) return "${land} " + r.status + " " + (r.headers.get("X-Grund") ?? "");
+    const b = await createImageBitmap(await r.blob()); return b.width === 512 ? "" : "${land} Breite " + b.width; } catch (e) { return "${land} " + e.message; }
+})()`, 45000).catch(e => `${land} ${e.message}`)));
+const ohne = luft.filter(Boolean);
+if (ohne.length > 8 || ohne.some(t => t.includes("falsches"))) { console.log(`::error::Luftbilder fehlen: ${ohne.join(", ")}`); process.exit(1); }
+console.log(ohne.length ? `::warning::Luftbild nicht abrufbar: ${ohne.join(", ")}` : "::notice::Luftbild aller 16 Bundesländer abrufbar");
+
+// Standort: Erlaubnis wie ein Mensch geben, Lage kommt vom Emulator (Hannover, Neues Rathaus)
+adb("emu", "geo", "fix", "9.7372", "52.3673");
+await tippe("footer .haupt");
+await js(`document.querySelector("dialog input").value = "Standortprobe"`);
+await tippe("dialog .haupt");
+await bis("Neues Projekt", () => js(`!!document.querySelector(".anfang .wahl")`));
+await js(`[...document.querySelectorAll(".anfang .wahl")].find(b => b.textContent.startsWith("Karte")).click()`);
+await warte(1500);
+await tippe(".orten");
+await bis("Frage nach dem Standort", () => /permissioncontroller/.test(vorn()), 20000);
+bild("2-standort-frage");
+sh("uiautomator dump /sdcard/u.xml");
+const [, x1, y1, x2, y2] = /permission_allow_foreground_only_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(sh("cat /sdcard/u.xml"));
+sh(`input tap ${(+x1 + +x2) / 2} ${(+y1 + +y2) / 2}`);
+await bis("Standort gefunden", () => { adb("emu", "geo", "fix", "9.7372", "52.3673"); return js(`/^Ausschnitt/.test(document.querySelector("#karte footer p").textContent)`); });
+await js(`[...document.querySelectorAll("#karte footer button")].find(b => b.textContent === "Luftbild").click()`);
+await bis("Luftbild am Standort", () => js(`/Niedersachsen|LGLN/.test(document.querySelector(".quelle").textContent)`), 10000);
+await warte(8000);
+bild("2-standort-luftbild");
+sag(`Standort und Luftbild ohne Adresssuche: ${await js(`document.querySelector("#karte footer p").textContent + " · " + document.querySelector(".quelle").textContent`)}`);
+await js("zurueck(); zurueck()");
 
 // Datei aus einer anderen App öffnen
 adb("push", "pruefung/probe.zip", "/sdcard/Download/probe.zip");

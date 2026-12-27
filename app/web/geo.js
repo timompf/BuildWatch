@@ -1,4 +1,5 @@
 // Kartenrechnung wie in buildwatch/geo.py
+import LAENDER from "./laender.js";
 import { innen } from "./model.js";
 
 export const R = 6378137, WELT = 2 * Math.PI * R, rad = g => g * Math.PI / 180;
@@ -12,6 +13,18 @@ export function kachelUrl(q, x, y, z) {
   if (!q.wms) return q.url.replace("{x}", x).replace("{y}", y).replace("{z}", z);
   const g = WELT / 2 ** z, x0 = x * g - WELT / 2, y1 = WELT / 2 - y * g;
   return q.url.replace("{bbox}", [x0, y1 - g, x0 + g, y1].map(v => v.toFixed(3)).join(",")).replace("{w}", 512).replace("{h}", 512);
+}
+
+let grenzen;
+/** Bundesland eines Ortes wie „DE-NI“, außerhalb Deutschlands leer. An den Grenzen auf einige hundert Meter genau. */
+export function land(lat, lon) {
+  grenzen ??= Object.entries(LAENDER).map(([name, ringe]) => ({ name, ringe: ringe.map(r => {
+    const out = [];
+    for (let i = 0, x = 0, y = 0; i < r.length; i += 2) out.push([x += r[i], y += r[i + 1]]);
+    return out;
+  }) }));
+  const p = [lon * 1000, lat * 1000];
+  return grenzen.find(g => g.ringe.filter(r => innen(p, r)).length % 2)?.name ?? ""; // Löcher zählen doppelt
 }
 
 export function kurz(name, a = {}) {

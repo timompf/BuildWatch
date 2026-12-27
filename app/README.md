@@ -10,12 +10,15 @@ App für Android 10 und neuer: beim Kunden Notizen mit Fotos, Gebäude, Überwac
 
 Die App führt Stände nicht zusammen: Während ein Projekt unterwegs ist, nicht gleichzeitig am Rechner daran arbeiten.
 
+In der Karte: Adresse suchen oder **Mein Standort** antippen. Der Punkt zeigt die Lage, der Kreis die Genauigkeit. Der Standort wird nur bei offener Karte gelesen und nirgends gespeichert. Die Kartendienste sehen aber, welcher Ausschnitt geladen wird. **Luftbild** zeigt das amtliche Bild des Bundeslands in der Kartenmitte.
+
 Karte und Adresssuche brauchen Internet, alles andere nicht. Beim Löschen der App gehen die Projekte darin verloren.
 
 ## Aufbau
 
 - `web/`: Oberfläche ohne fremde Bibliotheken. `model.js` Projektdaten, `render.js` Zeichnung, `plan.js` Bearbeiten, `karte.js` Karte, `app.js` Projekte und Dateien, `speicher.js` Ablage auf dem Gerät.
 - `web/daten.js` und `web/netz.txt` erzeugt `python app/daten.py` aus Katalog, Kartenquellen und Geschossen des Programms. `tests/test_app.py` meldet, wenn sie veraltet sind.
+- `web/laender.js` erzeugt `python app/laender.py` aus den Verwaltungsgebieten des BKG (© BKG, dl-de/by-2-0, vereinfacht).
 - `android/`: Hülle mit Dateiauswahl, Kamera, Weitergeben und Kartenabruf. Abrufbar sind nur die Dienste aus `netz.txt`.
 - Neue Felder im Datenmodell überstehen den Weg durch die App unverändert.
 

@@ -88,6 +88,7 @@ dialog.bild { width: auto; max-width: calc(100vw - 16px); padding: 8px; } dialog
 /* Karte */
 #karte form { flex: 1; min-width: 0; } #karte .leiste { gap: 4px; }
 .treffer { position: absolute; inset: 0 0 auto; background: var(--panel); border-bottom: 1px solid var(--line); max-height: 60%; overflow-y: auto; padding: 0 16px; }
+.orten { position: absolute; right: 12px; bottom: 32px; background: var(--panel); border: 1px solid var(--edge); }
 .quelle { position: absolute; right: 0; bottom: 0; background: rgba(255, 255, 255, .9); color: #1A2A37; font-size: 11px; padding: 2px 6px; max-width: 75%; text-align: right; }
 .zwei { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--edge); border-radius: 5px; overflow: hidden; } .zwei button { border-radius: 0; }
 #karte footer { padding: 8px 16px 12px; background: var(--panel); border-top: 1px solid var(--line); display: grid; gap: 8px; }
