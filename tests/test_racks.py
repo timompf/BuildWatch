@@ -1,8 +1,9 @@
 import math
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QListWidget, QMenu
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QApplication, QListWidget, QMenu
 
 from buildwatch import calc, catalog, notes, racks, store
 from buildwatch.docs.engine import Book
@@ -116,19 +117,24 @@ def test_documents_name_the_rack(sheet):
     assert "Schränke bestücken" in t and "NVR01" in t
 
 
+def mouse(canvas, kind, x, y):
+    """Direkt zugestellt: qtbot bewegt den echten Mauszeiger, der unter Windows am Bildschirmrand hängen bleibt oder von parallelen Läufen verstellt wird."""
+    at, left = canvas.to_win(x, y), Qt.MouseButton.LeftButton
+    move, up = kind == QEvent.Type.MouseMove, kind == QEvent.Type.MouseButtonRelease
+    QApplication.sendEvent(canvas, QMouseEvent(kind, at, canvas.mapToGlobal(at), Qt.MouseButton.NoButton if move else left,
+                                               Qt.MouseButton.NoButton if up else left, Qt.KeyboardModifier.NoModifier))
+
+
 def test_drag_onto_the_rack_and_back_with_undo(win, qtbot):  # noqa: F811
     s = with_plan(win)
     ns, sw, nvr, ups, _ = fill(s)
     win.doc.touch()
     win.doc.commit()
-    at = lambda x, y: win.canvas.to_win(x, y).toPoint()
-    left = Qt.MouseButton.LeftButton
-    qtbot.mousePress(win.canvas, left, Qt.KeyboardModifier.NoModifier, at(860, 600))
-    qtbot.mouseMove(win.canvas, at(830, 600))
-    qtbot.mouseMove(win.canvas, at(801, 601))
+    mouse(win.canvas, QEvent.Type.MouseButtonPress, 860, 600)
+    mouse(win.canvas, QEvent.Type.MouseMove, 830, 600)
+    mouse(win.canvas, QEvent.Type.MouseMove, 801, 601)
     assert win.canvas._target is ns
-    # Windows meldet das Loslassen mitunter an anderer Stelle. Es gilt der hervorgehobene Schrank
-    qtbot.mouseRelease(win.canvas, left, Qt.KeyboardModifier.NoModifier, at(700, 500))
+    mouse(win.canvas, QEvent.Type.MouseButtonRelease, 801, 601)
     assert sw.rack == ns.id and not render._shown(sw, win.canvas.opt)
     assert win.canvas._hit(win.canvas.to_win(800, 600)) is ns
     w = named(win, "Schrank", Combo)
