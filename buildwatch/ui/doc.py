@@ -159,6 +159,7 @@ class Doc(QObject):
             if id_ in floors_of(e):
                 e.floor, *e.also = [f for f in floors_of(e) if f != id_]
         s.floors = [f for f in s.floors if f.id != id_]
+        s.prune()
         self.touch()
         self.commit()
         self.floor_changed.emit()

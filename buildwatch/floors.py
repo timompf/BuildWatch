@@ -172,7 +172,7 @@ def buildings_in(sheet: Sheet, z: Zone, floor: str | None = None) -> list[tuple[
         yards = [polygon(a.points, mpp) for a in sheet.obstacles if a.kind == "area" and o.floor in floors_of(a)]
         part = common(minus(shape, merge(yards)), zone)
         if part.area > 0.05:
-            out.append((o, f"Gebäude {n}", part))
+            out.append((o, o.name or f"Gebäude {n}", part))
     return out
 
 

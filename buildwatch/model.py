@@ -193,6 +193,7 @@ class Obstacle(_Base):
     closed: bool = False
     solid: bool = False  # gefüllte Fläche (Gebäude, erkannte Mauer), nicht nur Umriss
     holes: list = field(default_factory=list)  # Räume innerhalb einer Mauerfläche
+    name: str = ""
     id: str = field(default_factory=new_id)
     floor: str = ""  # ID des Geschosses, leer = Außen
     also: list[str] = field(default_factory=list)  # weitere Geschosse, auf denen dasselbe Element gilt
@@ -272,6 +273,9 @@ class Sheet(_Base):
     zones: list[Zone] = field(default_factory=list)
     cables: list[Cable] = field(default_factory=list)
     notes: list[Note] = field(default_factory=list)
+    hidden: list[str] = field(default_factory=list)  # nicht gezeichnet, Schlüssel siehe layers.py
+    locked: list[str] = field(default_factory=list)  # im Plan nicht greifbar
+    order: dict = field(default_factory=dict)  # Element-ID: Platz innerhalb seiner Ebene, sonst 0
 
     _skip = ("image",)
     _parts = ("devices", "obstacles", "zones", "cables", "notes")
@@ -287,7 +291,18 @@ class Sheet(_Base):
                 e.floor = ""
             if getattr(e, "also", None):
                 e.also = [i for i in dict.fromkeys(e.also) if i != e.floor and (i == "" or i in known)]
+        self.prune()
         self.settle()
+
+    def prune(self) -> None:
+        """Einstellungen zu Elementen, Geschossen und Ebenen wegwerfen, die es nicht mehr gibt."""
+        if not (self.hidden or self.locked or self.order):
+            return
+        from . import layers
+        ids = {e.id for e in self.elements()}
+        known = ids | {layers.key(f, k) for f in ("", *(f.id for f in self.floors)) for k in ("", *layers.NAMES)}
+        self.hidden, self.locked = ([k for k in dict.fromkeys(v) if k in known] for v in (self.hidden, self.locked))
+        self.order = {k: v for k, v in self.order.items() if k in ids and type(v) is int and v}
 
     def settle(self) -> None:
         """Eingebaute Geräte stehen dort, wo ihr Schrank steht. Ohne Schrank kommen sie daneben in den Plan."""
@@ -354,6 +369,7 @@ class Sheet(_Base):
     def remove(self, ids: set[str]) -> None:
         for name in self._parts:
             setattr(self, name, [e for e in getattr(self, name) if e.id not in ids])
+        self.prune()
         self.settle()
 
 
