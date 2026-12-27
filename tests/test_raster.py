@@ -196,6 +196,7 @@ def test_unticked_section_stays_in_place(cam, qtbot):
     win, d = cam
     win.open_docs("anforderungen")
     w = win.docs
+    w.stale.blockSignals(True)  # ein verzögerter Aufbau ersetzt den Inhalt sonst mitten in der Messung
     shape = lambda: sorted(v[2:] for v in places(w.scroll.widget()).values())
     before = shape()
     box = next(c for c in w.scroll.widget().findChildren(QCheckBox) if c.isEnabled() and c.isChecked() and "entfällt der" in c.toolTip())
@@ -302,7 +303,9 @@ def test_planned_type_line_keeps_layout(win, qtbot):  # noqa: F811
     qtbot.addWidget(dlg)
     dlg.show()
     dlg.view.chips["außen"].click()  # gespeicherter Filter
-    place = lambda d: (d.view.geometry(), d.search.geometry(), d.plan_note.geometry())
+    def place(d):  # ohne Fensterhöhe, die begrenzt unter Windows der Bildschirm
+        places(d)
+        return d.view.pos(), d.view.width(), d.search.geometry(), d.plan_note.geometry()
     plain = place(dlg)
     dlg.close()
     dlg = ProductDialog(win, planned="cam_dome")

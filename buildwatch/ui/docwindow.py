@@ -589,7 +589,7 @@ class DocWindow(QWidget):
         self.box.addStretch()
         self.scroll.setWidget(body)
         self.refresh()
-        QTimer.singleShot(0, lambda: self.scroll.verticalScrollBar().setValue(at))
+        QTimer.singleShot(0, self.scroll, lambda: self.scroll.verticalScrollBar().setValue(at))
 
     def _whole_form(self):
         book = self.book
