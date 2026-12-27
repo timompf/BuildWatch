@@ -59,10 +59,14 @@ store.save(Project(name="Probe", sheets=[Sheet(name="Hof", image=png, width=512,
 sh(`am start -W -n ${APP}/.Haupt`);
 await verbinden();
 await bis("Übersicht", () => js(`document.body.innerText.includes("Noch kein Projekt")`));
-oben = +(/mFrame=\[0,(\d+)\]|statusBars.*?frame=\[0,0\]\[\d+,(\d+)\]/.exec(sh("dumpsys window InsetsController; dumpsys window | grep -m1 -E 'type=statusBars.*frame'"))?.slice(1).find(Boolean) ?? 0);
+// Abstand der Seite zum oberen Rand messen: einmal tippen und nachsehen, wo es ankommt. Die Angaben von dumpsys stimmen kurz nach dem Start nicht
+await js(`addEventListener("pointerdown", e => { globalThis.tipp = e.clientY; }, true)`);
+await warte(2000);
+sh("input tap 540 1200");
+oben = 1200 - await bis("Probetipp", () => js("globalThis.tipp")) * await js("devicePixelRatio");
 bild("1-start");
 const [w, h, d] = await js("[innerWidth, innerHeight, devicePixelRatio]");
-sag(`App startet, ${w} × ${h} Punkte bei ${d}-facher Auflösung, Statusleiste ${oben} px, ${await js("navigator.userAgent.match(/Chrome\\/\\d+/)[0]")}`);
+sag(`App startet, ${w} × ${h} Punkte bei ${d}-facher Auflösung, Statusleiste ${Math.round(oben)} px, ${await js("navigator.userAgent.match(/Chrome\\/\\d+/)[0]")}`);
 
 // Karten: erlaubter Dienst ja, fremder nein
 const netz = u => js(`fetch("netz?u=" + encodeURIComponent(${JSON.stringify(u)})).then(async r => [r.status, (await r.blob()).size])`);
