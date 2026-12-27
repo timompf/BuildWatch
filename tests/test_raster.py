@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from buildwatch import catalog, products
 from buildwatch.model import Sheet, Zone
 from buildwatch.ui.widgets import Fold, Slot
-from tests.test_ui import win  # noqa: F401
+from test_ui import win  # noqa: F401
 
 
 def places(root: QWidget) -> dict:
