@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QInputDialog, QL
 from .. import APP_NAME, __version__, geo
 from . import render
 from .theme import font
-from .widgets import Combo, button, label
+from .widgets import Combo, Slot, button
 
 USER_AGENT = f"{APP_NAME}/{__version__} (Linux desktop application)"
 
@@ -246,14 +246,14 @@ class MapDialog(QDialog):
         for s in geo.SOURCES:
             self.kind.addItem(s.name, s.key)
         self.kind.addItem("Eigene Karte …", "eigene")
-        self.kind.setMinimumWidth(270)
+        self.kind.setFixedWidth(272)
         self.kind.currentIndexChanged.connect(self._pick_source)
-        self.results = QListWidget()
-        self.results.setMaximumHeight(170)
+        self.results = QListWidget(self)  # liegt über der Karte, damit der Ausschnitt beim Suchen gleich bleibt
+        self.results.setObjectName("popup")
         self.results.hide()
         self.results.itemActivated.connect(self._goto)
         self.results.itemClicked.connect(self._goto)
-        self.info = label("", "muted", True)
+        self.info = Slot(2, align=Qt.AlignmentFlag.AlignVCenter)
         self.with_buildings = QCheckBox("Gebäudeumrisse als Hindernisse übernehmen (aus OpenStreetMap)")
         self.with_buildings.setChecked(True)
         self.accept_btn = button("Ausschnitt als Plan übernehmen", self.take, primary=True)
@@ -278,7 +278,6 @@ class MapDialog(QDialog):
         bottom.addWidget(self.accept_btn)
         box = QVBoxLayout(self)
         box.addLayout(top)
-        box.addWidget(self.results)
         box.addWidget(self.view, 1)
         box.addWidget(self.with_buildings)
         box.addLayout(bottom)
@@ -294,6 +293,16 @@ class MapDialog(QDialog):
                 pass
         self._update_info()
         self.search.setFocus()
+
+    def _place_results(self):
+        v = self.view.geometry()
+        self.results.setGeometry(v.left(), v.top(), v.width(), min(168, v.height()))
+        self.results.raise_()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.layout().activate()
+        self._place_results()
 
     def _message(self, text: str, bad: bool = False):
         self.info.setText(text)
@@ -345,6 +354,7 @@ class MapDialog(QDialog):
             it = QListWidgetItem(pl.name)
             it.setData(Qt.ItemDataRole.UserRole, pl)
             self.results.addItem(it)
+        self._place_results()
         self.results.setVisible(len(places) > 1)
         if not places:
             self._message("Keine Adresse gefunden. Schreibweise prüfen oder den Ort ergänzen.", True)

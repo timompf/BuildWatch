@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLineEdit,
 from .. import catalog
 from . import icons
 from .catalogview import ROLE, CatalogView, facts, start_drag  # noqa: F401
-from .widgets import button, label
+from .widgets import Slot, Tabs, button, fixed_scroll, keep_space, label
 
 
 class Palette(QTreeWidget):
@@ -83,8 +83,10 @@ class DevicePanel(QWidget):
         self.palette = Palette()
         self.catalog = CatalogView()
         self.tabs = QTabWidget()
+        self.tabs.setTabBar(Tabs(" (000)"))  # die Trefferzahl darf die Reiter nicht verschieben
         self.tabs.setDocumentMode(True)
         self.tabs.tabBar().setDrawBase(False)
+        fixed_scroll(self.palette)
         self.tabs.addTab(self.palette, "Allgemein")
         self.tabs.addTab(self.catalog, "Axis-Katalog")
         box = QVBoxLayout(self)
@@ -121,15 +123,14 @@ class ProductDialog(QDialog):
         self.search = QLineEdit(placeholderText="Modell oder Schlagwort, z. B. P32, Kuppel, 4K, außen, Vandalismus", clearButtonEnabled=True)
         self.search.setAccessibleName("Axis-Katalog durchsuchen")
         self.view = CatalogView("modellwechsel", norm, beside=True)
-        self.plan_note = label("", "muted")
-        self.plan_note.setParent(self)  # ohne Fenster darüber blitzte die Zeile beim Einblenden als eigenes Fenster auf
+        self.plan_note = Slot(1, align=Qt.AlignmentFlag.AlignVCenter)  # Zeile steht immer, auch ohne geplante Art
         self.saved_btn = button("Gespeicherte Filter dazunehmen", self._add_saved)
         self.saved_btn.setParent(self)
         self.saved_btn.setProperty("link", True)
         self.saved_btn.setAutoDefault(False)
+        keep_space(self.saved_btn)
         self._suggest(planned)
-        self.missing = label("", "muted", True)
-        self.missing.hide()
+        self.missing = Slot(2, align=Qt.AlignmentFlag.AlignVCenter)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.ok = bb.button(QDialogButtonBox.StandardButton.Ok)
         self.ok.setText("Modell übernehmen")
@@ -146,20 +147,21 @@ class ProductDialog(QDialog):
         box.setSpacing(8)
         box.addWidget(self.search)
         row = QHBoxLayout()
-        row.addWidget(self.plan_note)
+        row.addWidget(self.plan_note, 1)
         row.addWidget(self.saved_btn)
-        row.addStretch(1)
         box.addLayout(row)
-        box.addWidget(self.missing)
         box.addWidget(self.view, 1)
         box.addWidget(label("Daten: Axis-Produktvergleichstabellen DACH, Q4 2026. Vor der Bestellung im Datenblatt prüfen.", "muted", True))
-        box.addWidget(bb)
+        foot = QHBoxLayout()
+        foot.addWidget(self.missing, 1)
+        foot.addWidget(bb)
+        box.addLayout(foot)
         self.current = current
         self.view.filled.connect(self._note)
         self._note()
         self.view.reset.connect(self._plan_text)
         no_match = bool(planned) and self.view.suggested is None
-        if no_match or current and not self.missing.isHidden():  # nicht heimlich ein anderes Modell vorschlagen
+        if no_match or current and self.missing.text():  # nicht heimlich ein anderes Modell vorschlagen
             self.ok.setEnabled(False)
         elif self.view.list.count():
             self.view.select(current)
@@ -176,9 +178,8 @@ class ProductDialog(QDialog):
     def _plan_text(self):
         found = self.view.suggested is not None
         saved = found and self.view.has_saved()
-        self.plan_note.setText(f"Für „{self.planned}“ hat der Katalog keine Modelle." if not found else
+        self.plan_note.setText("" if not self.planned else f"Für „{self.planned}“ hat der Katalog keine Modelle." if not found else
                                f"Geplant ist „{self.planned}“." + (" Gespeicherte Filter sind aus." if saved else ""))
-        self.plan_note.setVisible(bool(self.planned))
         self.saved_btn.setVisible(saved)
 
     def _add_saved(self):
@@ -192,8 +193,7 @@ class ProductDialog(QDialog):
         """Sagt, warum das bisherige Modell nicht in der Liste steht."""
         rows = range(self.view.list.count())
         gone = bool(self.current) and not self.view.text and all(self.view.list.item(i).data(ROLE).name != self.current for i in rows)
-        self.missing.setText(f"{self.current} passt nicht zu den eingestellten Filtern und steht deshalb nicht in der Liste.")
-        self.missing.setVisible(gone)
+        self.missing.setText(f"{self.current} passt nicht zu den eingestellten Filtern und steht deshalb nicht in der Liste." if gone else "")
 
     def _find(self, text: str):
         if self.view.set_text(text) and not self.view.product():

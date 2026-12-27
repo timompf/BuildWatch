@@ -493,11 +493,11 @@ def test_saved_filter_never_swaps_model_silently(win, qtbot):
     QSettings().setValue("katalog/modellwechsel", '{"form": "ptz"}')
     d = ProductDialog(win, "Axis P3285-LVE 29 mm")
     qtbot.addWidget(d)
-    assert d.product() is None and not d.ok.isEnabled() and "P3285-LVE" in d.missing.text() and not d.missing.isHidden()
+    assert d.product() is None and not d.ok.isEnabled() and "P3285-LVE" in d.missing.text()
     d.view.list.setCurrentRow(0)
     assert d.ok.isEnabled()
     d.view.clear()
-    assert d.missing.isHidden()
+    assert not d.missing.text()
 
 
 def test_zone_filter_sets_lens_and_follows_norm(win, qtbot):
@@ -655,14 +655,14 @@ def test_product_lines_series_and_counts(win):
 def test_active_filters_show_as_tags(win):
     from PySide6.QtWidgets import QPushButton
     view = win.devices.catalog
-    assert view.tags.isHidden() and view.clear_btn.isHidden()
+    assert not view.tags.items and view.clear_btn.isHidden()
     view.lines["M"].setChecked(True)
     view.chips["außen"].setChecked(True)
     view.angle[0].setValue(90)
     view.zones[500].setValue(4)
     tags = [w for w in view.tags.items if isinstance(w, QPushButton)]
     assert [b.text() for b in tags] == ["M-Linie  ×", "Außen  ×", "ab 90°  ×", "Ermessen 4 m  ×"]
-    assert view.tabs.tabText(0) == "Modell (2)" and view.tabs.tabText(1) == "Bild und Reichweite (2)"
+    assert view.tabs.tabText(0) == "Modell (2)" and view.tabs.tabText(1) == "Bild, Reichweite (2)"
     n = view.list.count()
     tags[2].click()
     assert view.angle[0].value() == 0 and view.list.count() >= n and len(view.tags.items) == 3
@@ -763,13 +763,13 @@ def test_rough_plan_is_suggested_in_the_model_dialog(win, qtbot, monkeypatch):
     win.pick_product()
     dlg = seen[0]
     assert dlg.plan_note.text() == "Geplant ist „Dome-Kamera“. Gespeicherte Filter sind aus."
-    assert dlg.missing.isHidden() and not dlg.saved_btn.isHidden() and dlg.view.list.count() == 56
+    assert not dlg.missing.text() and not dlg.saved_btn.isHidden() and dlg.view.list.count() == 56
     assert products.find(d.product).form == "dome"  # erstes Modell ist vorgewählt und wurde übernommen
     dlg.saved_btn.click()
     assert dlg.plan_note.text().endswith("Gespeicherte Filter sind dazugenommen.") and dlg.saved_btn.isHidden()
     assert dlg.view.forms["dome"].isChecked() and dlg.view.chips["außen"].isChecked()
     win.pick_product()  # Modell steht fest: gespeicherte Filter wie bisher
-    assert seen[1].plan_note.isHidden() and seen[1].view.forms["ptz"].isChecked()
+    assert not seen[1].plan_note.text() and seen[1].view.forms["ptz"].isChecked()
 
 
 def test_model_dialog_for_door_station_and_empty_combination(win, qtbot):
@@ -790,7 +790,7 @@ def test_door_station_never_gets_a_camera_preselected(win, qtbot):
     from buildwatch.ui.devices import ProductDialog
     door = ProductDialog(win, planned="cam_door")
     qtbot.addWidget(door)
-    assert door.product() is None and not door.ok.isEnabled() and door.missing.isHidden()
+    assert door.product() is None and not door.ok.isEnabled() and not door.missing.text()
     door.view.list.setCurrentRow(0)
     assert door.ok.isEnabled()
 
