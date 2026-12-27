@@ -56,6 +56,7 @@ jobs:
         run: |
           v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' q/buildwatch/__init__.py)
           mv BuildWatch.msi "BuildWatch-$v.msi"; mv BuildWatch.flatpak "BuildWatch-$v.flatpak"
-          sha256sum "BuildWatch-$v".* | tee SHA256SUMS
-          gh release create "v$v" "BuildWatch-$v.msi" "BuildWatch-$v.flatpak" SHA256SUMS --repo "${{ github.repository }}" \
+          apk="BuildWatch-Vor-Ort-$(cat q/app/VERSION).apk"; cp q/app/BuildWatch-Vor-Ort.apk "$apk" # signiert eingecheckt, der Schlüssel liegt nicht hier
+          sha256sum "BuildWatch-$v".* "$apk" | tee SHA256SUMS
+          gh release create "v$v" "BuildWatch-$v.msi" "BuildWatch-$v.flatpak" "$apk" SHA256SUMS --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" --title "BuildWatch $v" --notes-file "q/docs/releases/$v.md"
