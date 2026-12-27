@@ -5,6 +5,7 @@ import os
 import pkgutil
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -26,7 +27,16 @@ def bausteine(out: Path):
     app = QApplication([])
     print("Oberfläche:", app.platformName())
 
-    import ezdxf
+    from PySide6.QtCore import QSettings
+    app.setOrganizationName(buildwatch.APP_NAME)
+    app.setApplicationName(buildwatch.APP_NAME)
+    s = QSettings()
+    s.setValue("pruefung/wert", "ä")
+    s.sync()
+    assert s.status() == QSettings.Status.NoError and QSettings().value("pruefung/wert") == "ä", "Einstellungen gehen verloren"
+    s.remove("pruefung")
+    print("Einstellungen bleiben erhalten")
+
     from buildwatch import importer
     folder = out / "Pläne Łódź"  # Zeichen außerhalb der deutschen Codepage
     folder.mkdir(exist_ok=True)
@@ -77,6 +87,20 @@ def bausteine(out: Path):
 
 
 def tests():
+    """Verteilt die Testdateien auf vier Läufe nebeneinander."""
+    import subprocess
+    big = ["test_ui.py", "test_docwindow.py", "test_review.py"]
+    folder = here.parent / "tests"
+    groups = [[b] for b in big] + [sorted(p.name for p in folder.glob("test_*.py") if p.name not in big)]
+    runs = [subprocess.Popen([sys.executable, "--python", __file__, "teil", *(str(folder / n) for n in g)], text=True, encoding="utf-8",
+                             errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for g in groups]
+    with ThreadPoolExecutor() as pool:
+        for out in pool.map(lambda r: r.communicate()[0], runs):
+            print(out)
+    return max(r.returncode for r in runs)
+
+
+def teil(files):
     sys.path.insert(0, str(here.parent / "pruef-lib"))
     # QtTest gehört nicht ins Paket. Alles andere kommt weiter aus dem installierten Programm.
     import PySide6
@@ -85,13 +109,13 @@ def tests():
     os.add_dll_directory(str(Path(PySide6.__file__).parent))
     os.add_dll_directory(str(qt))
     import pytest
-    return pytest.main(["-q", "-p", "no:cacheprovider", str(here.parent / "tests")])
+    return pytest.main(["-q", "-p", "no:cacheprovider", *files])
 
 
 def summe(root: Path):
     """Eine Prüfsumme je Teil: zeigt, ob zwei Bauten denselben Inhalt haben."""
     parts = {}
-    for f in sorted(p for p in root.rglob("*") if p.is_file()):
+    for f in sorted((p for p in root.rglob("*") if p.is_file()), key=lambda p: p.relative_to(root).as_posix()):
         rel = f.relative_to(root)
         parts.setdefault(rel.parts[0] if rel.parts[0] != "app" else "/".join(rel.parts[:2]), hashlib.sha256()).update(
             rel.as_posix().encode() + hashlib.sha256(f.read_bytes()).digest())
@@ -102,4 +126,6 @@ def summe(root: Path):
 if __name__ == "__main__":
     if sys.argv[1] == "tests":
         sys.exit(tests())
+    if sys.argv[1] == "teil":
+        sys.exit(teil(sys.argv[2:]))
     {"bausteine": bausteine, "summe": summe}[sys.argv[1]](Path(sys.argv[2]).resolve())

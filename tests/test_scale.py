@@ -1,10 +1,12 @@
+import os
+
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 from buildwatch import detect, scale
 
 FONT = "buildwatch/data/Barlow-Medium.ttf"
-DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+DEJAVU = os.environ.get("DEJAVU", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
 
 @pytest.mark.parametrize("text,h,expected", [

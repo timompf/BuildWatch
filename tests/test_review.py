@@ -153,7 +153,7 @@ def test_save_keeps_mode_and_link_and_survives_refused_chmod(tmp_path, monkeypat
     os.chmod(f, 0o600)
     ln.symlink_to(f)
     store.save(Project(name="neu"), ln)
-    assert ln.is_symlink() and store.load(f).name == "neu" and f.stat().st_mode & 0o777 == 0o600
+    assert ln.is_symlink() and store.load(f).name == "neu" and (os.name == "nt" or f.stat().st_mode & 0o777 == 0o600)
 
     def no(*a):
         raise PermissionError(1, "Operation not permitted")
@@ -389,5 +389,6 @@ def test_first_window_uses_the_bundled_font():
             "from buildwatch.ui import theme, window\n"
             "theme.load_fonts(); w = window.MainWindow(); w.show()\n"
             "print({x.font().families()[0] for x in w.findChildren(QLabel)})")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30).stdout
+    call = [sys.executable, "--python", "-c"] if sys.executable.endswith("BuildWatch.exe") else [sys.executable, "-c"]
+    out = subprocess.run([*call, code], capture_output=True, text=True, timeout=30).stdout
     assert out.strip() == "{'Barlow'}"
