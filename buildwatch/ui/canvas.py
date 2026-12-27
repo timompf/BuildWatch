@@ -8,15 +8,15 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
-from .. import calc, catalog, coverage, floors, layers, notes, products, racks
+from .. import calc, catalog, coverage, floors, layers, notes, products, racks, trees
 from ..model import Cable, Note, Obstacle, Zone, floors_of
 from . import picking, render
 from .doc import Doc
 from .theme import LIGHT, MARK, font
 
-POLY_TOOLS = {"wall", "glass", "hedge", "building", "area", "watch", "private", "cable"}
+POLY_TOOLS = {"wall", "glass", "hedge", "building", "area", "object", "watch", "private", "cable"}
 LINE_TOOLS = {"scale", "measure"}
-AREA_TOOLS = {"building", "area", "watch", "private"}
+AREA_TOOLS = {"building", "area", "object", "watch", "private"}
 HINTS = {
     "scale": "Strecke mit bekannter Länge anklicken: Anfang, dann Ende",
     "measure": "Zwei Punkte anklicken, um die Entfernung zu messen",
@@ -25,6 +25,8 @@ HINTS = {
     "hedge": "Punkte anklicken. Doppelklick oder Eingabetaste beendet die Hecke",
     "building": "Ecken des Gebäudes anklicken. Doppelklick schließt den Umriss",
     "area": "Ecken der freien Fläche anklicken, etwa Innenhof oder Balkon. Doppelklick schließt sie",
+    "object": "Ecken des Gegenstands anklicken, etwa Container oder Regal. Doppelklick schließt den Umriss",
+    "tree": "Baum setzen: Stamm anklicken und bis zum Rand der Krone ziehen. Strg setzt mehrere",
     "watch": "Ecken der Überwachungszone anklicken. Doppelklick schließt die Fläche",
     "private": "Ecken des Privatbereichs anklicken. Doppelklick schließt die Fläche",
     "cable": "Kabelweg anklicken. Doppelklick oder Eingabetaste beendet das Kabel",
@@ -180,6 +182,17 @@ class Canvas(QWidget):
         self.doc.select([d.id])
         return d
 
+    def place_tree(self, x: float, y: float) -> Obstacle:
+        s = self.doc.sheet
+        r = trees.CROWN_M / 2 / s.m_per_px if s.m_per_px else min(s.width, s.height) * 0.04
+        o = Obstacle(kind="tree", points=trees.ring(x, y, r), closed=True, solid=True, height=catalog.OBSTACLE_HEIGHT["tree"], floor=self.doc.floor)
+        s.obstacles.append(o)
+        self.doc.drawn(o)
+        self.doc.touch()
+        self.doc.commit()
+        self.doc.select([o.id])
+        return o
+
     def finish(self) -> None:
         """Begonnene Linie oder Fläche abschließen."""
         pts, tool, s = self._clean(self.points), self.tool, self.doc.sheet
@@ -198,7 +211,7 @@ class Canvas(QWidget):
                 closed = tool in AREA_TOOLS or (len(pts) > 3 and math.dist(pts[0], pts[-1]) < 10 * self.u)
                 if closed and tool not in AREA_TOOLS:
                     pts = pts[:-1]
-                e = Obstacle(kind=tool, points=pts, closed=closed, solid=tool == "building",
+                e = Obstacle(kind=tool, points=pts, closed=closed, solid=tool in catalog.SOLID,
                              height=catalog.OBSTACLE_HEIGHT[tool], floor=self.doc.floor)
                 s.obstacles.append(e)
             self.doc.drawn(e)
@@ -258,6 +271,8 @@ class Canvas(QWidget):
         s = self.doc.sheet
         if layers.is_locked(s, e) or layers.visible(s, self.doc.floor).find(e.id) is None:
             return []
+        if trees.is_ring(e):
+            return [("crown", self.to_win(*e.points[0]), None)]
         if hasattr(e, "points"):
             return [("vertex", self.to_win(*q), i) for i, q in enumerate(e.points)] if len(e.points) <= 60 else []
         if not hasattr(e, "bearing") or catalog.get(e.type).coverage == "none":
@@ -334,6 +349,13 @@ class Canvas(QWidget):
                 self.set_tool("select")
                 self.doc.select(keep)
                 self._drag = ("aim", pos, None)  # gleich weiterziehen richtet aus
+        elif self.tool == "tree":
+            self.place_tree(x, y)
+            if not e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                keep = set(self.doc.selection)
+                self.set_tool("select")
+                self.doc.select(keep)
+                self._drag = ("crown", pos, None)
         elif self.tool in ("note", "memo"):
             n = Note(x=x, y=y, floor=self.doc.floor, numbered=self.tool == "memo")
             self.set_tool("select")
@@ -433,6 +455,8 @@ class Canvas(QWidget):
                 pts = list(el.points)
                 pts[extra] = (x, y)
                 el.points = pts
+            elif kind == "crown":
+                trees.resize(el, max(math.dist(trees.trunk(el), (x, y)), 4 * self.u))
             elif math.dist((x, y), (el.x, el.y)) > 4 * self.u:
                 a = math.degrees(math.atan2(x - el.x, -(y - el.y))) % 360
                 if kind == "aim":

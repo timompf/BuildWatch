@@ -6,11 +6,18 @@ import * as speicher from "./speicher.js";
 import { karte } from "./karte.js";
 import { $, h, icon, knopf, wahl, feld, fenster, frage, meldung, zahl, waehlen, bildLesen, alsBild, amGeraet } from "./teile.js";
 
-const WERKZEUG = [["zeiger", "Auswahl"], ["notiz", "Notiz"], ["gebaeude", "Gebäude"], ["zone", "Zone"], ["privat", "Privat"]];
-const ART = { gebaeude: "building", zone: "watch", privat: "private" };
-const HINWEIS = { notiz: "Tippe auf die Stelle für die Notiz", gebaeude: "Tippe die Ecken des Gebäudes an", zone: "Tippe die Ecken der Überwachungszone an", privat: "Tippe die Ecken des Bereichs an, der nicht aufgenommen werden darf",
+const WERKZEUG = [["zeiger", "Auswahl"], ["notiz", "Notiz"], ["zone", "Zone"], ["gebaeude", "Gebäude"], ["hindernis", "Hindernis"], ["leuchte", "Leuchte"]];
+const UNTER = { zone: [["watch", "Überwachung"], ["private", "Privat"]], hindernis: [["object", "Gegenstand"], ["tree", "Baum"], ["wall", "Wand"], ["glass", "Glas"], ["hedge", "Hecke"]] };
+const LINIE = ["wall", "glass", "hedge"], WEG = ["notes", "obstacles", "zones"];
+const HINWEIS = { notiz: "Tippe auf die Stelle für die Notiz", building: "Tippe die Ecken des Gebäudes an", watch: "Tippe die Ecken der Überwachungszone an", private: "Tippe die Ecken des Bereichs an, der nicht aufgenommen werden darf",
+  object: "Tippe die Ecken des Gegenstands an", tree: "Tippe auf den Stamm", wall: "Tippe die Punkte der Wand an", glass: "Tippe die Punkte der Glasfläche an", hedge: "Tippe die Punkte der Hecke an", leuchte: "Tippe auf die Stelle der Leuchte",
   messen: "Tippe Anfang und Ende der Strecke an", massstab: "Tippe Anfang und Ende einer Strecke an, deren Länge du kennst" };
 
+/** Was das Werkzeug zeichnet: Art des Hindernisses oder der Zone, sonst null. */
+const art = () => S.werkzeug === "gebaeude" ? "building" : S.unter[S.werkzeug] ?? null;
+const mitEcken = () => art() && art() !== "tree";
+const mindestens = () => LINIE.includes(art()) ? 2 : 3;
+const beweglich = (t, e) => WEG.includes(t) || (t === "devices" && e.type === "lamp"); // Kameras und Technik plant das Programm
 let S = null; // offener Plan: alles, was zur Sitzung gehört
 const blatt = () => S?.p.sheets[S.nr];
 const gewaehlt = () => blatt() && S.auswahl ? m.finde(blatt(), S.auswahl) : [null, null];
@@ -18,12 +25,12 @@ export const offenerSatz = id => S?.satz.id === id ? S.satz : null;
 
 export function oeffnen(satz, dateien, rufe) {
   const cv = h("canvas", { "aria-label": "Plan" });
-  S = { satz, p: satz.projekt, dateien, rufe, nr: 0, geschoss: "", auswahl: null, werkzeug: "zeiger", punkte: [], ziel: null, strecke: null, liste: false, cv, c: cv.getContext("2d"),
+  S = { satz, p: satz.projekt, dateien, rufe, nr: 0, geschoss: "", auswahl: null, werkzeug: "zeiger", punkte: [], ziel: null, strecke: null, liste: false, unter: { zone: "watch", hindernis: "object" }, baum: null, cv, c: cv.getContext("2d"),
     k: 1, x: 0, y: 0, w: 1, h: 1, dpr: 1, bilder: new Map(), urls: new Map(), vor: [], nach: [], stand: "", winkel: localStorage.winkel !== "0", neu: new Map(), finger: new Map(), tat: null };
   S.stand = stand();
   const el = S.el = {
     titel: h("button", { type: "button", className: "titel", onclick: plaene }), undo: knopf("undo", "Rückgängig", () => zurueck(S.vor, S.nach)), redo: knopf("redo", "Wiederholen", () => zurueck(S.nach, S.vor)),
-    liste: knopf("liste", "Notizen und Flächen", () => { S.liste = !S.liste; waehleElement(null); }),
+    liste: knopf("liste", "Notizen und Elemente", () => { S.liste = !S.liste; waehleElement(null); }),
     flaeche: h("div", { className: "flaeche" }, cv), mass: h("button", { type: "button", className: "mass", onclick: () => waehle("massstab") }),
     messen: knopf("messen", "Strecke messen", () => waehle(S.werkzeug === "messen" ? "zeiger" : "messen")),
     zeichnen: h("div", { className: "zeichnen" }), angaben: h("section", { className: "angaben", "aria-label": "Angaben" }), anfang: h("div", { className: "anfang" }),
@@ -222,10 +229,10 @@ function male() {
 function entwurf(c, e, s) {
   const pts = [...S.punkte, ...(S.ziel ? [S.ziel.q] : [])], strecke = S.strecke ?? (["messen", "massstab"].includes(S.werkzeug) ? pts : null);
   const l = strecke ?? pts;
-  if (!l.length || (S.werkzeug === "notiz" && !strecke)) return;
+  if (!l.length || (!mitEcken() && !strecke)) return;
   c.save(); c.lineJoin = c.lineCap = "round"; c.strokeStyle = r.MARKE; c.lineWidth = 2.6 * e;
   c.beginPath(); l.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
-  if (!strecke && l.length > 2) { c.globalAlpha = .14; c.fillStyle = r.MARKE; c.fill(); c.globalAlpha = 1; }
+  if (!strecke && l.length > 2 && mindestens() > 2) { c.globalAlpha = .14; c.fillStyle = r.MARKE; c.fill(); c.globalAlpha = 1; }
   c.stroke();
   l.forEach(([x, y], i) => { c.beginPath(); c.arc(x, y, (i || strecke ? 5 : 8) * e, 0, 7); c.fillStyle = i || strecke ? r.MARKE : "#fff"; c.fill(); c.stroke(); });
   c.restore();
@@ -258,13 +265,15 @@ function zeichnen() {
   el.messen.classList.toggle("an", w === "messen"); el.messen.ariaPressed = String(w === "messen");
   el.zeichnen.hidden = !s || w === "zeiger";
   const l = S.strecke && s.m_per_px ? r.meter(m.abstand(...S.strecke) * s.m_per_px) : "";
-  if (!(w in ART)) el.zeichnen.replaceChildren(knopf("zu", "Beenden", () => waehle("zeiger")), h("span", { className: "voll", role: "status" }, l || HINWEIS[w] || ""));
+  const arten = !n && UNTER[w] && h("div", { className: "arten", role: "group", "aria-label": "Art" }, UNTER[w].map(([k, name]) =>
+    h("button", { type: "button", className: S.unter[w] === k ? "an" : "", ariaPressed: String(S.unter[w] === k), onclick: () => { S.unter[w] = k; zeichnen(); } }, name)));
+  if (!mitEcken()) el.zeichnen.replaceChildren(...[arten, knopf("zu", "Beenden", () => waehle("zeiger")), h("span", { className: "voll", role: "status" }, l || HINWEIS[art() ?? w] || "")].filter(Boolean));
   else {
     const winkel = knopf("winkel", "Rechte Winkel halten", () => { S.winkel = !S.winkel; localStorage.winkel = S.winkel ? "1" : "0"; zeichnen(); });
     winkel.classList.toggle("an", S.winkel); winkel.ariaPressed = String(S.winkel);
-    const fl = n > 2 && s.m_per_px ? r.quadrat(m.flaeche(S.punkte) * s.m_per_px ** 2) : "";
-    el.zeichnen.replaceChildren(...[knopf("zu", n ? "Verwerfen" : "Beenden", () => { if (n) { S.punkte = []; zeichnen(); } else waehle("zeiger"); }), h("span", { className: "voll", role: "status" }, n ? `${n} ${n === 1 ? "Ecke" : "Ecken"}` : HINWEIS[w], fl && h("br"), fl),
-      winkel, n > 0 && knopf("undo", "Letzte Ecke zurück", () => { S.punkte.pop(); zeichnen(); }), n > 0 && h("button", { type: "button", className: "haupt", disabled: n < 3, onclick: abschliessen }, "Fertig")].filter(Boolean));
+    const fl = n > 2 && mindestens() > 2 && s.m_per_px ? r.quadrat(m.flaeche(S.punkte) * s.m_per_px ** 2) : "";
+    el.zeichnen.replaceChildren(...[arten, knopf("zu", n ? "Verwerfen" : "Beenden", () => { if (n) { S.punkte = []; zeichnen(); } else waehle("zeiger"); }), h("span", { className: "voll", role: "status" }, n ? `${n} ${mindestens() > 2 ? n === 1 ? "Ecke" : "Ecken" : n === 1 ? "Punkt" : "Punkte"}` : HINWEIS[art()], fl && h("br"), fl),
+      winkel, n > 0 && knopf("undo", "Letzte Ecke zurück", () => { S.punkte.pop(); zeichnen(); }), n > 0 && h("button", { type: "button", className: "haupt", disabled: n < mindestens(), onclick: () => abschliessen() }, "Fertig")].filter(Boolean));
   }
   el.undo.disabled = !S.vor.length && !n;
   massstab(); zeichne();
@@ -316,15 +325,18 @@ function angaben(neu = false) {
     if (e.numbered) inhalt.push(fotos(f => f.note === e.id, { note: e.id }));
   } else if (t === "devices") {
     titel(e.name || "Gerät", [D.geraete[e.type]?.name ?? "Unbekanntes Gerät", e.product].filter(Boolean).join(" · "));
+    if (e.type === "lamp") inhalt.push(feld("Name", eingabe("name", h("input", { maxLength: 80 }))), meterfeld("Leuchtet wie weit, in m", e.range_m ?? D.leuchte.vorgabe.range_m, .5, 500, v => { e.range_m = v; }),
+      meterfeld("Höhe in m", e.height ?? D.leuchte.vorgabe.height, .1, 200, v => { e.height = v; }));
     inhalt.push(feld("Notiz", eingabe("note", h("textarea", { placeholder: "Was ist hier wichtig?" }))), fotos(f => f.device === e.id, { device: e.id }));
   } else if (t === "obstacles") {
-    titel(D.hindernisse[e.kind]?.name ?? "Hindernis", e.kind === "building" || e.kind === "area" ? r.groesse(e, mpp) : "");
+    titel(D.hindernisse[e.kind]?.name ?? "Hindernis", m.istBaum(e) || !mpp ? "" : e.solid || e.kind === "area" ? r.groesse(e, mpp) : r.meter(m.laenge(e) * mpp, 1));
     if (e.kind !== "area") {
-      const i = h("input", { inputMode: "decimal", value: r.meter(e.height).replace(" m", "") });
-      const setze = v => { if (v == null || !(v >= .1 && v <= 200)) { i.value = r.meter(e.height).replace(" m", ""); return meldung("Die Höhe muss zwischen 0,1 und 200 m liegen."); } e.height = Math.round(v * 100) / 100; i.value = r.meter(e.height).replace(" m", ""); festhalten(false); };
-      i.onchange = () => setze(zahl(i.value));
-      inhalt.push(feld("Höhe in m", h("div", { className: "schritt" }, h("button", { type: "button", "aria-label": "Niedriger", onclick: () => setze(Math.max(.5, e.height - .5)) }, "−"), i, h("button", { type: "button", "aria-label": "Höher", onclick: () => setze(e.height + .5) }, "+"))));
+      const baum = m.istBaum(e), merken = () => { if (baum) S.baum = { r: mpp && m.krone(e) * mpp, height: e.height }; };
+      inhalt.push(meterfeld("Höhe in m", e.height, .1, 200, v => { e.height = v; merken(); }));
+      if (baum && mpp) inhalt.push(meterfeld("Durchmesser der Krone in m", 2 * m.krone(e) * mpp, .5, 50, v => { e.points = m.ring(m.stamm(e), v / 2 / mpp); merken(); }));
+      else if (baum) inhalt.push(h("p", { className: "leise" }, "Für den Durchmesser der Krone fehlt der Maßstab."));
     }
+    inhalt.push(feld("Name", eingabe("name", h("input", { maxLength: 80 }))));
   } else if (t === "zones") {
     titel(e.kind === "watch" ? "Überwachungszone" : "Privatbereich", r.groesse(e, mpp));
     inhalt.push(feld("Name", eingabe("name", h("input", { maxLength: 80 }))));
@@ -334,13 +346,24 @@ function angaben(neu = false) {
       hinweis.textContent = lv[l].hinweis;
       inhalt.push(feld("Was soll erkennbar sein?", w), hinweis);
     } else inhalt.push(h("label", { className: "haken" }, h("input", { type: "checkbox", checked: !!e.masked, onchange: v => { e.masked = v.target.checked; festhalten(); } }), "In den Kameras maskieren"));
-  } else titel(e.name || "Kabel", mpp ? r.meter(e.points.reduce((n, q, i) => i ? n + m.abstand(q, e.points[i - 1]) : 0, 0) * mpp, 1) : "");
-  if (["notes", "obstacles", "zones"].includes(t)) inhalt.push(h("div", { className: "unten" }, h("button", { type: "button", className: "weg", onclick: () => {
-    m.entferne(blatt(), e.id); S.p.photos = S.p.photos.filter(f => f.note !== e.id); S.auswahl = null; festhalten(); angaben(); zeichne(); meldung("Gelöscht. Mit Rückgängig holst du es zurück.");
-  } }, "Löschen")));
+  } else titel(e.name || "Kabel", mpp ? r.meter(m.laenge(e) * mpp, 1) : "");
+  if (beweglich(t, e)) inhalt.push(h("div", { className: "unten" }, h("button", { type: "button", className: "weg", onclick: () => {
+    m.entferne(blatt(), e.id); S.p.photos = S.p.photos.filter(f => f.note !== e.id && f.device !== e.id); S.auswahl = null; festhalten(); angaben(); zeichne(); meldung("Gelöscht. Mit Rückgängig holst du es zurück.");
+  } }, "Löschen"), (t === "devices" || e.kind === "tree") && h("button", { type: "button", className: "neben", onclick: () => { if (t !== "devices") S.unter.hindernis = "tree"; waehle(t === "devices" ? "leuchte" : "hindernis"); } }, t === "devices" ? "Weitere Leuchte" : "Weiterer Baum")));
   el.hidden = false; el.dataset.id = e.id;
   el.replaceChildren(...inhalt.filter(Boolean)); el.scrollTop = oben;
   if (neu && t === "notes") el.querySelector("textarea").focus();
+}
+/** Zahl in Metern mit Knöpfen für halbe Meter. */
+function meterfeld(name, wert, min, max, setzen) {
+  const zeige = v => r.meter(v).replace(" m", ""), i = h("input", { inputMode: "decimal", value: zeige(wert), "aria-label": name });
+  const setze = v => {
+    if (v == null || !(v >= min && v <= max)) { i.value = zeige(wert); return meldung(`Der Wert muss zwischen ${String(min).replace(".", ",")} und ${max} m liegen.`); }
+    wert = Math.round(v * 100) / 100; setzen(wert); i.value = zeige(wert); festhalten(false); zeichne();
+  };
+  i.onchange = () => setze(zahl(i.value));
+  // kein <label>: Ein Tipp auf den Namen würde den ersten Knopf drücken
+  return h("div", { className: "feld" }, h("span", {}, name), h("div", { className: "schritt" }, h("button", { type: "button", "aria-label": `${name}: weniger`, onclick: () => setze(Math.max(min, wert - .5)) }, "−"), i, h("button", { type: "button", "aria-label": `${name}: mehr`, onclick: () => setze(Math.min(max, wert + .5)) }, "+")));
 }
 const notizTitel = e => `Notiz ${m.notizen(S.p).find(n => n.id === e.id)?.nr ?? ""}`.trim();
 /** Fotos tragen den Text ihrer Notiz als Beschriftung, so stehen sie auch in den Dokumenten richtig. */
@@ -382,16 +405,18 @@ function uebersicht() {
     !l.length && h("p", { className: "leise" }, "Noch keine Notizen."),
     frei.length && h("h2", { style: "margin-top:16px" }, "Weitere Fotos"),
     frei.length && h("div", { className: "fotos" }, frei.map(f => h("button", { type: "button", "aria-label": f.caption || "Foto ansehen", onclick: () => gross(f) }, h("img", { src: adresse(f), alt: "" })))),
-    s && h("h2", { style: "margin-top:16px" }, "Flächen"),
+    s && h("h2", { style: "margin-top:16px" }, "Eingezeichnet"),
     ...(s ? s.zones.map(z => zeile(farbe(z.kind === "watch" ? lv[Math.min(z.level ?? 1, lv.length - 1)].farbe : "#5A6670"), z.name || "Zone", [z.kind === "watch" ? lv[Math.min(z.level ?? 1, lv.length - 1)].name : "Privatbereich", r.groesse(z, s.m_per_px)].filter(Boolean).join(" · "), () => geh(s, z))) : []),
-    ...(s ? s.obstacles.filter(o => o.kind === "building").map((o, i) => zeile(farbe("#5B4A3F"), `Gebäude ${i + 1}`, [r.groesse(o, s.m_per_px), `${r.meter(o.height, 1)} hoch`].filter(Boolean).join(" · "), () => geh(s, o))) : []),
+    ...(s ? s.obstacles.filter(o => o.kind === "building").map((o, i) => zeile(farbe(r.HIND.building), o.name || `Gebäude ${i + 1}`, [r.groesse(o, s.m_per_px), `${r.meter(o.height, 1)} hoch`].filter(Boolean).join(" · "), () => geh(s, o))) : []),
+    ...(s ? s.obstacles.filter(o => D.hindernisse[o.kind] && !["building", "area"].includes(o.kind)).map(o => zeile(farbe(r.HIND[o.kind]), o.name || D.hindernisse[o.kind].name, [o.name && D.hindernisse[o.kind].name, `${r.meter(o.height, 1)} hoch`].filter(Boolean).join(" · "), () => geh(s, o))) : []),
+    ...(s ? s.devices.filter(d => d.type === "lamp").map(d => zeile(farbe(r.LICHT), d.name || "Leuchte", d.name && "Leuchte", () => geh(s, d))) : []),
   ].filter(Boolean);
 }
 
 // --- Zeichnen ---
 function ziel(q) {
   const s = blatt(), nah = 20 * u();
-  if (S.werkzeug in ART) {
+  if (mitEcken()) {
     let best = null, d = nah;
     const pruefe = p => { const n = m.abstand(p, q); if (n < d) { best = p; d = n; } };
     if (S.punkte.length > 2) pruefe(S.punkte[0]);
@@ -406,8 +431,16 @@ async function setze(q) {
   if (w === "notiz") {
     const n = m.neueNotiz(...q, S.geschoss);
     s.notes.push(n); S.werkzeug = "zeiger"; zeichnen(); waehleElement(n.id, true);
-  } else if (w in ART) {
-    if (S.punkte.length > 2 && m.abstand(S.punkte[0], q) < 1e-6) return abschliessen();
+  } else if (w === "leuchte" || art() === "tree") {
+    let e;
+    if (w === "leuchte") s.devices.push(e = m.neueLeuchte(S.p, ...q, S.geschoss));
+    else {
+      const rad = s.m_per_px ? (S.baum?.r || D.krone / 2) / s.m_per_px : Math.min(s.width, s.height) * .04; // der nächste Baum wird wie der letzte
+      e = m.neuesHindernis("tree", m.ring(q, rad), S.geschoss); e.height = S.baum?.height ?? e.height; s.obstacles.push(e);
+    }
+    S.werkzeug = "zeiger"; S.auswahl = e.id; S.liste = false; zeichnen(); festhalten(); angaben(true);
+  } else if (mitEcken()) {
+    if (S.punkte.length > 2 && m.abstand(S.punkte[0], q) < 1e-6) return abschliessen(true);
     if (!S.punkte.length || m.abstand(S.punkte.at(-1), q) > 4 * u()) S.punkte.push(q);
     zeichnen();
   } else if (w === "messen" || w === "massstab") {
@@ -435,12 +468,12 @@ async function laenge(s, px) {
   if (l) { s.m_per_px = l / px; s.scale_source = "Strecke angelegt"; S.werkzeug = "zeiger"; festhalten(); }
   zeichnen();
 }
-function abschliessen() {
-  const s = blatt(), p = S.punkte, art = ART[S.werkzeug];
-  if (p.length < 3) return;
-  if (m.flaeche(p) < 16 * u() ** 2) return meldung("Die Fläche ist zu klein. Setze die Ecken weiter auseinander.");
-  const e = art === "building" ? m.neuesHindernis(art, p, S.geschoss) : m.neueZone(s, art, p, S.geschoss);
-  (art === "building" ? s.obstacles : s.zones).push(e);
+function abschliessen(zu = false) {
+  const s = blatt(), p = S.punkte, a = art(), linie = LINIE.includes(a), hindernis = !["watch", "private"].includes(a);
+  if (p.length < mindestens()) return;
+  if (!linie && m.flaeche(p) < 16 * u() ** 2) return meldung("Die Fläche ist zu klein. Setze die Ecken weiter auseinander.");
+  const e = hindernis ? m.neuesHindernis(a, p, S.geschoss, !linie || zu) : m.neueZone(s, a, p, S.geschoss);
+  (hindernis ? s.obstacles : s.zones).push(e);
   S.punkte = []; S.werkzeug = "zeiger"; S.auswahl = e.id; S.liste = false;
   festhalten(); angaben(true);
 }
@@ -456,7 +489,7 @@ function treffer(q) {
 }
 function griff(q) {
   const [t, e] = gewaehlt();
-  if (!e?.points || !["obstacles", "zones"].includes(t) || e.points.length > 60) return null;
+  if (!e?.points || !["obstacles", "zones"].includes(t) || e.points.length > 60 || m.istBaum(e)) return null;
   let best = null, d = 24 * u();
   e.points.forEach((p, i) => { const n = m.abstand(p, q); if (n < d) { d = n; best = { art: "ecke", e, i }; } });
   if (!best) r.mitten(e).forEach((p, i) => { const n = m.abstand(p, q); if (n < 16 * u() && n < d) { d = n; best = { art: "neueEcke", e, i: i + 1 }; } });
@@ -479,7 +512,7 @@ function finger(cv) {
     if (S.werkzeug !== "zeiger" && e.button !== 1) { S.ziel = { finger: p, q: ziel(q) }; S.tat = { art: "setzen" }; return zeichne(); }
     const g = griff(q), [t, w] = gewaehlt();
     if (g) S.tat = { ...g, start: p, alt: structuredClone({ points: g.e.points }) };
-    else if (w && ["notes", "obstacles", "zones"].includes(t) && treffer(q) === w) S.tat = { art: "schieben", e: w, start: p, alt: structuredClone(w.points ? { points: w.points, holes: w.holes ?? [] } : { x: w.x, y: w.y }) };
+    else if (w && beweglich(t, w) && treffer(q) === w) S.tat = { art: "schieben", e: w, start: p, alt: structuredClone(w.points ? { points: w.points, holes: w.holes ?? [] } : { x: w.x, y: w.y }) };
     else S.tat = { art: "ansicht", start: p, x: S.x, y: S.y };
   };
   cv.onpointermove = e => {
@@ -520,7 +553,9 @@ function finger(cv) {
     zeichne();
   };
   cv.onpointerup = e => ende(e, true);
-  cv.onmousedown = e => e.preventDefault(); // kommt nach dem Tippen und nähme dem neuen Notizfeld die Tastatur weg
+  cv.onmousedown = e => e.preventDefault();
+  // Ohne das kämen nach dem Tippen noch Mausklicks. Sie träfen die Angaben, die gerade unter dem Finger aufgegangen sind.
+  cv.addEventListener("touchend", e => e.cancelable && e.preventDefault(), { passive: false });
   cv.onpointercancel = e => ende(e, false);
   cv.onwheel = e => { e.preventDefault(); zoome(Math.exp(-e.deltaY / 400), ...lage(e)); massstab(); zeichne(); };
 }

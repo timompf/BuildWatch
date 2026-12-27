@@ -24,7 +24,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 1. Bild, PDF, DXF oder DWG öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
 2. Erkannten Maßstab prüfen und übernehmen, sonst eine bekannte Strecke anlegen.
 3. Kamera aus der Palette setzen oder ein Axis-Modell wählen, am Griff drehen.
-4. Wände, Hecken und Zonen einzeichnen, Kabel ziehen.
+4. Wände, Hecken, Bäume, Gegenstände und Zonen einzeichnen, Kabel ziehen.
    Switch, Rekorder oder USV auf einen Netzwerkschrank ziehen baut sie ein, im Plan bleibt nur der Schrank.
    Innenraum, Etage, Balkon oder Dach: **+ Geschoss** über dem Plan. Jedes Geschoss hat eigene Geräte, Wände und Zonen.
    Was auf mehreren gilt, nur einmal zeichnen und in den Eigenschaften unter „Gilt auch für“ anhaken.

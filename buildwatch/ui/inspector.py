@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, layers, limits, optics, products, racks
+from .. import calc, catalog, coverage, floors, layers, limits, optics, products, racks, trees
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
@@ -583,7 +583,7 @@ class Inspector(QScrollArea):
     def _obstacle(self, sel):
         self.box.addWidget(label(catalog.OBSTACLES.get(sel[0].kind, "Hindernis") if len(sel) == 1 else f"{len(sel)} Hindernisse", "heading"))
         f = self._form(sel)
-        name = f.text("Name", "name", tip="Steht im Reiter „Ebenen“, bei Gebäuden auch im Plan und in den Dokumenten")
+        name = f.text("Name", "name", tip="Steht im Reiter „Ebenen“, bei Gegenständen und Bäumen auch im Plan, bei Gebäuden in den Dokumenten")
         name.setPlaceholderText(picking.title(self.doc.sheet, sel[0]) if not sel[0].name else "")
         if any(o.kind == "area" for o in sel):
             self.box.addLayout(f)
@@ -593,6 +593,13 @@ class Inspector(QScrollArea):
         f.number("Höhe", "height", 0.1, 200, 0.1, 2, "m",
                  tip="Niedrige Hindernisse verdecken nur einen Teil des Bereichs dahinter")
         self._height_hint(f, sel, "Oberkante ")
+        if all(trees.is_ring(o) for o in sel):
+            self.box.addLayout(f)
+            if mpp := self.doc.sheet.m_per_px:
+                c = self._form([trees.Crown(o, mpp) for o in sel])
+                c.number("Krone", "diameter", 0.5, 50, 0.5, 1, "m", tip="Durchmesser der Krone. Im Plan am Griff ziehen geht auch")
+                self.box.addLayout(c)
+            return
         f.check("Umriss geschlossen", "closed")
         self.box.addLayout(f)
 

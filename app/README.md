@@ -1,6 +1,6 @@
 # BuildWatch Vor Ort
 
-App für Android 10 und neuer: beim Kunden Notizen mit Fotos, Gebäude, Überwachungszonen und Privatbereiche in den Plan zeichnen. Sie liest und schreibt dieselben `.buildwatch`-Dateien wie das Programm.
+App für Android 10 und neuer: beim Kunden Notizen mit Fotos, Gebäude, Überwachungszonen, Privatbereiche, Hindernisse (Gegenstand, Baum, Wand, Glas, Hecke) und Leuchten in den Plan zeichnen. Sie liest und schreibt dieselben `.buildwatch`-Dateien wie das Programm.
 
 ## Ablauf
 
