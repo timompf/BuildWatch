@@ -158,4 +158,4 @@ def test_everything_fits_the_smallest_window(win, qtbot):
         qtbot.wait(20)
         body = win.inspector.widget()
         wide = [(type(w).__name__, getattr(w, "title", ""), w.minimumSizeHint().width()) for w in body.findChildren(object) if hasattr(w, "minimumSizeHint") and w.isVisible() and w.minimumSizeHint().width() > 298]
-        assert body.minimumSizeHint().width() <= win.inspector.viewport().width(), wide
+        assert body.minimumSizeHint().width() <= win.inspector.viewport().width() + 1, wide  # Windows rundet Schriftbreiten anders
