@@ -10,7 +10,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from . import catalog, floors, optics
+from . import catalog, floors, limits, optics
 from .model import Device, Obstacle, Settings, Sheet, floors_of
 
 EMPTY = Polygon()
@@ -272,6 +272,17 @@ def _lit(sheet: Sheet, st: Settings):
     return merge([c.visible for d in sheet.devices if d.type == "lamp" and (c := _compute(sheet, d, st))] or [EMPTY])
 
 
+def _tilted(h, t, v, span, near, reach, full) -> tuple[float, float]:
+    """Entfernungen, die eine PTZ-Kamera durch Neigen erreicht. Ohne bekannten Neigebereich die der jetzigen Neigung."""
+    if not span:
+        return near, reach
+    ends = [x for x in (optics.vertical_limits(h, t, a, v) for a in span) if x]
+    # Dazwischen erfasst die Kamera alles: am nächsten steil nach unten, am weitesten flach
+    top = optics.auto_tilt(h, t, v, full)
+    far = full if span[0] <= top <= span[1] else max([reach, *(min(x[1], full) for x in ends)])
+    return min([near, *(x[0] for x in ends)]), far
+
+
 def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | None = None, clip=None) -> Coverage | None:
     mpp = sheet.m_per_px
     kind = catalog.get(d.type).coverage
@@ -287,27 +298,32 @@ def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | No
     else:
         slant = optics.distance_for(lv[0].px_m, d.res_w, d.hfov, d.lens)
         reach = d.range_m or ground(slant, dh)
-        v = optics.vfov(d.hfov, d.res_w, d.res_h, d.lens)
+        v = optics.device_vfov(d)
+        span = limits.tilt(d)
         tilt = d.tilt
         if d.hfov >= 360:
-            limits = (0.0, math.inf)
+            seen = (0.0, math.inf)
         else:
             if d.tilt_auto:
                 tilt = optics.auto_tilt(h, t, v, reach)
-            limits = optics.vertical_limits(h, t, tilt, v)
+                if span:  # weiter lässt sich der Kamerakopf nicht neigen
+                    tilt = min(max(tilt, span[0]), span[1])
+            seen = optics.vertical_limits(h, t, tilt, v)
         lamps = _lit(sheet, st) if st.night and d.ir_m is not None else None
         if st.night and d.ir_m is not None:  # erst nach der Neigung, die Kamera bewegt sich nachts nicht
             ir = min(reach, ground(d.ir_m, dh))
             if lamps is None or lamps.is_empty:
                 reach, lamps = ir, None
-        if limits is None or reach <= 0:
+        if seen is None or reach <= 0:
             return Coverage(bands=[EMPTY] * len(lv), tilt=tilt)
-        near, reach = limits[0], min(limits[1], reach)
+        full = reach
+        near, reach = seen[0], min(seen[1], reach)
         radii = [ground(optics.distance_for(l.px_m, d.res_w, d.hfov, d.lens), dh) for l in lv]
         blockers = _blockers(sheet, st)
 
     x, y = at or _origin(sheet, d, blockers, mpp)
-    shade = _shadows(x, y, h, t, reach, blockers, mpp)
+    sweep = _tilted(h, t, v, span, near, reach, full) if kind == "camera" and d.pan_range > 0 else (near, reach)
+    shade = _shadows(x, y, h, t, max(reach, sweep[1]), blockers, mpp)
     if kind == "camera":
         shade += [polygon(z.points, mpp) for z in sheet.zones if z.kind == "private" and z.masked]
     shade = merge(shade) if shade else None
@@ -327,13 +343,14 @@ def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | No
     if dark is not None or clip is not None:
         far = shapely.hausdorff_distance(Point(x, y), visible) if not visible.is_empty else 0.0
         reach = min(reach, float(far))
+        sweep = sweep[0], min(sweep[1], reach) if dark is not None else sweep[1]
     cov = Coverage(visible=visible, near=near, reach=reach, tilt=tilt, at=Point(x, y))
     if kind == "camera":
         discs = [Point(x, y).buffer(r, quad_segs=48) if r > 0 else EMPTY for r in radii] + [EMPTY]
         cov.bands = [minus(common(visible, discs[i]), discs[i + 1]) for i in range(len(lv))]
         cov.weak = minus(visible, discs[0]) if reach > radii[0] + 0.01 else EMPTY
         if d.pan_range > 0:
-            cov.swivel = lit(sector(x, y, d.bearing, min(d.pan_range + d.hfov, 360), near, reach))
+            cov.swivel = lit(sector(x, y, d.bearing, min(d.pan_range + d.hfov, 360), *sweep))
     return cov
 
 
