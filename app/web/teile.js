@@ -23,6 +23,8 @@ const PFADE = {
   hindernis: "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9", leuchte: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3",
   mehr: "M12 5h.01M12 12h.01M12 19h.01", zu: "M6 6l12 12M18 6L6 18", karte: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
   bild: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01", blatt: "M4 4h16v16H4zM4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16", suche: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l5 5",
+  info: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5M12 8h.01", minus: "M5 12h14", runter: "M7 10l5 5 5-5", sichern: "M12 4v11M8 11l4 4 4-4M5 19h14",
+  tonne: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
   winkel: "M5 4v15h15M5 13h6v6", haken: "M5 13l4 4L19 7", ebenen: "M12 4l9 5-9 5-9-5zM3 14l9 5 9-5", stift: "M5 19l1-4L16 5l3 3L9 18z", plus: "M12 5v14M5 12h14",
 };
 export function icon(name) {
@@ -40,22 +42,36 @@ let uhr = 0;
 export function meldung(text) {
   const m = $("#meldung");
   m.textContent = text; m.classList.add("da");
-  clearTimeout(uhr); uhr = setTimeout(() => m.classList.remove("da"), 4500);
+  clearTimeout(uhr); uhr = setTimeout(() => m.classList.remove("da"), Math.max(4500, text.length * 90));
 }
 
+/** Inhalt ersetzen, ohne dass Tastatur und Vorlesehilfe ihre Stelle verlieren. */
+export function tausche(e, kinder) {
+  const a = document.activeElement, drin = a !== e && e.contains(a), kennung = x => x.tagName + (x.ariaLabel || x.textContent);
+  const alt = drin && kennung(a);
+  e.replaceChildren(...kinder.filter(Boolean));
+  if (!drin) return;
+  const z = [...e.querySelectorAll("button, select, [type=checkbox]")].find(x => !x.disabled && kennung(x) === alt) ?? e.querySelector("h2");
+  if (z?.tagName === "H2") z.tabIndex = -1;
+  z?.focus({ preventScroll: true });
+}
+
+let fensterNr = 0;
 /** Fenster zeigen. `bau(fertig)` liefert den Inhalt, das Ergebnis ist der Wert von `fertig` oder undefined. */
 export function fenster(bau, klasse = "") {
   return new Promise(ja => {
     let wert;
     const d = h("dialog", { className: klasse, onclose: () => { d.remove(); ja(wert); }, onclick: e => { const b = d.getBoundingClientRect(); if (e.target === d && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) d.close(); } });
     d.append(...[bau(v => { wert = v; d.close(); })].flat());
+    const t = d.querySelector("h2");
+    if (t) { t.id ||= `fenster${++fensterNr}`; d.setAttribute("aria-labelledby", t.id); } else d.ariaLabel = "Foto";
     document.body.append(d);
     d.showModal();
   });
 }
 export const frage = (titel, text, ja, gefahr = false) => fenster(f => [h("h2", {}, titel), h("p", { className: "leise" }, text), h("div", { className: "unten" },
   h("button", { className: "neben", onclick: () => f(false) }, "Abbrechen"), h("button", { className: gefahr ? "neben weg" : "haupt", onclick: () => f(true) }, ja))]);
-export const menue = (titel, punkte) => fenster(f => [h("h2", {}, titel), ...punkte.filter(Boolean).map(([sym, t, u, tun]) => wahl(sym, t, u, () => { f(); tun(); }))]);
+export const menue = (titel, punkte) => fenster(f => [h("h2", {}, titel), ...punkte.filter(Boolean).map(([sym, t, u, tun]) => { const b = wahl(sym, t, u, () => { f(); tun(); }); b.classList.toggle("loescht", sym === "tonne"); return b; })]);
 
 /** Zahl in deutscher Schreibweise, sonst null. */
 export const zahl = t => /^\s*\d+([.,]\d+)?\s*$/.test(t) ? +t.replace(",", ".") : null;

@@ -1,5 +1,6 @@
 // Übersicht der Projekte und Projektdateien
 import D from "./daten.js";
+import NEU from "./neu.js";
 import { neueId, neuesProjekt, pruefe, bilder, notizen } from "./model.js";
 import * as zip from "./zip.js";
 import * as speicher from "./speicher.js";
@@ -14,19 +15,36 @@ async function start() {
     const p = s.projekt, n = notizen(p).length, neu = s.geaendert > (s.weitergegeben ?? 0);
     return h("div", { className: "projekt" },
       h("button", { type: "button", onclick: () => zeige(s.id) }, h("strong", {}, p.name), h("span", { className: "leise" }, [p.customer, p.address].filter(Boolean).join(" · ") || "Ohne Anschrift"),
-        h("span", { className: "leise" }, `${n === 1 ? "1 Notiz" : `${n} Notizen`} · geändert ${zeit(s.geaendert)}${neu ? " · noch nicht weitergegeben" : ""}`)),
+        h("span", { className: "leise" }, `${n === 1 ? "1 Notiz" : n ? `${n} Notizen` : "Keine Notizen"} · geändert ${zeit(s.geaendert)}`),
+        neu && h("span", { className: "offen" }, icon("teilen"), "Noch nicht weitergegeben")),
       knopf("mehr", `Mehr zu ${p.name}`, () => menue(p.name, [
         ["teilen", "Weitergeben", "Projektdatei per Mail, Cloud oder USB an den Rechner", () => ausgeben(s.id, "teilen")],
-        ["haken", "Als Datei sichern", "In einen Ordner auf diesem Gerät", () => ausgeben(s.id, "sichern")],
-        ["zu", "Vom Gerät löschen", neu ? "Die letzten Änderungen gibt es nur hier" : "Zuletzt weitergegeben " + zeit(s.weitergegeben), () => loesche(s)],
+        ["sichern", "Als Datei sichern", "In einen Ordner auf diesem Gerät", () => ausgeben(s.id, "sichern")],
+        ["tonne", "Vom Gerät löschen", neu ? "Die letzten Änderungen gibt es nur hier" : "Zuletzt weitergegeben " + zeit(s.weitergegeben), () => loesche(s)],
       ])));
   };
   $("#start").replaceChildren(
-    h("header", {}, h("h1", {}, "BuildWatch Vor Ort")),
-    h("div", { className: "liste" }, alle.length ? alle.map(zeile) : h("div", { className: "leer" }, h("h2", {}, "Noch kein Projekt"),
+    h("header", {}, h("h1", {}, "BuildWatch Vor Ort"), knopf("info", "Über die App", ueber)),
+    h("div", { className: "liste" }, hinweis(alle.length), alle.length ? alle.map(zeile) : h("div", { className: "leer" }, h("h2", {}, "Noch kein Projekt"),
       h("p", { className: "leise" }, "Öffne eine Projektdatei aus BuildWatch oder lege beim Kunden ein neues Projekt an."))),
     h("footer", {}, h("button", { type: "button", className: "neben", onclick: laden }, "Datei öffnen"), h("button", { type: "button", className: "haupt", onclick: neu }, "Neues Projekt")));
   $("#plan").hidden = true; $("#start").hidden = false;
+}
+
+/** Nach einem Update einmal zeigen, was neu ist. Wer die App frisch installiert, braucht das nicht. */
+function hinweis(benutzt) {
+  const v = NEU[0].version, gesehen = () => { localStorage.gesehen = v; };
+  if (localStorage.gesehen === v) return null;
+  if (!localStorage.gesehen && !benutzt) return gesehen();
+  const e = h("div", { className: "projekt neues" }, h("button", { type: "button", onclick: () => { gesehen(); e.remove(); ueber(); } }, h("strong", {}, `Neu in Version ${v}`), h("span", { className: "leise" }, "Antippen, um die Neuerungen zu lesen")),
+    knopf("zu", "Hinweis schließen", () => { gesehen(); e.remove(); }));
+  return e;
+}
+function ueber() {
+  const punkte = n => h("ul", {}, n.punkte.map(t => h("li", {}, t))), [n, ...alt] = NEU;
+  fenster(f => [h("h2", {}, "BuildWatch Vor Ort"), h("p", { className: "leise" }, `Version ${n.version} vom ${n.datum}`), h("h3", {}, "Neu in dieser Version"), punkte(n),
+    h("details", {}, h("summary", {}, "Frühere Versionen"), alt.flatMap(a => [h("h3", {}, `${a.version} vom ${a.datum}`), punkte(a)])),
+    h("div", { className: "unten" }, h("button", { type: "button", className: "haupt", autofocus: true, onclick: () => f() }, "Schließen"))]);
 }
 
 async function zeige(id) {
@@ -41,7 +59,7 @@ async function loesche(s) {
 
 function neu() {
   const n = h("input", { required: true, maxLength: 120 }), k = h("input", { maxLength: 200 }), a = h("input", { maxLength: 300, placeholder: "Straße Hausnummer, Ort" });
-  fenster(f => h("form", { onsubmit: e => { e.preventDefault(); f([n, k, a].map(i => i.value.trim())); } }, h("h2", {}, "Neues Projekt"), feld("Name", n), feld("Kunde", k), feld("Anschrift", a),
+  fenster(f => h("form", { onsubmit: e => { e.preventDefault(); f([n, k, a].map(i => i.value.trim())); } }, h("h2", {}, "Neues Projekt"), feld("Name", n), feld("Kunde (optional)", k), feld("Anschrift (optional)", a),
     h("div", { className: "unten" }, h("button", { type: "button", className: "neben", onclick: () => f() }, "Abbrechen"), h("button", { className: "haupt" }, "Anlegen"))))
     .then(async w => { if (!w) return; const s = { id: neueId(), projekt: neuesProjekt(...w), geaendert: Date.now() }; await speicher.sichern(s); zeige(s.id); });
 }

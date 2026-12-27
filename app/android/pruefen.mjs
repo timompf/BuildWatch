@@ -59,10 +59,14 @@ store.save(Project(name="Probe", sheets=[Sheet(name="Hof", image=png, width=512,
 sh(`am start -W -n ${APP}/.Haupt`);
 await verbinden();
 await bis("Übersicht", () => js(`document.body.innerText.includes("Noch kein Projekt")`));
-oben = +(/mFrame=\[0,(\d+)\]|statusBars.*?frame=\[0,0\]\[\d+,(\d+)\]/.exec(sh("dumpsys window InsetsController; dumpsys window | grep -m1 -E 'type=statusBars.*frame'"))?.slice(1).find(Boolean) ?? 0);
+// Abstand der Seite zum oberen Rand messen: einmal tippen und nachsehen, wo es ankommt. Die Angaben von dumpsys stimmen kurz nach dem Start nicht
+await js(`addEventListener("pointerdown", e => { globalThis.tipp = e.clientY; }, true)`);
+await warte(2000);
+sh("input tap 540 1200");
+oben = 1200 - await bis("Probetipp", () => js("globalThis.tipp")) * await js("devicePixelRatio");
 bild("1-start");
 const [w, h, d] = await js("[innerWidth, innerHeight, devicePixelRatio]");
-sag(`App startet, ${w} × ${h} Punkte bei ${d}-facher Auflösung, Statusleiste ${oben} px, ${await js("navigator.userAgent.match(/Chrome\\/\\d+/)[0]")}`);
+sag(`App startet, ${w} × ${h} Punkte bei ${d}-facher Auflösung, Statusleiste ${Math.round(oben)} px, ${await js("navigator.userAgent.match(/Chrome\\/\\d+/)[0]")}`);
 
 // Karten: erlaubter Dienst ja, fremder nein
 const netz = u => js(`fetch("netz?u=" + encodeURIComponent(${JSON.stringify(u)})).then(async r => [r.status, (await r.blob()).size])`);
@@ -155,6 +159,18 @@ await tippe(".flaeche canvas", .7, .75);
 await bis("Leuchte gesetzt", () => js(`document.querySelector(".angaben h2")?.textContent === "L01"`));
 bild("3-baum-leuchte");
 sag("Baum und Leuchte gesetzt, Krone geändert");
+
+// Große Schrift aus den Android-Einstellungen: nichts darf seitlich herausragen
+sh("settings put system font_scale 2.0");
+await bis("Große Schrift", () => js(`parseFloat(getComputedStyle(document.querySelector(".titel strong")).fontSize) >= 30 || document.querySelector(".werkzeug").offsetHeight > 90`), 20000);
+await warte(1000);
+bild("3-grosse-schrift");
+const raus = await js(`[...document.querySelectorAll("#plan button")].filter(b => b.checkVisibility() && (b.getBoundingClientRect().right > innerWidth + 1 || b.scrollWidth > b.clientWidth + 2)).map(b => b.ariaLabel || b.textContent).join(", ")`);
+if (raus) { console.log(`::error::Bei doppelter Schrift zu breit: ${raus}`); process.exit(1); }
+sag("Doppelte Schriftgröße passt");
+sh("settings put system font_scale 1.0");
+await bis("Normale Schrift", () => js(`document.querySelector(".werkzeug").offsetHeight < 90`), 20000);
+await warte(1000);
 
 // Weitergeben
 await tippe('[aria-label="Weitergeben"]');

@@ -103,7 +103,20 @@ function geraet(c, u, d, sel, mpp) {
   c.lineWidth = sel ? 4 : 2; c.strokeStyle = sel ? MARKE : lampe ? TINTE : "#fff"; c.stroke();
   if (lampe) { c.fillStyle = TINTE; c.font = "600 13px Barlow, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(D.leuchte.kuerzel, 0, 1); }
   c.restore();
-  if (d.name) schild(c, u, d.x, d.y + 14 * u, d.name);
+}
+
+/** Setzt Namen dorthin, wo sie weder Symbole noch andere Namen verdecken. Ohne freie Stelle erst beim Heranzoomen. */
+function namen(c, u, liste, belegt) {
+  c.font = "500 12px Barlow, sans-serif";
+  for (const { x, y, r, text, immer } of liste) {
+    const b = c.measureText(text).width + 10, h = 19, a = x / u, o = y / u;
+    const stellen = r ? [[a, o + r], [a, o - r - h], [a + r + b / 2, o - h / 2], [a - r - b / 2, o - h / 2]] : [[a, o - 9], [a, o + 14], [a, o - 32]];
+    const kasten = ([p, q]) => [p - b / 2, q, p + b / 2, q + h], frei = k => belegt.every(n => k[2] <= n[0] || k[0] >= n[2] || k[3] <= n[1] || k[1] >= n[3]);
+    const s = stellen.find(p => frei(kasten(p))) ?? (immer && stellen[0]);
+    if (!s) continue;
+    belegt.push(kasten(s));
+    schild(c, u, s[0] * u, s[1] * u, text);
+  }
 }
 
 function nummer(c, u, x, y, t, sel) {
@@ -137,12 +150,13 @@ export function plan(c, { projekt, blatt: s, bild, geschoss: g, auswahl, nr, u }
   }
   const geraete = auf(s, "devices", g).filter(d => !d.rack);
   for (const d of geraete) geraet(c, u, d, sel(d), mpp);
-  for (const z of zonen) {
-    const [x, y] = beschriftung(z.points);
-    schild(c, u, x, y - 9 * u, z.name || (z.kind === "private" ? "Privatbereich" : "Zone"));
-  }
-  for (const o of eigene) if (o.name && ["object", "tree"].includes(o.kind)) { const [x, y] = beschriftung(o.points); schild(c, u, x, y + (o.kind === "tree" ? 6 : -9) * u, o.name); }
-  const n = auf(s, "notes", g);
+  const n = auf(s, "notes", g), mitte = (e, text) => { const [x, y] = beschriftung(e.points); return { x, y, text, immer: sel(e) }; };
+  const punkt = (x, y, r) => [x / u - r, y / u - r, x / u + r, y / u + r];
+  namen(c, u, [
+    ...geraete.filter(d => d.name).sort((a, b) => sel(b) - sel(a)).map(d => ({ x: d.x, y: d.y, r: 14, text: d.name, immer: sel(d) })),
+    ...zonen.map(z => mitte(z, z.name || (z.kind === "private" ? "Privatbereich" : "Zone"))),
+    ...eigene.filter(o => o.name && ["object", "tree"].includes(o.kind)).map(o => mitte(o, o.name)),
+  ], [...geraete.map(d => punkt(d.x, d.y, 11)), ...n.filter(e => e.numbered).map(e => punkt(e.x, e.y, 12)), ...geraete.filter(d => nr.has(d.id)).map(d => punkt(d.x + 16 * u, d.y - 16 * u, 12))]);
   for (const e of n) if (!e.numbered) schild(c, u, e.x, e.y, e.text || "Text", { bg: "#FFF6CC", px: 13, mitte: false, fg: sel(e) ? MARKE : TINTE });
   for (const d of geraete) if (nr.has(d.id)) nummer(c, u, d.x + 16 * u, d.y - 16 * u, String(nr.get(d.id)), false);
   for (const e of n) if (e.numbered) nummer(c, u, e.x, e.y, String(nr.get(e.id) ?? "?"), sel(e));

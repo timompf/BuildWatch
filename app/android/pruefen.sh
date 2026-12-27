@@ -12,7 +12,8 @@ emulator -avd vorort -no-window -no-audio -no-snapshot -no-boot-anim -dns-server
 trap 'tail -5 pruefung/emulator.txt; timeout 20 adb logcat -d >pruefung/logcat.txt || true; timeout 20 adb emu kill || true' EXIT
 sleep 5; kill -0 $! # Emulator läuft
 timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-adb root >/dev/null; sleep 3; adb wait-for-device
+for n in 1 2 3 4 5; do adb root >/dev/null && break; sleep 4; done; sleep 3; # direkt nach dem Start ist die Verbindung manchmal noch zu
+ adb wait-for-device
 adb install -r BuildWatch-Vor-Ort.apk
 timeout 600 node app/android/pruefen.mjs
 python - <<'P'

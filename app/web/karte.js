@@ -12,7 +12,7 @@ const warte = ms => new Promise(j => setTimeout(j, ms));
 /** Zeigt die Karte. Ergebnis: { blatt, daten, anschrift } oder null */
 export function karte(anschrift) {
   return new Promise(fertig => {
-    const wurzel = $("#karte"), cv = h("canvas", { "aria-label": "Karte" }), c = cv.getContext("2d");
+    const wurzel = $("#karte"), cv = h("canvas", { "aria-label": "Karte. Pfeiltasten verschieben, Plus und Minus zoomen", role: "application", tabIndex: 0 }), c = cv.getContext("2d");
     let quelle = D.karten[0], [cx, cy] = geo.hin(51.2, 10.4), k = 3000, w = 1, hh = 1, dpr = 1, ort = "", genau = null, bild = 0, weg = false, grund = "";
     const kacheln = new Map(), offen = new Map(), fehler = new Map(), finger = new Map();
 
@@ -21,11 +21,12 @@ export function karte(anschrift) {
     const nehmen = h("button", { type: "button", className: "haupt", onclick: uebernehmen }, "Ausschnitt übernehmen");
     const alsKarte = h("button", { type: "button", onclick: () => setze(D.karten[0]) }, "Karte"), alsLuft = h("button", { type: "button", onclick: luftbild }, "Luftbild");
     const orten = knopf("standort", "Mein Standort", standort, { className: "icon orten" });
-    const flaeche = h("div", { className: "flaeche" }, cv, herkunft, orten, treffer);
+    const schweb = h("div", { className: "schweb" }, orten, knopf("plus", "Näher heran", () => zoomen(1 / 1.6, w / 2, hh / 2)), knopf("minus", "Weiter weg", () => zoomen(1.6, w / 2, hh / 2)));
+    const flaeche = h("div", { className: "flaeche" }, cv, h("div", { className: "rand" }, schweb, herkunft), treffer);
     wurzel.replaceChildren(
       h("div", { className: "leiste" }, knopf("zurueck", "Zurück", () => schluss(null)), h("form", { onsubmit: e => { e.preventDefault(); suche.blur(); finden(); } }, suche), knopf("suche", "Suchen", () => { suche.blur(); finden(); })),
       flaeche, h("footer", {}, info, h("div", { className: "zwei" }, alsKarte, alsLuft), nehmen));
-    wurzel.hidden = false;
+    $("#plan").hidden = true; wurzel.hidden = false;
     wurzel.zurueck = () => treffer.hidden ? schluss(null) : (treffer.hidden = true);
 
     const groesse = new ResizeObserver(() => {
@@ -37,7 +38,7 @@ export function karte(anschrift) {
     const sicht = () => { if (document.hidden) ruhe(); else if (ich || folgt) suchen(); };
     document.addEventListener("visibilitychange", sicht);
 
-    function schluss(e) { weg = true; ruhe(); document.removeEventListener("visibilitychange", sicht); groesse.disconnect(); for (const a of offen.values()) a.abort(); for (const b of kacheln.values()) b.close(); wurzel.hidden = true; wurzel.replaceChildren(); fertig(e); }
+    function schluss(e) { weg = true; ruhe(); document.removeEventListener("visibilitychange", sicht); groesse.disconnect(); for (const a of offen.values()) a.abort(); for (const b of kacheln.values()) b.close(); wurzel.hidden = true; $("#plan").hidden = false; wurzel.replaceChildren(); fertig(e); }
     const mitte = () => geo.her(cx, cy), boden = () => geo.boden(mitte()[0], k);
     const stufe = () => Math.max(quelle.wms ? LUFT : 3, Math.min(quelle.zoom, Math.ceil(Math.log2(geo.WELT / geo.kachelPx(quelle) / (k / Math.min(dpr, 2))) - .35)));
 
@@ -206,6 +207,14 @@ export function karte(anschrift) {
     };
     cv.onpointerup = cv.onpointercancel = e => { finger.delete(e.pointerId); vor = null; malen(); };
     cv.onwheel = e => { e.preventDefault(); zoomen(Math.exp(e.deltaY / 400), ...lage(e)); };
+
+    cv.onkeydown = e => {
+      const r = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (r) { folgt = false; cx += r[0] * 60 * k; cy += r[1] * 60 * k; malen(); }
+      else if (e.key === "+" || e.key === "-") zoomen(e.key === "+" ? 1 / 1.6 : 1.6, w / 2, hh / 2);
+      else return;
+      e.preventDefault();
+    };
 
     // --- Übernehmen ---
     async function uebernehmen() {
