@@ -42,6 +42,7 @@ class Options:
     others: bool = True  # die übrigen Geschosse blass dazu
     hidden: bool = True  # im Plan Ausgeblendetes weglassen
     groups: frozenset | None = None  # nur Geräte dieser Gewerke, None = alle
+    symbol: float = 1.0  # Größe der Gerätesymbole, im Ausdruck kleiner
 
 
 def to_path(geom, mpp: float) -> QPainterPath:
@@ -272,23 +273,24 @@ def _device(p, d, u, opt, selection):
     p.save()
     p.translate(d.x, d.y)
     p.scale(u, u)
-    icons.draw_device(p, d.type, SYMBOL, d.bearing, MARK if d.id in selection else None)
+    icons.draw_device(p, d.type, SYMBOL * opt.symbol, d.bearing, MARK if d.id in selection else None)
     p.restore()
     if opt.labels and d.name:
-        plate(p, d.x, d.y + SYMBOL * 0.62 * u, d.name, u)
+        plate(p, d.x, d.y + SYMBOL * opt.symbol * 0.62 * u, d.name, u)
 
 
 def _notes(p, sheet: Sheet, u, opt, selection, marks):
     """Notizen liegen über allem anderen, damit kein Bezug verdeckt ist."""
     how, nr = marks
+    at = max(BADGE_AT * opt.symbol, 9)  # die Nummer verdeckt auch ein kleines Symbol nicht ganz
     spots, count = [], {}
     for d in sheet.devices:  # Notizen am Eingebauten stehen nebeneinander am Schrank
         h = racks.host(sheet, d)
         if d.id in nr and _shown(h, opt):
             n = count[h.id] = count.get(h.id, -1) + 1
-            spots.append((d, d.x + (BADGE_AT + n * (BADGE + 3)) * u, d.y - BADGE_AT * u, f"{d.name}: {d.note}" if d.rack else d.note))
+            spots.append((d, d.x + (at + n * (BADGE + 3)) * u, d.y - at * u, f"{d.name}: {d.note}" if d.rack else d.note))
     spots += [(n, n.x, n.y, n.text) for n in sheet.notes if n.numbered]
-    half, low = SYMBOL * 0.6, SYMBOL * 0.62 + (17 if opt.labels else 0)
+    half, low = SYMBOL * opt.symbol * 0.6, SYMBOL * opt.symbol * 0.62 + (17 if opt.labels else 0)
     taken = [QRectF(d.x - half * u, d.y - half * u, 2 * half * u, (half + low) * u) for d in sheet.devices if _shown(d, opt)]
 
     def size(t):

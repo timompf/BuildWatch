@@ -23,9 +23,9 @@ def test_choice_is_saved_and_new_floors_join():
 
 def test_nonsense_in_a_file_falls_back():
     d = Project(sheets=[house()]).to_dict()
-    d["prints"] |= {"paper": "B7", "orient": "schief", "ratio": 77, "out": "doc", "lists": ["x", "tech"], "pages": {"a": "b", "weg/*": ["all"]}}
+    d["prints"] |= {"paper": "B7", "symbols": "riesig", "orient": "schief", "ratio": 77, "out": "doc", "lists": ["x", "tech"], "pages": {"a": "b", "weg/*": ["all"]}}
     q = Project.from_dict(d).prints
-    assert (q.paper, q.orient, q.ratio, q.out, q.lists, q.pages) == ("A3", "auto", 0, "pdf", ["tech"], {})
+    assert (q.paper, q.symbols, q.orient, q.ratio, q.out, q.lists, q.pages) == ("A3", "mittel", "auto", 0, "pdf", ["tech"], {})
 
 
 def test_filled_knows_what_a_kind_shows():

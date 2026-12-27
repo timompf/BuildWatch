@@ -426,7 +426,7 @@ class Page:
 
     def shot(self, shot: Shot, opt, pr: PrintSet, how: str | None = None):
         leaf = shot.leaf
-        self.plan(leaf.sheet, replace(opt, hidden=not pr.hidden), leaf.floor, how=how, kind=leaf.kind, ghost=pr.ghost, ratio=pr.ratio, tile=shot.tile)
+        self.plan(leaf.sheet, replace(opt, hidden=not pr.hidden, symbol=plansets.SYMBOLS[pr.symbols][1]), leaf.floor, how=how, kind=leaf.kind, ghost=pr.ghost, ratio=pr.ratio, tile=shot.tile)
 
 
 class _Pdf(Page):
