@@ -146,9 +146,11 @@ class PrintDialog(QDialog):
         self.notes = self._combo("Notizen", {m: m for m in notes.MODES}, notes.mode(project))
         self.notes.setEnabled(self.opt.notes and bool(notes.items(project)))
         self.out = self._combo("Ausgabe", dict(plansets.OUTS), self.pr.out)
+        self.symbols = self._combo("Symbole", {k: v[0] for k, v in plansets.SYMBOLS.items()}, self.pr.symbols)
+        self.symbols.setToolTip("Größe der Gerätesymbole auf dem Papier, auch in den Dokumenten")
         g = QGridLayout()
         g.setSpacing(4)
-        for c, row, col, span in ((self.paper, 0, 0, 2), (self.orient, 0, 2, 2), (self.ratio, 0, 4, 2), (self.notes, 2, 0, 3), (self.out, 2, 3, 3)):
+        for c, row, col, span in ((self.paper, 0, 0, 2), (self.orient, 0, 2, 2), (self.ratio, 0, 4, 2), (self.symbols, 2, 0, 2), (self.out, 2, 2, 4), (self.notes, 4, 0, 6)):
             c.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             g.addWidget(label(c.accessibleName(), "muted"), row, col, 1, span)
             g.addWidget(c, row + 1, col, 1, span)
@@ -210,7 +212,7 @@ class PrintDialog(QDialog):
                 pr.pages.pop(key, None)
             else:
                 pr.pages[key] = kinds
-        pr.paper, pr.orient, pr.ratio, pr.out = (c.currentData() for c in (self.paper, self.orient, self.ratio, self.out))
+        pr.paper, pr.orient, pr.ratio, pr.out, pr.symbols = (c.currentData() for c in (self.paper, self.orient, self.ratio, self.out, self.symbols))
         pr.toc, pr.ghost, pr.hidden = self.toc.isChecked(), self.ghost.isChecked(), self.hidden.isChecked()
         pr.lists = [k for k, c in self.lists.items() if c.isChecked()]
 

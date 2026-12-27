@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import lru_cache
 from html import escape
@@ -11,7 +11,7 @@ from PySide6.QtCore import QByteArray, QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QImage, QPageLayout, QPageSize, QPainter, QPainterPath, QPdfWriter, QPen, QTextDocument,
                            QTextDocumentWriter, QTextLayout, QTextOption)
 
-from .. import APP_NAME, __version__, notes
+from .. import APP_NAME, __version__, notes, plansets
 from ..docs import engine
 from ..docs.engine import Book, Card, Context, Heading, Images, Pairs, Plan, Sign, Table, Text, Title
 from ..docs.forms import BY_KEY, Document
@@ -312,7 +312,7 @@ class Layout:
 
     def plan(self, b: Plan):
         self.page(self.heading, A3_WIDE, plain=True)
-        opt = render.Options(hidden=False)  # Dokumente sind vollständig, auch wenn im Plan etwas ausgeblendet ist
+        opt = plan_options(self.doc)
         doc = self.doc
 
         def draw(p, no):
@@ -512,6 +512,11 @@ class Layout:
             p.end()
 
 
+def plan_options(doc) -> render.Options:
+    """Pläne in Dokumenten sind vollständig, auch wenn im Plan etwas ausgeblendet ist. Symbole so groß wie in der PDF-Ausgabe."""
+    return render.Options(hidden=False, symbol=plansets.SYMBOLS[doc.project.prints.symbols][1])
+
+
 def engine_auto(book: Book, key: str, d: Document):
     from ..docs import auto
     ctx = Context()
@@ -613,7 +618,7 @@ def to_html(doc: Doc, parts: list[tuple[str, list]]) -> tuple[str, dict[str, QIm
             elif isinstance(b, Images):
                 out += [f"<p>{img(QImage.fromData(d), 400)}<br>{e(c)}</p>" for d, c in b.items]
             elif isinstance(b, Plan):
-                out.append(f"<p>{img(report.sheet_image(doc, b.sheet, render.Options(floor=b.floor, others=b.floor is None, hidden=False), 1600, notes.doc_mode(doc.project)), 600)}<br>{e(b.sheet.title(b.floor))}</p>")
+                out.append(f"<p>{img(report.sheet_image(doc, b.sheet, replace(plan_options(doc), floor=b.floor, others=b.floor is None), 1600, notes.doc_mode(doc.project)), 600)}<br>{e(b.sheet.title(b.floor))}</p>")
             elif isinstance(b, Sign):
                 out.append("<p></p><p></p>" + "".join(f"<p>{'_' * 45}<br>{e(r)}: Ort, Datum, Name, Unterschrift</p>" for r in b.roles))
     return "<html><body style='font-family:sans-serif;font-size:10pt'>" + "".join(out) + "</body></html>", images
