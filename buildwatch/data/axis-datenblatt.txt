@@ -1,0 +1,159 @@
+# Einstellmöglichkeiten der Axis-Kameras. Quelle: Datenblätter aller Modelle auf axis.com (de-DE), abgerufen am 27.12.2026.
+# "-" heißt: keine Angabe im Datenblatt. Dann sperrt BuildWatch nichts.
+# Zoom: betrieb = optischer Zoom im laufenden Betrieb; fern = Motor, zum Einrichten aus der Ferne; hand = von Hand am Objektiv; fest = Festbrennweite; ? = Datenblatt widerspricht sich
+# Schwenken: ± Grad, endlos = ohne Anschlag. Drehen: um die Blickachse, digital = nur im Bild
+# Bezug der Neigung:
+#   unten     0 = waagerecht, 90 = senkrecht nach unten
+#   lot       0 = senkrecht zur Montagefläche. An der Decke geht es bis senkrecht nach unten, zur Waagerechten hin nur bis zum größten Wert.
+#             Axis nennt den Nullpunkt nicht, er folgt aus den Zahlen: Q3556-LVE braucht für das Teleobjektiv 89° statt 80°.
+#   gehaeuse  bezogen auf das Gehäuse
+#   fest      nicht neigbar (Fisheye)
+#   ?         Nullpunkt im Datenblatt nicht genannt und nicht ableitbar, daher nur Anzeige
+# Tempo: höchstes Schwenken/Neigen in Grad je Sekunde. Ton: ja = Mikrofon, Audioeingang oder gekoppeltes Audiogerät. Hochformat: Corridor Format
+# M3086-V, M3216-LVE, Q1808-LE: Das Datenblatt nennt den senkrechten Winkel nicht für die Auflösung im Katalog, daher "-".
+# Modell|Variante|Winkel senkrecht|Zoom|Schwenken|Neigen|Bezug|Drehen|Tempo|Bilder je s|Codecs|Ton|Hochformat|Leistung max. W|Fokus ab m|Gewicht g
+Q1728-LE|13 mm|58-27|fern|-|-|-|-|-|60|AV1,H.265,H.264,MJPEG|ja|ja|25.5|0.5|4800
+Q1728-LE|48 mm|24-7|fern|-|-|-|-|-|60|AV1,H.265,H.264,MJPEG|ja|ja|25.5|1.4|4880
+Q1728|13 mm|58-27|fern|-|-|-|-|-|60|AV1,H.265,H.264,MJPEG|ja|ja|12.95|0.5|529
+Q1728|48 mm|24-7|fern|-|-|-|-|-|60|AV1,H.265,H.264,MJPEG|ja|ja|12.95|1.4|611
+Q1726-LE||54-24.6|betrieb|-|-|-|-|-|120|AV1,H.265,H.264,MJPEG|ja|ja|25.5|0.5|4844
+Q1726||54-24.6|betrieb|-|-|-|-|-|120|AV1,H.265,H.264,MJPEG|ja|ja|12.95|0.5|575
+Q1715||42-2.2|betrieb|-|-|-|-|-|120|H.265,H.264,MJPEG|ja|ja|14.2|-|650
+Q1686-DLE||26-5|fern|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|-|25.5|3|5100
+Q1656-DLE||63-26|fern|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|-|25.5|0.5|5000
+Q1656||63-27|fern|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|8.2|0.5|790
+Q1656-LE||60-27|fern|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|25.5|0.5|4400
+P1518-LE|6 mm|62-26|?|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|25.5|1|3850
+P1518-LE|29 mm|16-6|betrieb|15|-15..15|gehaeuse|-|-|60|H.265,H.264,MJPEG|ja|ja|25.5|2.5|3850
+P1518-E|6 mm|62-26|?|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|25.5|1|3650
+P1518-E|29 mm|16-6|betrieb|15|-15..15|gehaeuse|-|-|60|H.265,H.264,MJPEG|ja|ja|25.5|2.5|3650
+P1388||64-26|hand|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|12.13|-|765
+P1387||80-18|hand|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|11.73|-|775
+P1385||64-15|hand|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|9.31|-|775
+P1388-LE||64-26|hand|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|25.5|-|3340
+P1387-LE||80-18|hand|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|25.5|-|3350
+P1385-E||64-15|hand|-|-|-|-|-|60|H.265,H.264,MJPEG|ja|ja|25.5|-|3165
+M1137 Mk II||82-19|hand|-|-|-|-|-|30|H.265,H.264,MJPEG|ja|-|7.2|0.8|240
+M1137-E Mk II||71-24|fern|-|-|-|-|-|30|H.265,H.264,MJPEG|ja|-|7.2|0.8|1800
+M1135 Mk II||49-19|hand|-|-|-|-|-|30|H.265,H.264,MJPEG|ja|-|7.2|0.8|240
+M1135-E Mk II||53-18|fern|-|-|-|-|-|30|H.265,H.264,MJPEG|ja|-|7.2|0.8|1800
+M1075-L Mk II||55|fest|-|-|-|-|-|30|H.265,H.264,MJPEG|ja|ja|12.95|-|153
+M1055-L||55|fest|-|-|-|-|-|30|H.265,H.264,MJPEG|-|-|4.3|-|137
+Q1809-LE|24 mm|64-32|fern|180|0..90|unten|-90..270|-|30|H.265,H.264,MJPEG|ja|-|25.5|1.4|3400
+Q1809-LE|150 mm|15-5|fern|180|0..90|unten|-90..270|-|30|H.265,H.264,MJPEG|ja|-|25.5|5|3200
+Q1808-LE|48 mm|-|betrieb|180|0..90|unten|-90..270|-|60|H.265,H.264,MJPEG|ja|ja|25.5|1.4|3200
+Q1808-LE|150 mm|-|betrieb|180|0..90|unten|-90..270|-|60|H.265,H.264,MJPEG|ja|ja|25.5|5|3200
+Q1806-LE||39-1.3|betrieb|180|0..90|unten|-90..270|-|90|H.265,H.264,MJPEG|ja|ja|25.5|1.2|3200
+Q1805-LE||39-1.3|betrieb|180|0..90|unten|-90..270|-|90|H.265,H.264,MJPEG|ja|ja|25.5|1.2|3200
+Q1800-LE||22-1.3|fern|180|0..90|unten|-90..270|-|90|H.265,H.264,MJPEG|ja|ja|25.5|1.2|3200
+Q1800-LE-3||22-1.3|fern|180|0..90|unten|-90..270|-|90|H.265,H.264,MJPEG|ja|ja|25.5|1.2|3200
+P1488-LE||62-26|fern|-|-|-|-|-|60|AV1,H.265,H.264,MJPEG|ja|ja|12.95|0.6|1400
+P1487-LE||77-26|fern|-|-|-|-|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.95|0.3|1370
+P1485-LE|28 mm|16.5-6.3|fern|-|-|-|-|-|60|AV1,H.265,H.264,MJPEG|ja|ja|12.95|2.5|1380
+P1475-LE||61-20|fern|-|-|-|-|-|60|AV1,H.265,H.264,MJPEG|ja|ja|12|0.5|1350
+M2048-LE||67|fest|180|0..90|unten|-135..225|-|30|H.265,H.264,MJPEG|ja|ja|12.95|1|490
+M2036-LE||71|fest|-|-|-|-|-|30|H.265,H.264,MJPEG|ja|ja|12.95|0.5|491
+M2035-LE|3,2 mm|54|fest|-|-|-|-|-|30|H.265,H.264,MJPEG|ja|ja|12.95|1.2|491
+M2035-LE|8 mm|22|fest|-|-|-|-|-|30|H.265,H.264,MJPEG|ja|ja|12.95|3|491
+Q9307-LV||74-29|fern|190|-10..80|lot|±190|-|30|H.265,H.264,MJPEG|ja|ja|25.5|1|1650
+Q9227-SLV||89.2|fest|-|-10..10|gehaeuse|-|-|30|H.265,H.264,MJPEG|ja|ja|12.95|1|1740
+Q3628-VE||56-27|fern|190|-8..75|lot|±97|-|60|H.265,H.264,MJPEG|ja|ja|25|1.5|2100
+Q3626-VE||56-30|fern|190|-8..75|lot|±97|-|60|H.265,H.264,MJPEG|ja|ja|25|0.5|2100
+Q3558-LVE||56-28|betrieb|180|-42..80|lot|±180|-|60|AV1,H.265,H.264,MJPEG|ja|ja|25.5|0.5|2310
+Q3556-LVE||54-25|betrieb|180|-42..80|lot|±180|-|120|AV1,H.265,H.264,MJPEG|ja|ja|25.5|0.5|2360
+Q3556-LVE|51 mm|18-5|betrieb|180|-42..89|lot|±180|-|120|AV1,H.265,H.264,MJPEG|ja|ja|25.5|2.6|2360
+Q3548-LVE||56-28|betrieb|180|-42..80|lot|±180|-|60|AV1,H.265,H.264,MJPEG|ja|ja|25.5|0.5|2310
+Q3546-LVE||54-25|betrieb|180|-42..80|lot|±180|-|120|AV1,H.265,H.264,MJPEG|ja|ja|25.5|0.5|2360
+Q3546-LVE|51 mm|18-5|betrieb|180|-42..89|lot|±180|-|120|AV1,H.265,H.264,MJPEG|ja|ja|25.5|2.6|2360
+Q3538-SLVE||56-28|betrieb|180|-43..80|lot|±175|-|60|H.265,H.264,MJPEG|ja|ja|23|-|2200
+P3408-VE||56-17|fern|180|-40..75|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.95|1|1200
+P3407-VE||76-26|fern|180|-40..75|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.95|1|1200
+P3288-LVE||56-17|fern|190|-45..80|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.9|1|860
+P3288-LV||56-17|fern|190|-45..80|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.9|1|820
+P3287-LVE||76-26|fern|190|-45..80|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.6|1|860
+P3287-LV||76-26|fern|190|-45..80|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.6|1|820
+P3285-LVE|10 mm|52-18|fern|190|-45..80|lot|±95|-|60|AV1,H.265,H.264,MJPEG|ja|ja|10|1|850
+P3285-LVE|29 mm|16.4-6.2|fern|190|-45..80|lot|±95|-|60|AV1,H.265,H.264,MJPEG|ja|ja|10|3|850
+P3285-LV||52-18|fern|190|-45..80|lot|±95|-|60|AV1,H.265,H.264,MJPEG|ja|ja|10|1|810
+P3278-LVE||56-17|fern|190|-45..80|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.9|1|850
+P3278-LV||56-17|fern|190|-45..80|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.9|1|810
+P3277-LVE||76-26|fern|190|-45..80|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.6|1|850
+P3277-LV||76-26|fern|190|-45..80|lot|±95|-|30|AV1,H.265,H.264,MJPEG|ja|ja|12.6|1|810
+P3275-LVE|10 mm|52-18|fern|190|-45..80|lot|±95|-|60|AV1,H.265,H.264,MJPEG|ja|ja|10|1|840
+P3275-LVE|29 mm|16.4-6.2|fern|190|-45..80|lot|±95|-|60|AV1,H.265,H.264,MJPEG|ja|ja|10|3|840
+P3275-LV||52-18|fern|190|-45..80|lot|±95|-|60|AV1,H.265,H.264,MJPEG|ja|ja|10|1|800
+P3275-V||52-18|fern|190|-45..80|lot|±95|-|60|AV1,H.265,H.264,MJPEG|ja|ja|10|1|800
+P3268-SLVE||54-30|fern|190|-10..80|lot|±190|-|30|H.265,H.264,MJPEG|ja|-|11.2|0.5|1760
+P3947-R||74|fest|30|0..90|lot|-179..180|-|60|H.265,H.264,MJPEG|ja|ja|4.42|0.9|250
+P3947-R|3,6 mm|60|fest|30|0..90|lot|-179..180|-|60|H.265,H.264,MJPEG|ja|ja|4.42|1|250
+P3945-R||55|fest|30|0..90|lot|-179..180|-|60|H.265,H.264,MJPEG|ja|ja|4.42|0.9|250
+P3945-R|3,6 mm|44|fest|30|0..90|lot|-179..180|-|60|H.265,H.264,MJPEG|ja|ja|4.42|1|250
+P3935-LR||62|fest|30|15..90|?|±175|-|45|H.265,H.264,MJPEG|ja|ja|11.8|-|400
+P3925-R||62|fest|30|15..90|?|±175|-|45|H.265,H.264,MJPEG|-|ja|6.4|-|400
+P3925-LRE||30|fest|20|0..15|?|±175|-|45|H.265,H.264,MJPEG|-|ja|11.8|-|770
+P3905-R Mk III|3,6 mm|47|fest|30|15..90|?|±175|-|30|H.265,H.264,MJPEG|-|ja|3.8|0.3|241
+P3905-R Mk III|2,8 mm|56|fest|30|15..90|?|±175|-|30|H.265,H.264,MJPEG|-|ja|3.8|0.3|241
+M3905-R|3,6 mm|47|fest|30|15..90|?|±175|-|30|H.265,H.264,MJPEG|-|ja|3.8|0.3|241
+M3905-R|2,8 mm|56|fest|30|15..90|?|±175|-|30|H.265,H.264,MJPEG|-|ja|3.8|0.3|241
+M3216-LVE||-|fest|190|-10..80|lot|±190|-|30|H.265,H.264,MJPEG|ja|ja|10.8|1|791
+M3215-LVE||55|fest|190|-10..80|lot|±190|-|30|H.265,H.264,MJPEG|ja|ja|10.4|1|783
+M3138-LVE||67|fest|180|0..60|lot|±95|-|30|H.265,H.264,MJPEG|ja|ja|12.95|0.5|362
+M3128-LVE||60|fest|180|0..60|lot|±95|-|15|H.265,H.264,MJPEG|ja|ja|10.5|0.5|390
+M3126-LVE||73|fest|180|0..60|lot|±95|-|30|H.265,H.264,MJPEG|ja|ja|10.5|0.5|390
+M3125-LVE||60|fest|180|0..60|lot|±95|-|60|H.265,H.264,MJPEG|ja|ja|10.5|0.5|390
+M3098-V||66|fest|175|-10..57|lot|±175|-|30|H.265,H.264,MJPEG|ja|ja|3.9|-|194
+M3098-LV||66|fest|175|-10..57|lot|±175|-|30|H.265,H.264,MJPEG|ja|ja|5.9|-|206
+M3088-V||56|fest|175|-80..80|lot|±175|-|15|H.265,H.264,MJPEG|ja|ja|4.2|-|150
+M3086-V||-|fest|175|-80..80|lot|±175|-|30|H.265,H.264,MJPEG|ja|ja|4.2|-|150
+M3085-V||55|fest|175|-80..80|lot|±175|-|30|H.265,H.264,MJPEG|ja|ja|4.2|-|150
+M4228-LVE||52-20|betrieb|180|-10..65|lot|±180|-|30|H.265,H.264,MJPEG|ja|ja|12.9|1|540
+M4227-LVE||66-26|betrieb|180|-10..65|lot|±180|-|30|H.265,H.264,MJPEG|ja|ja|12.3|1|540
+M4225-LVE||52-20|betrieb|180|-10..65|lot|±180|-|30|H.265,H.264,MJPEG|ja|ja|10.5|1|540
+M4218-LV||50-26|fern|180|-40..65|lot|±105|-|15|H.265,H.264,MJPEG|ja|ja|9.7|1.5|375
+M4218-V||50-26|fern|180|-40..65|lot|±105|-|15|H.265,H.264,MJPEG|ja|ja|4.8|1.5|356
+M4216-LV||72-34|fern|180|-40..65|lot|±105|-|30|H.265,H.264,MJPEG|ja|ja|9.7|-|375
+M4216-V||72-34|fern|180|-40..65|lot|±105|-|30|H.265,H.264,MJPEG|ja|ja|4.4|-|350
+M4215-LV||50-26|fern|180|-40..65|lot|±105|-|30|H.265,H.264,MJPEG|ja|ja|9.5|1.5|366
+M4215-V||50-26|fern|180|-40..65|lot|±105|-|30|H.265,H.264,MJPEG|ja|ja|4.4|1.5|348
+Q4809-PVE||45|fest|176|20..88|?|±7|-|30|H.265,H.264,MJPEG|ja|-|19.1|-|3320
+Q3839-SPVE||90|fest|176|30..88|?|±7|-|30|H.265,H.264,MJPEG|ja|-|19.1|-|4800
+Q3839-PVE||90|fest|176|30..88|?|±7|-|30|H.265,H.264,MJPEG|ja|-|19.1|-|3320
+P3827-PVE||90|fest|180|0..50|?|±5|-|30|H.265,H.264,MJPEG|ja|-|18|-|2300
+P3818-PVE||90|fest|180|0..50|?|±5|-|30|H.265,H.264,MJPEG|ja|-|18|-|2200
+P4708-PLVE||55-23|fern|110|-75..75|lot|±170|-|30|H.265,H.264,MJPEG|ja|ja|18.8|0.5|975
+P4707-PLVE||69-27|fern|110|-75..75|lot|±170|-|30|H.265,H.264,MJPEG|ja|ja|17.5|0.5|975
+P4705-PLVE||55-22|fern|110|-75..75|lot|±170|-|60|H.265,H.264,MJPEG|ja|ja|17.5|0.5|975
+P3748-PLVE||54.5-23|fern|180|-150..-23|?|-95..5|-|15|H.265,H.264,MJPEG|ja|ja|23.6|1.4|3000
+P3747-PLVE||71.5-30|fern|180|-150..-23|?|-95..5|-|30|H.265,H.264,MJPEG|ja|ja|23.7|1.4|3000
+P3738-PLE||55-23|fern|90|25..95|?|-5..95|-|15|H.265,H.264,MJPEG|ja|ja|25.5|0.5|2000
+P3737-PLE||70-28|fern|90|25..95|?|-5..95|-|30|H.265,H.264,MJPEG|ja|ja|23.3|0.5|2000
+P3735-PLE||55-23|fern|90|25..95|?|-5..95|-|30|H.265,H.264,MJPEG|ja|ja|23.15|0.5|2000
+M4328-P||182|fest|-|-|fest|digital ±180|-|30|H.265,H.264,MJPEG|ja|-|5.1|-|300
+M4327-P||182|fest|-|-|fest|digital ±180|-|60|H.265,H.264,MJPEG|ja|-|5.1|-|300
+M4308-PLE||183|fest|-|-|fest|digital ±180|-|30|H.265,H.264,MJPEG|ja|-|15.5|-|850
+M4348-PLVE||185|fest|-|-|fest|digital ±180|-|60|AV1,H.265,H.264,MJPEG|ja|-|16.7|0.1|880
+M4347-PLVE||185|fest|-|-|fest|digital ±180|-|60|AV1,H.265,H.264,MJPEG|ja|-|16.7|0.1|880
+M4338-PLVE||185|fest|-|-|fest|digital ±180|-|60|AV1,H.265,H.264,MJPEG|ja|-|16.7|0.1|858
+M4337-PLVE||185|fest|-|-|fest|digital ±180|-|60|AV1,H.265,H.264,MJPEG|ja|-|16.7|0.1|858
+M4318-PLVE||182|fest|-|-|fest|digital ±180|-|30|H.265,H.264,MJPEG|ja|-|12.95|-|860
+M4317-PLVE||182|fest|-|-|fest|digital ±180|-|60|H.265,H.264,MJPEG|ja|-|12.95|-|860
+M3077-PLVE||183|fest|-|-|fest|digital ±180|-|60|H.265,H.264,MJPEG|ja|-|11.9|-|700
+P9117-PV||176|fest|-|-|fest|digital ±180|-|60|H.265,H.264,MJPEG|ja|-|5.3|-|760
+Q6411-LE||36.3-0.5|betrieb|endlos|-20..90|unten|-|150/150|60|AV1,H.265,H.264,MJPEG|ja|-|51|-|6200
+Q6358-LE||34.9-1.4|betrieb|endlos|-20..90|unten|-|550/500|60|AV1,H.265,H.264,MJPEG|ja|-|51|-|4400
+Q6355-LE||36.5-1.1|betrieb|endlos|-20..90|unten|-|550/500|60|AV1,H.265,H.264,MJPEG|ja|-|51|-|4400
+Q6325-LE||36.5-1.1|betrieb|endlos|-20..90|unten|-|500/450|60|AV1,H.265,H.264,MJPEG|ja|-|51|-|4332
+Q6225-LE||37-1.3|betrieb|endlos|-90..90|unten|-|150/150|60|H.265,H.264,MJPEG|ja|-|71|-|8700
+Q6086-E||37.3-1.1|betrieb|endlos|0..90|unten|-|500/500|60|AV1,H.265,H.264,MJPEG|ja|-|51|3|4100
+Q6088-E||36.5-1.1|betrieb|endlos|0..90|unten|-|500/500|60|AV1,H.265,H.264,MJPEG|ja|-|51|3|4100
+P5676-LE||34.4-1.2|betrieb|endlos|0..90|unten|-|350/350|60|H.265,H.264,MJPEG|ja|-|-|1.3|2500
+P5655-E||35.5-1.4|betrieb|endlos|0..90|unten|-|350/350|60|H.265,H.264,MJPEG|ja|-|-|-|2500
+P5654-E Mk II||43.1-2|betrieb|endlos|0..90|unten|-|350/350|60|H.265,H.264,MJPEG|-|-|-|-|2500
+M5526-E||35-3.67|betrieb|endlos|0..90|unten|-|150/150|60|H.265,H.264,MJPEG|ja|-|12.95|-|1000
+M5075||40-8|betrieb|179|0..90|unten|-|100/100|60|H.265,H.264,MJPEG|ja|-|9.3|-|380
+M5074||40-8|betrieb|179|0..90|unten|-|100/100|60|H.265,H.264,MJPEG|ja|-|9.3|-|380
+V5938||39.5-2.3|betrieb|170|-20..90|?|-|100/90|60|H.265,H.264,MJPEG|ja|-|20|-|1500
+V5925||37-1.3|betrieb|170|-20..90|?|-|100/90|60|H.265,H.264,MJPEG|ja|-|25|-|1500
+P1275 Mk II||53-30|hand|180|0..90|lot|±180|-|30|H.265,H.264,MJPEG|-|ja|4.1|0.1|-
+P1265 Mk II||45|fest|-|-|-|-|-|30|H.265,H.264,MJPEG|-|ja|4.1|0.2|-
+P1245 Mk II||61|fest|-|-|-|-|-|30|H.265,H.264,MJPEG|-|ja|4.1|0.2|-

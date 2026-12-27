@@ -13,6 +13,7 @@ from .model import Device, Settings
 DATA = Path(__file__).parent / "data"
 FILES = {"Axis": "axis.txt"}
 TRAIT_FILES = {"Axis": "axis-merkmale.txt"}
+SPEC_FILES = {"Axis": "axis-datenblatt.txt"}
 FORMS = {"dome": "Dome", "bullet": "Bullet", "box": "Box", "ptz": "PTZ", "fisheye": "360° Fisheye",
          "pano": "180° Panorama", "multi": "Mehrfachsensor", "modular": "Modular"}
 _TYPE = {"dome": "cam_dome", "bullet": "cam_bullet", "box": "cam_bullet", "ptz": "cam_ptz", "fisheye": "cam_fisheye",
@@ -45,6 +46,34 @@ class Traits:
 
 
 @dataclass(frozen=True)
+class Spec:
+    """Einstellmöglichkeiten laut Datenblatt. Bedeutung der Kürzel: Kopf von axis-datenblatt.txt."""
+    vfov: tuple[float, float] | None = None  # senkrecht, weit und tele
+    zoom: str = "?"  # betrieb, fern, hand, fest, ?
+    pan: float | None = None  # ± Grad, 180 und endlos sind alles
+    endless: bool = False
+    tilt: tuple[float, float] | None = None  # Werte des Datenblatts
+    tilt_ref: str = "-"
+    roll: str = "-"
+    speed: tuple[int, int] | None = None  # Schwenken, Neigen in °/s
+    fps: int = 0
+    codecs: tuple[str, ...] = ()
+    audio: bool = True
+    corridor: bool = False
+    max_w: float | None = None
+    focus_m: float | None = None
+    weight_g: int | None = None
+
+    @property
+    def pan_range(self) -> float:
+        return 360.0 if self.endless or self.pan is None else min(2 * self.pan, 360.0)
+
+    @property
+    def vzoom(self) -> list | None:
+        return [*self.vfov] if self.vfov else None
+
+
+@dataclass(frozen=True)
 class Product:
     maker: str
     form: str
@@ -58,6 +87,7 @@ class Product:
     poe_class: int
     heads: int
     traits: Traits = Traits()
+    spec: Spec = Spec()
 
     @property
     def megapixels(self) -> int:
@@ -71,6 +101,11 @@ class Product:
     def line(self) -> str:
         """Produktlinie, der erste Buchstabe des Modells."""
         return self.model[0]
+
+    @property
+    def url(self) -> str:
+        """Produktseite mit dem Datenblatt des Herstellers, am 27.12.2026 für jedes Modell geprüft."""
+        return f"https://www.axis.com/de-de/products/axis-{self.model.lower().replace(' ', '-')}"
 
     @property
     def series(self) -> str:
@@ -113,10 +148,24 @@ def _traits(maker: str) -> dict[tuple[str, str], Traits]:
 
 
 @cache
+def _specs(maker: str) -> dict[tuple[str, str], Spec]:
+    out = {}
+    opt = lambda text, kind: None if text == "-" else kind(text)
+    pair = lambda text: tuple(float(x) for x in text.split(".."))
+    for line in (DATA / SPEC_FILES[maker]).read_text("utf-8").splitlines():
+        if line and not line.startswith("#"):
+            model, variant, vfov, zoom, pan, tilt, ref, roll, speed, fps, codecs, audio, corridor, watt, focus, weight = line.split("|")
+            out[model, variant] = Spec(opt(vfov, _span), zoom, None if pan in ("-", "endlos") else float(pan), pan == "endlos",
+                                       opt(tilt, pair), ref, roll, opt(speed, lambda s: tuple(int(x) for x in s.split("/"))), int(fps),
+                                       tuple(codecs.split(",")), audio == "ja", corridor == "ja", opt(watt, float), opt(focus, float), opt(weight, int))
+    return out
+
+
+@cache
 def all_products() -> tuple[Product, ...]:
     out = []
     for maker, file in FILES.items():
-        traits = _traits(maker)
+        traits, specs = _traits(maker), _specs(maker)
         for line in (DATA / file).read_text("utf-8").splitlines():
             if not line or line.startswith("#"):
                 continue
@@ -124,12 +173,18 @@ def all_products() -> tuple[Product, ...]:
             w, h = res.split("x")
             out.append(Product(maker, form, model, variant, (int(w), int(h)), sensor, _span(focal), _span(hfov),
                                None if ir == "?" else 0.0 if ir == "-" else float(ir), int(poe), int(heads),
-                               traits.get((model, variant)) or traits.get((model, "")) or Traits()))
+                               traits.get((model, variant)) or traits.get((model, "")) or Traits(),
+                               specs.get((model, variant), Spec())))
     return tuple(out)
 
 
+@cache
+def _by_name() -> dict[str, Product]:
+    return {p.name: p for p in all_products()}
+
+
 def find(name: str) -> Product | None:
-    return next((p for p in all_products() if p.name == name), None)
+    return _by_name().get(name)
 
 
 def planned_type(devices: list[Device]) -> str:
@@ -213,7 +268,7 @@ def fits(p: Product, w: str) -> bool:
     return w in _title(p) or any(k == w or len(w) > 3 and k.startswith(w) for k in keywords(p))
 
 
-def _lens(p: Product) -> str:
+def lens(p: Product) -> str:
     return "ftheta" if p.form in ("fisheye", "pano") else "rect"
 
 
@@ -222,7 +277,7 @@ def reach(p: Product, px_m: float, hfov: float | None = None) -> float:
 
     Gerechnet mit der Montagehöhe, die BuildWatch beim Einsetzen vorgibt, damit Filter und Plan dasselbe zeigen.
     """
-    slant = optics.distance_for(px_m, p.res[0], p.hfov[1] if hfov is None else hfov, _lens(p))
+    slant = optics.distance_for(px_m, p.res[0], p.hfov[1] if hfov is None else hfov, lens(p))
     drop = create(p, 0, 0).height - Settings().target_h
     return math.sqrt(max(slant**2 - drop**2, 0.0))
 
@@ -275,12 +330,20 @@ def apply(p: Product, d: Device) -> Device:
     d.sensor = p.sensor
     d.focal, d.hfov = p.focal[0], p.hfov[0]
     d.zoom = [*p.focal, *p.hfov]
+    d.vzoom = p.spec.vzoom
     d.fov_locked = p.hfov[0] == p.hfov[1]
-    d.lens = _lens(p)
+    d.lens = lens(p)
     d.ir_m = p.ir
     d.range_m = None
     d.poe_w = POE_W[p.poe_class]
-    d.pan_range = 360.0 if p.form == "ptz" else 0.0
+    d.pan_range = p.spec.pan_range if p.form == "ptz" else 0.0
+    if p.spec.tilt_ref == "lot":  # Domes hängen meist, an der Wand haben sie einen anderen Neigebereich
+        d.mounting = d.mounting or "decke"
+    else:
+        d.mounting = ""
+    d.audio = d.audio and p.spec.audio
+    if p.spec.fps:
+        d.fps = min(d.fps, p.spec.fps)
     d.heads = {1: [0.0], 2: [-45.0, 45.0], 4: [0.0, 90.0, 180.0, 270.0]}[p.heads]
     if p.form == "fisheye":
         d.tilt, d.tilt_auto = 90.0, False

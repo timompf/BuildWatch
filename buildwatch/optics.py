@@ -81,6 +81,16 @@ def vfov(hfov: float, res_w: float, res_h: float, lens: str = "rect") -> float:
     return min(hfov * res_h / res_w, 180.0)
 
 
+def device_vfov(d) -> float:
+    """Senkrechter Bildwinkel eines Geräts bei der eingestellten Brennweite, wenn möglich nach Datenblatt."""
+    if not d.vzoom or not d.zoom:
+        return vfov(d.hfov, d.res_w, d.res_h, d.lens)
+    f0, f1, wide, tele = d.zoom
+    if f1 <= f0 or d.hfov >= wide:
+        return min(d.vzoom[0], 180.0)
+    return zoom_hfov(zoom_focal(max(d.hfov, tele), *d.zoom), f0, f1, *d.vzoom)
+
+
 def vertical_limits(h: float, t: float, tilt: float, vfov_deg: float) -> tuple[float, float] | None:
     """Waagerechte Entfernungen, in denen ein Ziel der Höhe t im Bild liegt.
 
