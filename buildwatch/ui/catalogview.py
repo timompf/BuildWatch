@@ -5,11 +5,11 @@ import json
 
 from PySide6.QtCore import QMimeData, QPoint, QRect, QSettings, QSize, Qt, Signal
 from PySide6.QtGui import QDrag, QFont, QIcon, QPalette
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QStackedLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QPushButton, QScrollArea, QStackedLayout,
                                QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QVBoxLayout, QWidget)
 
 from .. import catalog, products
-from . import icons, theme
+from . import datasheet, icons, theme
 from .render import num
 from .widgets import Combo, FieldReset, Option, OptionalSpin, Raster, Slot, Tabs, Trimmed, button, fixed_scroll, keep_space, label
 from .zonehelp import ZoneHelp, swatch
@@ -252,6 +252,14 @@ class CatalogView(QWidget):
         self.hits.addWidget(self.list)
         self.hits.addWidget(self.none)
         box.addLayout(self.hits, 1)
+        self.sheet_btn = button("Datenblatt", self.show_sheet)
+        self.sheet_btn.setAutoDefault(False)
+        self.sheet_btn.setEnabled(False)
+        self.sheet_btn.setToolTip("Was das gewählte Modell kann. Geht auch mit der rechten Maustaste")
+        self.list.currentItemChanged.connect(lambda i, _: self.sheet_btn.setEnabled(i is not None))
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._row_menu)
+        box.addWidget(self.sheet_btn)
         self.apply_state(self._saved())
 
     # --- Aufbau der Filter ---
@@ -757,6 +765,16 @@ class CatalogView(QWidget):
             self.tags.add(w)
         self.clear_btn.setVisible(bool(active or self.text) and not self.beside)  # daneben steht er im Filterfeld
         self.clear_all.setEnabled(bool(active or self.text))
+
+    def show_sheet(self):
+        if p := self.product():
+            datasheet.show(self.window(), p, self.norm)
+
+    def _row_menu(self, pos):
+        if self.list.itemAt(pos):
+            m = QMenu(self)
+            m.addAction("Datenblatt", self.show_sheet)
+            m.exec(self.list.viewport().mapToGlobal(pos))
 
     def set_text(self, text: str) -> int:
         self.text = text

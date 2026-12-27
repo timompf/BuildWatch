@@ -22,9 +22,9 @@ P1385||-|-|ja|-|-|-10|55|eis,ki
 P1388-LE||-|-|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
 P1387-LE||-|-|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
 P1385-E||-|-|-|IK10|IP66,IP67|-40|60|kennzeichen,eis,ki
-M1137 Mk II||-|ja|ja|-|-|-20|50|-
+M1137 Mk II||-|-|ja|-|-|-20|50|-
 M1137-E Mk II||-|ja|-|IK10|IP66|-25|50|-
-M1135 Mk II||-|ja|ja|-|-|-20|50|-
+M1135 Mk II||-|-|ja|-|-|-20|50|-
 M1135-E Mk II||-|ja|-|IK10|IP66|-25|50|-
 M1075-L Mk II||-|-|ja|-|IP40|0|35|ki
 M1055-L||-|-|-|-|-|0|35|ki

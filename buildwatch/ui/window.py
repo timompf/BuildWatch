@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, notes, products, racks, scale, store
 from ..docs.engine import Book
 from ..model import Note, Obstacle, Project, floors_of, new_id
-from . import details, icons, render, report, theme, zonehelp
+from . import datasheet, details, icons, render, report, theme, zonehelp
 from .canvas import Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
@@ -664,6 +664,8 @@ class MainWindow(QMainWindow):
             if len(sel) == 1 and hasattr(sel[0], "bearing") and catalog.get(sel[0].type).coverage == "camera":
                 m.addSeparator()
                 m.addAction("Axis-Modell wählen …", self.pick_product)
+                if p := products.find(sel[0].product):
+                    m.addAction("Datenblatt", lambda: datasheet.show(self, p, self.doc.project.settings.norm))
                 m.addAction("Als Vorlage speichern …", lambda: self.save_template(sel[0]))
         else:
             m.addAction("Einfügen", self.paste)

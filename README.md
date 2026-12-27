@@ -48,6 +48,9 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
 - Rekorder und Switches: `buildwatch/data/axis-technik.txt`. Zubehör: `buildwatch/data/axis-zubehoer.txt`.
 - DWG liest das eigenständige Programm `dwg2dxf` aus LibreDWG 0.13.3 (GPL-3.0-or-later). `flatpak/libredwg.sh` lädt den Quelltext und baut es.
+- Technik je Modell (Schwenken, Neigen, Zoom, senkrechter Winkel, Bildrate, Ton, Leistung): `buildwatch/data/axis-datenblatt.txt`, aus den Axis-Datenblättern, Stand 27.12.2026. Der Kopf der Datei erklärt die Kürzel. Jedes neue Modell braucht dort eine Zeile, sonst schlägt der Test fehl.
+- Sperren und Grenzen je Modell: `buildwatch/limits.py`. Fehlt eine Angabe oder ist ihr Nullpunkt unklar, sperrt BuildWatch nichts. Vorhandene Projekte behalten ihre Werte, bis jemand „An Datenblatt anpassen“ wählt.
+- Datenblatt im Programm: `buildwatch/ui/datasheet.py`, eigene Zusammenfassung mit Verweis auf axis.com. Keine Axis-PDFs oder Produktbilder ins Repo legen.
 - Merkmale für Filter: `buildwatch/data/axis-merkmale.txt`, eine Zeile je Modell, bei Bedarf je Variante.
 - Weitere Hersteller: Datei im selben Format ablegen und in `products.py` unter `FILES` eintragen.
 

@@ -117,6 +117,7 @@ class Device(_Base):
     range_m: float | None = None  # None = bis zur niedrigsten Qualitätsstufe
     ir_m: float | None = 30.0  # 0 = keine Beleuchtung, None = Hersteller nennt keinen Wert
     zoom: list | None = None  # laut Datenblatt: [Brennweite min, max, Winkel weit, tele]
+    vzoom: list | None = None  # senkrechter Winkel laut Datenblatt: [weit, tele], None = aus dem Seitenverhältnis
     heads: list = field(default_factory=lambda: [0.0])  # Blickrichtungen je Kopf, bezogen auf bearing
     pan_range: float = 0.0  # Schwenkbereich, 0 = feststehend
     fps: int = 15
@@ -159,6 +160,7 @@ class Device(_Base):
     lpr_rows: int = 1  # Zeilen des Kennzeichens
     # Ausführung
     mount: str = ""  # Montageort und Untergrund
+    mounting: str = ""  # decke | wand, bestimmt bei Domes den Neigebereich
     accessories: list[str] = field(default_factory=list)
     serial: str = ""
     ip: str = ""
@@ -177,7 +179,8 @@ class Device(_Base):
 
     def check(self) -> None:
         if not (0 < self.res_w < 1e5 and 0 < self.res_h < 1e5 and 0 < self.hfov <= 360 and self.focal > 0 and self.heads
-                and (self.zoom is None or len(self.zoom) == 4) and self.pan_range >= 0
+                and (self.zoom is None or len(self.zoom) == 4)
+                and (self.vzoom is None or len(self.vzoom) == 2 and all(0 < v <= 360 for v in self.vzoom)) and self.pan_range >= 0
                 and (self.range_m is None or 0 <= self.range_m < 1e5)):
             raise ValueError("Gerät mit unmöglichen Werten")
 

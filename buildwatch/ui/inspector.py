@@ -4,13 +4,13 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, optics, products, racks
+from .. import calc, catalog, coverage, floors, limits, optics, products, racks
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
-from . import details, floorbar, theme, zonehelp
+from . import datasheet, details, floorbar, theme, zonehelp
 from .devices import facts
 from .doc import Doc
 from .render import num
-from .widgets import Combo, Fold, Form, Levels, Slot, button, cells, fixed_scroll, label
+from .widgets import Combo, Fold, Form, IntSpin, Levels, Slot, button, cells, fixed_scroll, label
 
 RESOLUTIONS = [(1920, 1080, "2 MP (1920 × 1080)"), (2560, 1440, "4 MP (2560 × 1440)"), (2688, 1520, "4 MP (2688 × 1520)"),
                (2880, 1620, "5 MP (2880 × 1620)"), (2960, 1668, "5 MP (2960 × 1668)"), (3200, 1800, "6 MP (3200 × 1800)"),
@@ -380,7 +380,43 @@ class Inspector(QScrollArea):
         spec = Slot(2)
         spec.setText(facts(prod, True) if prod else "Noch kein Axis-Modell gewählt.")
         self.box.addWidget(spec)
-        self.box.addWidget(button("Modell wechseln …" if prod else "Axis-Modell wählen …", self.pick_product.emit))
+        sheet_btn = button("Datenblatt", lambda: (p := products.find(d.product)) and datasheet.show(self.window(), p, self.doc.project.settings.norm))
+        sheet_btn.setToolTip("Was das Modell kann, was sich verstellen lässt und wie das den Sichtbereich ändert")
+        self.box.addLayout(cells(button("Modell wechseln …" if prod else "Axis-Modell wählen …", self.pick_product.emit), sheet_btn))
+        fit = Slot(3, "")
+        self.box.addWidget(fit)
+        fit_btn = button("An Datenblatt anpassen", lambda: self._conform(sel))
+        fit_btn.setToolTip("Übernimmt die Grenzen des Modells. Lage, Ausrichtung und Höhe bleiben")
+        self.box.addWidget(fit_btn)
+        fields: dict[str, QWidget] = {}  # was das Modell sperren oder begrenzen kann
+
+        def show_limits():
+            """Sperrt, was das Modell nicht kann, und zieht die Bereiche nach. Gespeicherte Werte bleiben sichtbar, auch unmögliche."""
+            p = products.find(d.product)
+            sheet_btn.setEnabled(p is not None)
+            bad = list(dict.fromkeys(t for e in sel for t in limits.deviations(e)))
+            old = any(limits.outdated(e) for e in sel)
+            fit.setText("Ohne Axis-Modell sind alle Werte frei einstellbar." if not p else
+                        "Laut Datenblatt nicht möglich:\n" + "; ".join(bad) if bad else
+                        "Gerät aus einem älteren Projekt: Senkrechter Winkel und Montage folgen noch nicht dem Datenblatt." if old else
+                        "Alle Werte passen zum Datenblatt. Was das Modell nicht kann, ist gesperrt.")
+            fit.setObjectName("bad" if bad else "muted")
+            fit.style().polish(fit)
+            fit_btn.setEnabled(bool(bad) or old)
+            why_not = {k: v for e in sel for k, v in limits.locks(e).items()}
+            if d.tilt_auto:
+                why_not.setdefault("tilt", "Folgt der Reichweite. Zum Einstellen „Neigung automatisch“ abwählen")
+            for key, w in fields.items():
+                if w.property("tip") is None:
+                    w.setProperty("tip", w.toolTip())
+                w.setEnabled(key not in why_not)
+                w.setToolTip(why_not.get(key) or w.property("tip"))
+            if p:
+                span = limits.tilt(d) or (-45, 90)
+                self._span(fields["tilt"], *span, fields["tilt"].value() if d.tilt_auto else d.tilt)
+                self._span(fields["pan_range"], 0, limits.pan_max(p), d.pan_range)
+                self._span(fields["fps"], 1, p.spec.fps or 120, d.fps)
+                fields["tilt"].setToolTip(fields["tilt"].toolTip() + (f"\nMöglich {num(span[0], 0)}° bis {num(span[1], 0)}°" if limits.tilt(d) else ""))
         self._section("Reichweite")
         bars = Levels()
         self.box.addWidget(bars)
@@ -428,6 +464,8 @@ class Inspector(QScrollArea):
                     text += "\nIR-Reichweite unbekannt, Nacht nicht begrenzt."
             if cov and cov.below:
                 text += "\nDarunter: " + ", ".join(f"{sheet.floor_name(k)} {c.visible.area:.0f} m²" for k, c in cov.below.items())
+            if cov and not cov.visible.is_empty and limits.tilt_stops(d, cov.tilt, cov.reach, st.target_h):
+                text += "\nFlacher lässt sich das Modell nicht neigen." + (" An der Wand reicht es weiter." if d.mounting == "decke" else "")
             bars.set_rows([(lev.name.split(" (")[0], lev.color, far.get(lev.px_m)) for lev in reversed(catalog.levels(st.norm))])
             info.setText(text)
             below.setCurrentIndex(int(bool(sheet) and floors.in_building(sheet, d)))
@@ -448,24 +486,20 @@ class Inspector(QScrollArea):
         f = self._form(sel)
         lo, hi = (d.zoom[0], d.zoom[1]) if d.zoom else (0.8, 300)
         foc = f.number("Brennweite", "focal", lo, hi, 0.1, 2, "mm", after=from_focal)
-        if d.zoom:
-            fixed = d.zoom[0] == d.zoom[1]
-            ang.setEnabled(not fixed)
-            foc.setEnabled(not fixed)
         lock = f.check("Winkel laut Datenblatt festhalten", "fov_locked", tip="Brennweite und Sensor ändern den Winkel dann nicht mehr")
-        lock.setEnabled(not d.zoom)  # Zoomobjektive rechnen immer mit den Angaben des Modells
-        f.check("Neigung automatisch", "tilt_auto", tip="Oberer Bildrand trifft das Ende der Reichweite")
-        tilt = f.number("Neigung", "tilt", -45, 90, 1, 1, "°", tip="Nach unten, 90° blickt senkrecht nach unten")
+        mount = f.choice("Montage an", "mounting", list(limits.MOUNTS.items()), after=limits.clamp, tip="Bestimmt bei Kuppeln, wie flach sich die Kamera neigen lässt")
+        auto = f.check("Neigung automatisch", "tilt_auto", after=limits.clamp, tip="Oberer Bildrand trifft das Ende der Reichweite")
+        tilt = f.number("Neigung", "tilt", -45, 90, 1, 1, "°", after=limits.clamp, tip="Nach unten, 90° blickt senkrecht nach unten")
 
         def show_tilt():
-            tilt.setEnabled(not d.tilt_auto)
             cov = self.doc.coverages().get(d.id)
             if d.tilt_auto and cov:
                 tilt.blockSignals(True)
                 tilt.setValue(cov.tilt)
                 tilt.blockSignals(False)
         self._refresh.append(show_tilt)
-        f.number("Schwenkbereich", "pan_range", 0, 360, 10, 0, "°", tip="Nur für PTZ-Kameras, sonst 0")
+        pan = f.number("Schwenkbereich", "pan_range", 0, 360, 10, 0, "°", after=limits.clamp, tip="Bereich, den die Kamera im Betrieb abfährt. Nur für PTZ-Kameras, sonst 0")
+        fields |= dict(hfov=ang, focal=foc, fov_locked=lock, mounting=mount, tilt_auto=auto, tilt=tilt, pan_range=pan)
         box.addLayout(f)
 
         box = self._fold("Grenzen der Reichweite", lambda: ", ".join(
@@ -474,7 +508,7 @@ class Inspector(QScrollArea):
         f = self._form(sel)
         f.number("Reichweite", "range_m", 0, 1000, 1, 1, "m", empty="automatisch",
                  tip="Automatisch: bis zur niedrigsten Qualitätsstufe")
-        f.number("IR-Reichweite", "ir_m", -1, 500, 5, 0, "m", empty="nicht angegeben",
+        fields["ir_m"] = f.number("IR-Reichweite", "ir_m", -1, 500, 5, 0, "m", empty="nicht angegeben",
                  tip="0 bedeutet keine Beleuchtung. Ohne Angabe zeigt die Nachtansicht die volle Reichweite.")
         box.addLayout(f)
 
@@ -483,24 +517,51 @@ class Inspector(QScrollArea):
         res = [(w, h, n) for w, h, n in RESOLUTIONS]
         if (d.res_w, d.res_h) not in [(w, h) for w, h, _ in res]:
             res.insert(0, (d.res_w, d.res_h, f"{d.res_w} × {d.res_h}"))
-        f.choice("Auflösung", "resolution", [((w, h), n) for w, h, n in res])
-        f.choice("Sensor", "sensor", [(k, f"{k}, {num(v, 2)} mm breit") for k, v in optics.SENSORS.items()], after=from_focal)
-        f.choice("Objektiv", "lens", [("rect", "Normal"), ("ftheta", "Fisheye / Panorama")])
+        if prod and prod.res not in [(w, h) for w, h, _ in res]:
+            res.insert(0, (*prod.res, f"{prod.res[0]} × {prod.res[1]}"))
+        size = f.choice("Auflösung", "resolution", [((w, h), n) for w, h, n in res])
+
+        def show_sizes():
+            p = products.find(d.product)
+            for n, (w, h, _) in enumerate(res):  # Unmögliche bleiben sichtbar, aber nicht wählbar
+                size.model().item(n).setEnabled(not p or limits.resolution_ok(p, w, h))
+        self._refresh.append(show_sizes)
+        fields["sensor"] = f.choice("Sensor", "sensor", [(k, f"{k}, {num(v, 2)} mm breit") for k, v in optics.SENSORS.items()], after=from_focal)
+        fields["lens"] = f.choice("Objektiv", "lens", [("rect", "Normal"), ("ftheta", "Fisheye / Panorama")])
         box.addLayout(f)
 
         box = self._fold("Aufzeichnung", lambda: f"{d.fps} B/s, {num(calc.bitrate_mbit(d))} Mbit/s")
         f = self._form(sel)
-        f.integer("Bildrate", "fps", 1, 120, 5, "B/s")
+        fields["fps"] = f.integer("Bildrate", "fps", 1, 120, 5, "B/s", after=limits.clamp)
         f.choice("Codec", "codec", [(k, k) for k in calc.CODECS])
         rate = f.number("Datenrate", "bitrate", 0, 200, 0.5, 1, "Mbit/s", empty="automatisch",
                         tip="Für das ganze Gerät, bei Mehrfachkameras über alle Sensoren")
         f.number("Aufnahmezeit", "record_share", 0, 100, 10, 0, "%", tip="Anteil des Tages, zum Beispiel bei Aufnahme nur nach Bewegung")
         box.addLayout(f)
         self._refresh.append(lambda: rate.setSpecialValueText(f"geschätzt {num(calc.bitrate_mbit(d))} Mbit/s") if d.bitrate is None else None)
-        details.recording(self, box, sel)
+        fields["audio"] = details.recording(self, box, sel)
+        self._refresh.append(show_limits)
         details.lpr(self, sel)
         details.site(self, sel)
         details.accessories(self, sel)
+
+    def _conform(self, sel):
+        for e in sel:
+            limits.conform(e)
+        self.doc.touch()
+        self.doc.commit()
+        QTimer.singleShot(0, self.rebuild)
+
+    @staticmethod
+    def _span(w, lo, hi, v):
+        """Bereich eines Zahlenfelds setzen. Ein gespeicherter Wert außerhalb bleibt stehen, bis jemand ihn ändert."""
+        if getattr(w, "typing", False):
+            return
+        whole = round if isinstance(w, IntSpin) else float
+        w.blockSignals(True)
+        w.setRange(whole(min(lo, v)), whole(max(hi, v)))
+        w.setValue(v)
+        w.blockSignals(False)
 
     # --- Übriges ---
     def _obstacle(self, sel):
