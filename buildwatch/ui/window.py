@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar, QTableWidget,
                                QTableWidgetItem, QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, __version__, catalog, detect, geo, importer, notes, products, racks, scale, store
+from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, notes, products, racks, scale, store
 from ..docs.engine import Book
 from ..model import Note, Obstacle, Project, floors_of, new_id
 from . import datasheet, details, icons, picking, render, report, theme, zonehelp
@@ -362,7 +362,14 @@ class MainWindow(QMainWindow):
         self._act("Einfügen", self.paste, S.Paste, menu=m)
         self._act("Duplizieren", lambda: self.doc.selection and self.doc.duplicate(self.doc.selected(), 24), "Ctrl+Shift+D", menu=m)
         self._act("Löschen", self.delete, S.Delete, menu=m)
-        self._act("Alles auswählen", lambda: self.doc.sheet and self.doc.select(e.id for e in self.doc.sheet.elements() if self.doc.floor in floors_of(e)), S.SelectAll, menu=m)
+        self._act("Alles auswählen", self.select_all, S.SelectAll, menu=m)
+        m.addSeparator()
+        self._act("Sperren oder entsperren", lambda: self._mark_selection("locked"), "Ctrl+L", menu=m)
+        self._act("Alles entsperren", lambda: self.doc.sheet and self.doc.unlock_all(), "Ctrl+Shift+L", menu=m)
+        self._act("Ausblenden", lambda: self._mark_selection("hidden"), "Ctrl+H", menu=m)
+        self._act("Alles einblenden", lambda: self.doc.sheet and self.doc.show_all(), "Ctrl+Shift+H", menu=m)
+        self._act("In den Vordergrund", lambda: self.doc.selection and self.doc.arrange(self.doc.selected(), True), "Ctrl+PgUp", menu=m)
+        self._act("In den Hintergrund", lambda: self.doc.selection and self.doc.arrange(self.doc.selected(), False), "Ctrl+PgDown", menu=m)
         m = mb.addMenu("Plan")
         self._act("Maßstab automatisch erkennen", lambda: self.detect_scale(True), menu=m)
         self._act("Maßstab mit Strecke anlegen", lambda: self.canvas.set_tool("scale"), menu=m)
@@ -671,6 +678,8 @@ class MainWindow(QMainWindow):
             m.addAction("Löschen", self.delete)
             sel = self.doc.selected()
             m.addSeparator()
+            m.addAction("Sperren oder entsperren", lambda: self._mark_selection("locked"))
+            m.addAction("Ausblenden", lambda: self._mark_selection("hidden"))
             m.addAction("In den Vordergrund", lambda: self.doc.arrange(sel, True))
             m.addAction("In den Hintergrund", lambda: self.doc.arrange(sel, False))
             m.addSeparator()
@@ -702,6 +711,26 @@ class MainWindow(QMainWindow):
     def delete(self):
         if self.doc.selection:
             self.inspector.delete()
+
+    def select_all(self):
+        """Alles Sichtbare auf dem gewählten Geschoss, ohne Gesperrtes."""
+        s = self.doc.sheet
+        if s:
+            self.doc.select(e.id for e in layers.visible(s, self.doc.floor).elements()
+                            if self.doc.floor in floors_of(e) and not layers.is_locked(s, e))
+
+    def _mark_selection(self, attr: str):
+        """Auswahl sperren oder ausblenden. Ist alles davon schon gesperrt, wird es wieder frei."""
+        sel = self.doc.selected()
+        if not sel:
+            return
+        ids = [e.id for e in sel]
+        if attr == "hidden":
+            self.doc.select([])
+            self.doc.set_hidden(ids, True)
+            self.statusBar().showMessage(f"{len(ids)} ausgeblendet. Strg+Umschalt+H zeigt alles wieder", 6000)
+        else:
+            self.doc.set_locked(ids, not set(ids) <= set(self.doc.sheet.locked))
 
     def copy(self):
         w = QApplication.focusWidget()
@@ -736,6 +765,7 @@ class MainWindow(QMainWindow):
             note.text = text.strip()
             if self.doc.sheet.find(note.id) is None:
                 self.doc.sheet.notes.append(note)
+                self.doc.drawn(note)
             self.doc.touch()
             self.doc.commit()
 

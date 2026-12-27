@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, limits, optics, products, racks
+from .. import calc, catalog, coverage, floors, layers, limits, optics, products, racks
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import datasheet, details, floorbar, theme, zonehelp
 from .devices import facts
@@ -95,12 +95,19 @@ class Inspector(QScrollArea):
         w.activated.connect(lambda _: QTimer.singleShot(0, lambda id_=w.currentData(): self.doc.move_to_floor(sel, id_)))
         f = self._form(sel)
         f.row("Geschoss", w)
-        w.setEnabled(bool(s.floors) and not any(getattr(e, "rack", "") for e in sel))
-        w.setToolTip("Eingebaute Geräte folgen ihrem Schrank" if any(getattr(e, "rack", "") for e in sel) else "")
+
+        def allow():
+            held, built_in = self._held(sel), any(getattr(e, "rack", "") for e in sel)
+            w.setEnabled(bool(s.floors) and not built_in and not held)
+            w.setToolTip("Gesperrt" if held else "Eingebaute Geräte folgen ihrem Schrank" if built_in else "")
+        self._refresh.append(allow)
         self.box.addSpacing(8)
         self.box.addLayout(f)
         if all(hasattr(e, "also") for e in sel):
             self._spread(sel)
+
+    def _held(self, sel) -> bool:
+        return any(layers.is_locked(self.doc.sheet, e) for e in sel)
 
     def _spread(self, sel):
         """Weitere Geschosse, auf denen dieselben Elemente gelten."""
@@ -137,7 +144,8 @@ class Inspector(QScrollArea):
                 n = sum(id_ in floors_of(e) for e in sel)
                 w.setTristate(0 < n < len(sel))
                 w.setCheckState(Qt.CheckState.Checked if ground or n == len(sel) else Qt.CheckState.PartiallyChecked if n else Qt.CheckState.Unchecked)
-                w.setEnabled(not (ground and id_) and not all(e.floor == id_ for e in sel))
+                w.setEnabled(not (ground and id_) and not all(e.floor == id_ for e in sel) and not self._held(sel))
+                w.setToolTip("Gesperrt" if self._held(sel) else "")
             hint.setText(f"Gebäude auf „{s.ground}“ wirken ohnehin auf jedem Geschoss: innen als Außenwand, auf Balkon und Dach mit ihrer Resthöhe." if ground else
                          "Es bleibt ein Element, Änderungen wirken überall. Die Abdeckung zählt je Geschoss mit dessen Kameras." if isinstance(sel[0], Zone) else
                          "Es bleibt ein Element, Änderungen wirken überall." + (" Die Höhe zählt je Geschoss ab dessen Fußboden." if isinstance(sel[0], Obstacle) else ""))
@@ -177,8 +185,11 @@ class Inspector(QScrollArea):
         self.box.addWidget(drop)
 
     def delete(self):
-        s, ids = self.doc.sheet, set(self.doc.selection)
-        inside = [d for d in racks.with_contents(s, self.doc.selected()) if d.id not in ids]
+        s, sel = self.doc.sheet, self.doc.free(self.doc.selected())
+        ids = {e.id for e in sel}
+        if not ids:
+            return
+        inside = [d for d in racks.with_contents(s, sel) if d.id not in ids]
         if inside:
             keep = self._ask_contents(inside)
             if keep is None:

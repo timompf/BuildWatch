@@ -1,9 +1,13 @@
 """Ebenen: Reihenfolge, Sperren und Ausblenden."""
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QComboBox
+
 from buildwatch import floors, layers
 from buildwatch.model import Note, Obstacle, Sheet, Zone
 from buildwatch.ui import render, report
 from test_floors import cam, house
-from test_ui import win, with_house  # noqa: F401
+from test_ui import drag, win, with_house  # noqa: F401
 
 
 
@@ -85,3 +89,75 @@ def test_hidden_camera_still_covers_its_zone(win):
     share = win.doc.analyse(s)[0].share
     s.hidden = [d.id]
     assert share > 0 and win.doc.analyse(s)[0].share == share
+
+
+def test_locked_elements_stay_put(win, qtbot):
+    s = with_house(win)
+    a, b = win.canvas.place_device("nvr", 100, 100), win.canvas.place_device("nvr", 200, 100)
+    told = []
+    win.doc.told.connect(told.append)
+    win.doc.set_locked([a.id], True)
+    win.doc.select([a.id, b.id])
+    qtbot.keyClick(win.canvas, Qt.Key.Key_Right)
+    assert a.x == 100 and b.x > 200
+    win.delete()
+    assert s.devices == [a] and a.name in told[-1]
+    win.doc.undo()
+    assert len(win.doc.sheet.devices) == 2
+
+
+def test_select_all_skips_locked_and_hidden(win):
+    s = with_house(win)
+    a, b = win.canvas.place_device("nvr", 100, 100), win.canvas.place_device("nvr", 200, 100)
+    win.doc.set_locked(["@/buildings"], True)
+    win.doc.set_hidden([b.id], True)
+    win.select_all()
+    assert win.doc.selection == {a.id}
+    win.doc.show_all()
+    win.doc.unlock_all()
+    win.select_all()
+    assert len(win.doc.selection) == 3 and not s.hidden and not s.locked
+
+
+def test_drag_frame_and_handles_leave_locked_alone(win, qtbot):
+    s = with_house(win)
+    a, b = win.canvas.place_device("cam_bullet", 100, 100), win.canvas.place_device("nvr", 200, 100)
+    win.doc.set_locked([a.id], True)
+    win.doc.select([a.id])
+    assert win.canvas._handles() == []
+    win.doc.select([a.id, b.id])
+    drag(qtbot, win, (200, 100), (240, 100))
+    assert a.x == 100 and b.x == pytest.approx(240, abs=3)
+    win.doc.select([])
+    drag(qtbot, win, (40, 40), (280, 180))
+    assert win.doc.selection == {b.id}
+    win.doc.select([a.id])
+    boxes = [w for w in win.inspector.findChildren(QComboBox) if w.accessibleName() == "Geschoss"]
+    assert boxes and not boxes[0].isEnabled()
+
+
+def test_a_floor_with_locked_elements_is_not_deleted(win):
+    from buildwatch.ui import floorbar
+    s = with_house(win)
+    f = win.doc.add_floor("1. Etage", 3, True)
+    win.canvas.place_device("nvr", 400, 400)
+    win.doc.set_locked(["@" + f.id], True)
+    floorbar.remove(win, win.doc, f.id)
+    assert s.floors == [f] and len(s.devices) == 1
+
+
+def test_drawing_on_a_hidden_layer_shows_it_again(win):
+    s = with_house(win)
+    win.doc.set_hidden(["@/video", "@/zones"], True)
+    d = win.canvas.place_device("cam_bullet", 100, 100)
+    assert s.hidden == ["@/zones"] and layers.visible(s, "").devices == [d]
+
+
+def test_page_keys_change_the_floor(win, qtbot):
+    with_house(win)
+    f = win.doc.add_floor("1. Etage", 3, True)
+    qtbot.keyClick(win.canvas, Qt.Key.Key_PageDown)
+    assert win.doc.floor == ""
+    qtbot.keyClick(win.canvas, Qt.Key.Key_PageUp)
+    qtbot.keyClick(win.canvas, Qt.Key.Key_PageUp)
+    assert win.doc.floor == f.id

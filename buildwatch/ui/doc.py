@@ -201,13 +201,44 @@ class Doc(QObject):
         self.touch()
         self.commit()
 
-    def unlock(self, e) -> None:
-        """Nimmt jede Sperre weg, die dieses Element festhält: seine eigene, die der Ebene oder des Geschosses."""
+    def free(self, items: list) -> list:
+        """Nur, was sich verschieben und löschen lässt. Gesperrtes nennt die Statuszeile."""
+        held = [e for e in items if layers.is_locked(self.sheet, e)]
+        if held:
+            names = [getattr(e, "name", "") or layers.NAMES[layers.of(e)] for e in held]
+            self.told.emit("Gesperrt: " + ", ".join(dict.fromkeys(names)))
+        return [e for e in items if e not in held]
+
+    def _switch(self, attr: str, keys: list[str], on: bool) -> None:
         s = self.sheet
-        gone = {e.id, *(k for f in floors_of(e) for k in (layers.key(f), layers.key(f, layers.of(e))))}
-        s.locked = [k for k in s.locked if k not in gone]
+        setattr(s, attr, [k for k in getattr(s, attr) if k not in keys] + list(keys) * on)
         self.touch()
         self.commit()
+
+    def set_locked(self, keys: list[str], on: bool) -> None:
+        self._switch("locked", keys, on)
+
+    def set_hidden(self, keys: list[str], on: bool) -> None:
+        self._switch("hidden", keys, on)
+
+    def unlock_all(self) -> None:
+        self._switch("locked", list(self.sheet.locked), False)
+
+    def show_all(self) -> None:
+        self._switch("hidden", list(self.sheet.hidden), False)
+
+    @staticmethod
+    def _keys_of(e) -> list[str]:
+        """Alle Schlüssel, die ein Element betreffen: sein eigener, die seiner Ebene und seiner Geschosse."""
+        return [e.id, *(k for f in floors_of(e) for k in (layers.key(f), layers.key(f, layers.of(e))))]
+
+    def unlock(self, e) -> None:
+        self.set_locked(self._keys_of(e), False)
+
+    def drawn(self, e) -> None:
+        """Neu Gezeichnetes darf nicht in einer ausgeblendeten Ebene verschwinden."""
+        gone = self._keys_of(e)
+        self.sheet.hidden = [k for k in self.sheet.hidden if k not in gone]
 
     # --- Netzwerkschrank ---
     def put_in_rack(self, items: list, rack, was: dict | None = None) -> None:
@@ -365,6 +396,7 @@ class Doc(QObject):
             if isinstance(c, Device):
                 c.name = next_name(self.project, c.type)
             getattr(self.sheet, lists[type(c)]).append(c)
+            self.drawn(c)
             if not (getattr(c, "rack", "") in fresh.values()):
                 ids.add(c.id)
         self.touch()

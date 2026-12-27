@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
-from .. import calc, catalog, coverage, notes, products, racks
+from .. import calc, catalog, coverage, layers, notes, products, racks
 from ..model import Cable, Note, Obstacle, Zone, floors_of
 from . import picking, render
 from .doc import Doc
@@ -153,6 +153,7 @@ class Canvas(QWidget):
         d.floor = self.doc.floor
         rack = self._rack_at(x, y) if racks.fits(d) else None
         self.doc.sheet.devices.append(d)
+        self.doc.drawn(d)
         if rack:
             racks.put(self.doc.sheet, [d], rack)
         self.doc.touch()
@@ -181,6 +182,7 @@ class Canvas(QWidget):
                 e = Obstacle(kind=tool, points=pts, closed=closed, solid=tool == "building",
                              height=catalog.OBSTACLE_HEIGHT[tool], floor=self.doc.floor)
                 s.obstacles.append(e)
+            self.doc.drawn(e)
             self.doc.touch()
             self.doc.commit()
         self.update()
@@ -201,7 +203,8 @@ class Canvas(QWidget):
             return px + r * math.cos(a), py + r * math.sin(a)
         if self.tool in POLY_TOOLS and self.doc.sheet:  # an vorhandene Ecken heften
             best, dist = None, 9 * self.u
-            for o in [*self.doc.sheet.obstacles, *self.doc.sheet.zones]:
+            seen = layers.visible(self.doc.sheet, self.doc.floor)
+            for o in [*seen.obstacles, *seen.zones]:
                 for q in o.points:
                     if (n := math.dist(q, (x, y))) < dist:
                         best, dist = q, n
@@ -214,7 +217,7 @@ class Canvas(QWidget):
     # --- Treffer ---
     def _rack_at(self, x: float, y: float):
         """Netzwerkschrank an dieser Stelle, in den sich ein Gerät ablegen lässt."""
-        near = [r for r in racks.all_racks(self.doc.sheet) if (self.opt.others or r.floor == self.doc.floor) and render._shown(r, self.opt)
+        near = [r for r in racks.all_racks(layers.visible(self.doc.sheet, self.doc.floor)) if (self.opt.others or r.floor == self.doc.floor) and render._shown(r, self.opt)
                 and math.dist((r.x, r.y), (x, y)) <= render.SYMBOL * 0.62 * self.u]
         return min(near, key=lambda r: math.dist((r.x, r.y), (x, y)), default=None)
 
@@ -233,6 +236,8 @@ class Canvas(QWidget):
         if len(sel) != 1:
             return []
         e = sel[0]
+        if layers.is_locked(self.doc.sheet, e):
+            return []
         if hasattr(e, "points"):
             return [("vertex", self.to_win(*q), i) for i, q in enumerate(e.points)] if len(e.points) <= 60 else []
         if not hasattr(e, "bearing") or catalog.get(e.type).coverage == "none":
@@ -348,7 +353,7 @@ class Canvas(QWidget):
                     self._drag = ("rubber", pos, None)
                     return
                 self.doc.select([top.id])
-        start = [(d, _pos_of(d)) for d in self.doc.selected()]
+        start = [(d, _pos_of(d)) for d in self.doc.selected() if not layers.is_locked(self.doc.sheet, d)]
         self._drag = ("move", pos, start)
 
     def _clicked(self, pos) -> None:
@@ -433,8 +438,9 @@ class Canvas(QWidget):
         elif kind == "rubber":
             r = QRectF(QPointF(*self.to_img(start)), QPointF(*self.to_img(e.position()))).normalized()
             if r.width() * self.zoom > 5 or r.height() * self.zoom > 5:
-                ids = {d.id for d in self.doc.sheet.elements()
-                       if self.doc.floor in floors_of(d) and not getattr(d, "rack", "") and all(r.contains(QPointF(*q)) for q in (d.points if hasattr(d, "points") else [(d.x, d.y)]))}
+                s = self.doc.sheet
+                ids = {d.id for d in layers.visible(s, self.doc.floor).elements()
+                       if not layers.is_locked(s, d) and self.doc.floor in floors_of(d) and not getattr(d, "rack", "") and all(r.contains(QPointF(*q)) for q in (d.points if hasattr(d, "points") else [(d.x, d.y)]))}
                 self.doc.select(ids | (self.doc.selection if e.modifiers() else set()))
         else:
             if rack:
@@ -501,9 +507,13 @@ class Canvas(QWidget):
             n = (10 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1) * self.u
             dx = {Qt.Key.Key_Left: -n, Qt.Key.Key_Right: n}.get(k, 0)
             dy = {Qt.Key.Key_Up: -n, Qt.Key.Key_Down: n}.get(k, 0)
-            for el in self.doc.selected():
+            for el in self.doc.free(self.doc.selected()):
                 _move_to(el, _pos_of(el), dx, dy)
             self.doc.touch()
+        elif k in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown) and self.doc.sheet:  # kein Menükürzel, sonst rollen Listen nicht mehr
+            on = ["", *(f.id for f in self.doc.sheet.floors)]
+            i = on.index(self.doc.floor) + (1 if k == Qt.Key.Key_PageUp else -1)
+            self.doc.set_floor(on[min(max(i, 0), len(on) - 1)])
         else:
             super().keyPressEvent(e)
 

@@ -122,6 +122,8 @@ class FloorBar(QWidget):
 
 def remove(parent, doc: Doc, id_: str) -> None:
     s = doc.sheet
+    if len(doc.free(own := [e for e in s.elements() if floors_of(e) == [id_]])) < len(own):
+        return
     n = sum(floors_of(e) == [id_] for e in s.elements())
     if n and QMessageBox.question(parent, "Geschoss löschen", f"„{s.floor_name(id_)}“ mit {n} {'Element' if n == 1 else 'Elementen'} löschen? "
                                   "Rückgängig holt alles zurück.") != QMessageBox.StandardButton.Yes:
