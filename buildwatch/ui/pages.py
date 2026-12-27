@@ -312,7 +312,7 @@ class Layout:
 
     def plan(self, b: Plan):
         self.page(self.heading, A3_WIDE, plain=True)
-        opt = render.Options()
+        opt = render.Options(hidden=False)  # Dokumente sind vollständig, auch wenn im Plan etwas ausgeblendet ist
         doc = self.doc
 
         def draw(p, no):
@@ -613,7 +613,7 @@ def to_html(doc: Doc, parts: list[tuple[str, list]]) -> tuple[str, dict[str, QIm
             elif isinstance(b, Images):
                 out += [f"<p>{img(QImage.fromData(d), 400)}<br>{e(c)}</p>" for d, c in b.items]
             elif isinstance(b, Plan):
-                out.append(f"<p>{img(report.sheet_image(doc, b.sheet, render.Options(floor=b.floor, others=b.floor is None), 1600, notes.doc_mode(doc.project)), 600)}<br>{e(b.sheet.title(b.floor))}</p>")
+                out.append(f"<p>{img(report.sheet_image(doc, b.sheet, render.Options(floor=b.floor, others=b.floor is None, hidden=False), 1600, notes.doc_mode(doc.project)), 600)}<br>{e(b.sheet.title(b.floor))}</p>")
             elif isinstance(b, Sign):
                 out.append("<p></p><p></p>" + "".join(f"<p>{'_' * 45}<br>{e(r)}: Ort, Datum, Name, Unterschrift</p>" for r in b.roles))
     return "<html><body style='font-family:sans-serif;font-size:10pt'>" + "".join(out) + "</body></html>", images

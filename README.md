@@ -28,11 +28,14 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
    Switch, Rekorder oder USV auf einen Netzwerkschrank ziehen baut sie ein, im Plan bleibt nur der Schrank.
    Innenraum, Etage, Balkon oder Dach: **+ Geschoss** über dem Plan. Jedes Geschoss hat eigene Geräte, Wände und Zonen.
    Was auf mehreren gilt, nur einmal zeichnen und in den Eigenschaften unter „Gilt auch für“ anhaken.
+   Liegt etwas übereinander: noch einmal klicken wählt das nächste darunter. Im Reiter **Ebenen** lässt sich alles suchen, sperren und ausblenden.
    Zonen der Sichtbereiche ausblenden: in der Legende anklicken, Rechtsklick blendet alles ab dieser Zone aus.
    Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
 5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
 6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
-7. Pläne allein als PDF, PNG oder CSV ausgeben.
+7. **PDF ausgeben** (Strg+P): je Geschoss und Planart (Gesamt, Kameras, Zonen, Kabel, Montage, Alarm) ein Blatt, mit Vorschau.
+   Papier A4 bis A0, Hoch- oder Querformat, fester Maßstab notfalls auf mehrere Blätter verteilt, dazu Blattverzeichnis und Listen.
+   Wahlweise eine PDF, eine PDF je Blatt oder ein PNG je Blatt. Listen gibt es auch als CSV.
 
 ## Dokumente
 
@@ -60,6 +63,10 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 - Geschosse: `buildwatch/floors.py` baut für jedes Geschoss die Umgebung, `coverage.py` rechnet damit wie bisher. Elemente tragen die Geschoss-ID in `floor`, leer ist die unterste Ebene. Neue Elementarten brauchen das Feld ebenfalls. Gilt ein Element auch für andere Geschosse, stehen deren IDs in `also`: Abfragen daher immer über `floors_of`. Zonen haben je Geschoss ein eigenes Ergebnis (`ZoneResult.floor`, `Sheet.zone_pairs`). Kameras offener Geschosse sehen auch auf tiefere: `floors.downward` liefert deren Umgebung mit Unterkanten (`Raised.base`), `Coverage.below` die Flächen je Geschoss.
 
+- Ebenen: `buildwatch/layers.py` legt die eine Reihenfolge fest, nach der gezeichnet (`render.py`), angeklickt (`ui/picking.py`) und aufgelistet (`ui/layertree.py`) wird. Neue Elementarten dort eintragen. Ausgeblendetes und Gesperrtes steht als Schlüssel in `Sheet.hidden` und `Sheet.locked` und ändert nie die Berechnung. Dokumente zeichnen mit `Options(hidden=False)` immer alles. Verschieben und Löschen nur mit dem, was `Doc.free` übrig lässt.
+
+- PDF-Ausgabe: `buildwatch/plansets.py` kennt Planarten (`KINDS`), Papier und Aufteilung, `ui/report.py` zeichnet, `ui/printdialog.py` ist das Fenster. Eine neue Planart braucht einen Eintrag in `KINDS`, in `plansets.filled`, in `report.kind_options` und in `printdialog.SHORT`. Die Auswahl steht in `Project.prints`; Zeilen ohne Eintrag drucken den Gesamtplan, so sind neue Geschosse automatisch dabei.
+
 - Netzwerkschrank: Eingebaute Geräte bleiben in `Sheet.devices` und tragen in `rack` die ID des Schranks. Ort und Geschoss übernimmt `Sheet.settle` vom Schrank, gezeichnet werden sie nicht (`render._shown`). Listen nennen den Schrank über `Sheet.place` oder `racks.labels`. Was hineinpasst, steht in `racks.FITS`.
 
 - Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
@@ -73,7 +80,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
   - Rollbalken über `fixed_scroll`. Zustände ändern Farbe und Fläche, nie Schriftstärke oder Rand.
 - Höhen: Unter jedem Höhenfeld steht der Bezug (`Inspector._height_hint`), in Dokumenten schreibt ihn `floors.height_text`. Neue Höhenfelder bitte auch.
 - Farben, Abstände (4, 8, 12, 16) und Rundungen (5, Karten 8) stehen nur in `buildwatch/ui/theme.py`.
-- Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Auswahl, Liste, Auswertung.
+- Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Auswahl, Ebenen, Auswertung.
 - Menüs mit Haken sind ein `CheckMenu`: Sie bleiben beim An- und Abwählen offen.
 - Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.
 - Schlagwörter der Katalogsuche: `products.keywords`. Filter nach Winkel und Zonen: `products.aim`. Gemerkt werden Filter je Ort in den Einstellungen unter `katalog/`.

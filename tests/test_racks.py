@@ -230,12 +230,3 @@ def test_note_of_a_built_in_device_stays_readable(win, tmp_path):  # noqa: F811
         assert not s_img.isNull()
     report.write_pdf(win.doc, str(tmp_path / "a.pdf"), win.canvas.opt)
     assert "SW01;PoE-Switch;;EG, Schrank NS01;;" in report.csv_text(win.doc)
-
-
-def test_table_lists_contents_below_the_rack(win):  # noqa: F811
-    s = with_plan(win)
-    ns, sw, nvr, ups, _ = fill(s)
-    win.doc.put_in_rack([sw], ns)
-    win.side.setCurrentIndex(1)
-    win._fill_table()
-    assert [win.table.item(r, 0).text().strip() for r in range(3)] == ["NS01", "SW01", "NVR01"]

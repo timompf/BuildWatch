@@ -4,9 +4,9 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, limits, optics, products, racks
+from .. import calc, catalog, coverage, floors, layers, limits, optics, products, racks
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
-from . import datasheet, details, floorbar, theme, zonehelp
+from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
 from .doc import Doc
 from .render import num
@@ -95,12 +95,19 @@ class Inspector(QScrollArea):
         w.activated.connect(lambda _: QTimer.singleShot(0, lambda id_=w.currentData(): self.doc.move_to_floor(sel, id_)))
         f = self._form(sel)
         f.row("Geschoss", w)
-        w.setEnabled(bool(s.floors) and not any(getattr(e, "rack", "") for e in sel))
-        w.setToolTip("Eingebaute Geräte folgen ihrem Schrank" if any(getattr(e, "rack", "") for e in sel) else "")
+
+        def allow():
+            held, built_in = self._held(sel), any(getattr(e, "rack", "") for e in sel)
+            w.setEnabled(bool(s.floors) and not built_in and not held)
+            w.setToolTip("Gesperrt" if held else "Eingebaute Geräte folgen ihrem Schrank" if built_in else "")
+        self._refresh.append(allow)
         self.box.addSpacing(8)
         self.box.addLayout(f)
         if all(hasattr(e, "also") for e in sel):
             self._spread(sel)
+
+    def _held(self, sel) -> bool:
+        return any(layers.is_locked(self.doc.sheet, e) for e in sel)
 
     def _spread(self, sel):
         """Weitere Geschosse, auf denen dieselben Elemente gelten."""
@@ -137,7 +144,8 @@ class Inspector(QScrollArea):
                 n = sum(id_ in floors_of(e) for e in sel)
                 w.setTristate(0 < n < len(sel))
                 w.setCheckState(Qt.CheckState.Checked if ground or n == len(sel) else Qt.CheckState.PartiallyChecked if n else Qt.CheckState.Unchecked)
-                w.setEnabled(not (ground and id_) and not all(e.floor == id_ for e in sel))
+                w.setEnabled(not (ground and id_) and not all(e.floor == id_ for e in sel) and not self._held(sel))
+                w.setToolTip("Gesperrt" if self._held(sel) else "")
             hint.setText(f"Gebäude auf „{s.ground}“ wirken ohnehin auf jedem Geschoss: innen als Außenwand, auf Balkon und Dach mit ihrer Resthöhe." if ground else
                          "Es bleibt ein Element, Änderungen wirken überall. Die Abdeckung zählt je Geschoss mit dessen Kameras." if isinstance(sel[0], Zone) else
                          "Es bleibt ein Element, Änderungen wirken überall." + (" Die Höhe zählt je Geschoss ab dessen Fußboden." if isinstance(sel[0], Obstacle) else ""))
@@ -177,8 +185,15 @@ class Inspector(QScrollArea):
         self.box.addWidget(drop)
 
     def delete(self):
-        s, ids = self.doc.sheet, set(self.doc.selection)
-        inside = [d for d in racks.with_contents(s, self.doc.selected()) if d.id not in ids]
+        s, sel = self.doc.sheet, self.doc.free(self.doc.selected())
+        inside = [d for d in racks.with_contents(s, sel) if d not in sel]
+        loose = self.doc.free(inside)
+        full = {d.rack for d in inside if d not in loose}  # mit gesperrtem Inhalt bleibt auch der Schrank
+        sel = [e for e in sel if e.id not in full]
+        inside = [d for d in loose if d.rack not in full]
+        ids = {e.id for e in sel}
+        if not ids:
+            return
         if inside:
             keep = self._ask_contents(inside)
             if keep is None:
@@ -567,7 +582,10 @@ class Inspector(QScrollArea):
     def _obstacle(self, sel):
         self.box.addWidget(label(catalog.OBSTACLES.get(sel[0].kind, "Hindernis") if len(sel) == 1 else f"{len(sel)} Hindernisse", "heading"))
         f = self._form(sel)
+        name = f.text("Name", "name", tip="Steht im Reiter „Ebenen“, bei Gebäuden auch im Plan und in den Dokumenten")
+        name.setPlaceholderText(picking.title(self.doc.sheet, sel[0]) if not sel[0].name else "")
         if any(o.kind == "area" for o in sel):
+            self.box.addLayout(f)
             self.box.addWidget(label("Freie Fläche ohne Verdeckung: auf der untersten Ebene ein Innenhof im Gebäude, sonst der Boden des Geschosses.", "muted", True))
             return
         f.choice("Art", "kind", [(k, v) for k, v in catalog.OBSTACLES.items() if k != "area"])
