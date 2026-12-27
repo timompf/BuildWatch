@@ -1,7 +1,7 @@
 """Inhalte, die sich aus der Planung ergeben. Niemand trägt sie im Dokument noch einmal ein."""
 from __future__ import annotations
 
-from .. import calc, catalog, floors, hardware, limits, notes, products, signs
+from .. import calc, catalog, floors, hardware, limits, notes, products, racks, signs
 from ..calc import _num, days_text
 from ..model import Device
 from .engine import BOX, Card, Context, Heading, Images, Pairs, Plan, Table, Text
@@ -223,11 +223,13 @@ def _network(book, ctx):
         rows = [row(d) for d in sorted(ds, key=lambda d: (d.port or 999, d.name))]
         keep = [i for i in range(6) if any(r[i] for r in rows)]
         return Table([head[i] for i in keep], [[r[i] for i in keep] for r in rows], [widths[i] for i in keep])
+    names = {d.id: d.name for d in p.devices()}
+    cabinet = {d.id: names[d.rack] for d in p.devices() if d.rack in names}
     for h in p.devices():
         x = calc.switch_load(p, h) if h.type in ("switch", "nvr") else None
         if x and x.members:
             out.append(Heading(f"{h.name}, {_title(h)}", 3))
-            facts = [f"PoE {_num(x.poe_w)} W von {_num(h.poe_budget)} W", f"{len(x.members)} von {h.ports} Anschlüssen belegt" if h.ports else "", h.ip]
+            facts = [f"eingebaut in {cabinet[h.id]}" if h.id in cabinet else "", f"PoE {_num(x.poe_w)} W von {_num(h.poe_budget)} W", f"{len(x.members)} von {h.ports} Anschlüssen belegt" if h.ports else "", h.ip]
             out.append(Text(", ".join(f for f in facts if f)))
             out.append(table(x.members))
     rest = [d for d in p.devices() if not d.switch and (d.poe_w or d.ip) and not calc.switch_load(p, d).members]
@@ -276,7 +278,7 @@ def _storage(book, ctx):
 
 def _cables(book, ctx):
     p, rows = book.p, []
-    names = {d.id: d.name for d in p.devices()}
+    names = racks.labels(p)
     for s in p.sheets:
         for c in s.cables:
             n = calc.cable_length(s, c, p.settings.cable_reserve)
@@ -353,7 +355,7 @@ def tests(book) -> list[Test]:
     s("fern", "Fernzugriff", str(book.raw("betrieb.fern", "") or "Nur für Berechtigte"), False)
     s("firmware", "Firmware", "Aktueller Stand auf allen Geräten", False)
     s("vde", "Elektrische Prüfung neuer Stromkreise", "Protokoll nach DIN VDE 0100-600 liegt bei", False)
-    names = {d.id: d.name for d in p.devices()}
+    names = racks.labels(p)
     for sh in p.sheets:
         for c in sh.cables:
             way = " – ".join(names[i] for i in (c.start, c.end) if i in names)
@@ -581,6 +583,18 @@ def _mounting(book, ctx):
     return [Table(["Kamera", "Produkt", "Montage", "Ausrichtung", "Zubehör", "Anschluss", "Fertig"], rows, [9, 17, 18, 19, 19, 10, 8])] if rows else []
 
 
+def _racks(book, ctx):
+    names, out = {d.id: d.name for d in book.p.devices()}, []
+    for s in book.p.sheets:
+        for r in sorted(racks.all_racks(s), key=lambda d: d.name):
+            rows = [[d.name, _title(d), names.get(d.switch, "") + (f" / {d.port}" if d.switch and d.port else ""), names.get(d.ups, ""),
+                     d.ip, ""] for d in sorted(racks.contents(s, r), key=lambda d: (racks.FITS.index(d.type) if racks.fits(d) else 99, d.name))]
+            if rows:
+                out += [Heading(f"{r.name}, {_title(r)}", 3), Text(", ".join(t for t in (s.place(r), *r.accessories) if t)),
+                        Table(["Gerät", "Produkt", "Angeschlossen an", "USV", "IP-Adresse", "Fertig"], rows, [13, 29, 19, 12, 17, 10])]
+    return out
+
+
 def money(v: float) -> str:
     return f"{v:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
 
@@ -639,7 +653,7 @@ _BLOCKS = {
     "plaene": _plans, "geraete": _devices, "kamerablaetter": _cards, "netz": _network, "usv": _ups, "speicher": _storage, "kabel": _cables,
     "stueckliste": _bom, "pruef_kameras": _tests("pruef_kameras"), "pruef_system": _tests("pruef_system"), "pruef_kabel": _tests("pruef_kabel"),
     "unterlagen": _papers, "wartung": _service, "interessen": _interests, "privat": _private, "zwecke": _purposes, "fristen": _terms,
-    "dauer": _duration, "rechte": _rights, "dsfa": _dsfa, "vds": _vds, "montage": _mounting, "preise": _priced, "summe": _sum,
+    "dauer": _duration, "rechte": _rights, "dsfa": _dsfa, "vds": _vds, "montage": _mounting, "schraenke": _racks, "preise": _priced, "summe": _sum,
     "notizen": _plan_notes, "alle_notizen": _all_notes, "varianten": _variants, "offen": _open, "schildpflicht": _duty, "schild_aufgabe": _sign_task, "schild_orte": _sign_places,
     "schild_regeln": _sign_rules, "schild_grenzen": _sign_limits, "schild_quellen": _sign_sources, "rahmen": _frame,
 }

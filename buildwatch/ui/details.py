@@ -6,17 +6,18 @@ from datetime import date
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QImage, QImageReader, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
                                QListWidgetItem, QMenu, QMessageBox, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import calc, catalog, hardware, importer, notes, products, signs
+from .. import calc, catalog, hardware, importer, notes, products, racks, signs
 from ..calc import _num, days_text
 from ..docs.engine import Book
 from ..docs.forms import LAENDER
 from ..model import Device, Photo, Revision
-from .widgets import Slot, button, cells, fixed_scroll, label
+from . import icons
+from .widgets import Combo, Slot, button, cells, fixed_scroll, label
 
 IMAGES = "Bilder (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff)"
 
@@ -414,6 +415,117 @@ def photos(i, d: Device | None):
     box.addLayout(cells(name, out))
     i._refresh.append(lambda: [x.setEnabled(bool(own())) for x in (name, out)])
     lst.itemDoubleClicked.connect(lambda _: rename())
+
+
+# --- Netzwerkschrank ---
+def _later(fn):
+    """Erst nach dem Klick: Der Wechsel baut die Seite mit dem geklickten Feld neu auf."""
+    QTimer.singleShot(0, fn)
+
+
+def rack(i, d: Device):
+    """Inhalt eines Schranks. Eingebaute Geräte stehen nicht einzeln im Plan."""
+    p, s = i.doc.project, i.doc.sheet
+    i._section("Eingebaute Geräte")
+    lst = QListWidget()
+    lst.setAccessibleName("Eingebaute Geräte")
+    lst.setIconSize(QSize(20, 20))
+    lst.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    lst.setTextElideMode(Qt.TextElideMode.ElideRight)
+    fixed_scroll(lst)
+    lst.setFixedHeight(5 * 28 + 4)
+    lst.setToolTip("Anklicken öffnet die Eigenschaften des Geräts")
+    pick = lambda it: _later(lambda id_=it.data(Qt.ItemDataRole.UserRole): i.doc.select([id_]))
+    lst.itemClicked.connect(pick)
+    lst.itemActivated.connect(pick)
+    i.box.addWidget(lst)
+    total = Slot(2)
+    i.box.addWidget(total)
+
+    def show():
+        got = sorted(racks.contents(s, d), key=lambda x: (racks.FITS.index(x.type) if racks.fits(x) else 99, x.name))
+        rows = [(x.id, x.type, f"{x.name}, {x.product or catalog.get(x.type).label}") for x in got]
+        if rows != [(lst.item(n).data(Qt.ItemDataRole.UserRole), lst.item(n).data(Qt.ItemDataRole.UserRole + 1), lst.item(n).text()) for n in range(lst.count())]:
+            lst.clear()
+            for id_, key, text in rows:
+                it = QListWidgetItem(icons.device_icon(key), text)
+                it.setData(Qt.ItemDataRole.UserRole, id_)
+                it.setData(Qt.ItemDataRole.UserRole + 1, key)
+                it.setToolTip(text)
+                it.setSizeHint(QSize(0, 28))
+                lst.addItem(it)
+        total.setText(f"{len(got)} {'Gerät' if len(got) == 1 else 'Geräte'}, {_num(sum(x.mains_w for x in got))} W am Netz ohne PoE-Verbraucher" if got else
+                      "Noch leer. Geräte hier einbauen oder im Plan auf den Schrank ziehen.")
+    i._refresh.append(show)
+    b = QToolButton()
+    b.setText("Einbauen")
+    b.setProperty("box", True)
+    b.setMenu(rack_menu(i, d, QMenu(b)))
+    b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+    b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+    move = button("Aus dem Plan …", lambda: adopt(i, d))
+    move.setToolTip("Einzeln gesetzte Geräte in diesen Schrank übernehmen")
+    i._refresh.append(lambda: move.setEnabled(any(racks.fits(x) and x.rack != d.id for x in s.devices)))
+    i.box.addLayout(cells(b, move))
+    accessories(i, [d])
+
+
+def rack_menu(i, d: Device, m: QMenu) -> QMenu:
+    def new(key):
+        racks.add(i.doc.project, i.doc.sheet, d, key)
+        i.doc.touch()
+        i.doc.commit()
+    for key in racks.FITS:
+        m.addAction(icons.device_icon(key), catalog.get(key).label, lambda key=key: new(key))
+    return m
+
+
+def adopt(i, d: Device):
+    """Dialog: Geräte dieses Plans ankreuzen, die in den Schrank gehören."""
+    s = i.doc.sheet
+    ds = [x for x in s.devices if racks.fits(x) and x.rack != d.id]
+    names = {x.id: x.name for x in racks.all_racks(s)}
+    dlg = QDialog(i)
+    dlg.setWindowTitle(f"In {d.name or 'den Schrank'} einbauen")
+    dlg.resize(420, 420)
+    box = QVBoxLayout(dlg)
+    lst = QListWidget()
+    lst.setAccessibleName("Geräte im Plan")
+    for x in ds:
+        it = QListWidgetItem(icons.device_icon(x.type), f"{x.name}, {x.product or catalog.get(x.type).label}" + (f" (jetzt {names[x.rack]})" if x.rack in names else ""))
+        it.setData(Qt.ItemDataRole.UserRole, x.id)
+        it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+        it.setCheckState(Qt.CheckState.Unchecked)
+        lst.addItem(it)
+    box.addWidget(lst)
+    bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    bb.button(QDialogButtonBox.StandardButton.Ok).setText("Einbauen")
+    bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+    bb.accepted.connect(dlg.accept), bb.rejected.connect(dlg.reject)
+    box.addWidget(bb)
+    if dlg.exec():
+        on = {lst.item(n).data(Qt.ItemDataRole.UserRole) for n in range(lst.count()) if lst.item(n).checkState() == Qt.CheckState.Checked}
+        if on:
+            i.doc.put_in_rack([x for x in ds if x.id in on], d)
+
+
+def rack_choice(i, f, sel: list[Device]):
+    """Zeile „Schrank“: einbauen, umziehen oder wieder einzeln in den Plan stellen."""
+    s = i.doc.sheet
+    found = {r.id: r for r in racks.all_racks(s)}
+    w = Combo()
+    w.addItem("Einzeln im Plan", "")
+    for r in found.values():
+        w.addItem(r.name or "Netzwerkschrank", r.id)
+    w.setCurrentIndex(w.findData(sel[0].rack))
+    w.setAccessibleName("Schrank")
+    w.setEnabled(bool(found))
+    w.setToolTip("Eingebaut steht das Gerät nicht mehr einzeln im Plan" if found else "Zuerst einen Netzwerkschrank in den Plan setzen")
+    w.activated.connect(lambda _: _later(lambda id_=w.currentData(): i.doc.put_in_rack(sel, found[id_]) if id_ else i.doc.take_out(sel)))
+    f.row("Schrank", w)
+    go = button("Schrank öffnen", lambda: _later(lambda: i.doc.select([sel[0].rack])))
+    go.setEnabled(bool(sel[0].rack))
+    i.box.addWidget(go)
 
 
 # --- Rekorder, Switch, USV ---

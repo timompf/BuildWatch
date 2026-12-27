@@ -7,7 +7,7 @@ import json
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
-from .. import coverage
+from .. import coverage, racks
 from ..model import Floor, Project, Sheet, floors_of
 from .render import Background
 
@@ -22,6 +22,7 @@ class Doc(QObject):
     replaced = Signal()  # anderes Projekt, anderer Plan oder Rückgängig
     selection_changed = Signal()
     floor_changed = Signal()
+    told = Signal(str)  # Hinweis für die Statuszeile
 
     def __init__(self):
         super().__init__()
@@ -188,6 +189,21 @@ class Doc(QObject):
         self._floors[self.sheet.id] = e.floor
         self.floor_changed.emit()
 
+    # --- Netzwerkschrank ---
+    def put_in_rack(self, items: list, rack) -> None:
+        gone = racks.put(self.sheet, items, rack)
+        self.touch()
+        self.commit()
+        self.selection_changed.emit()  # Eigenschaften zeigen den neuen Ort
+        if gone:
+            self.told.emit(f"{', '.join(c.name for c in gone)} entfernt: Beide Enden liegen jetzt im Schrank {rack.name}")
+
+    def take_out(self, items: list) -> None:
+        racks.take_out(self.sheet, items)
+        self.touch()
+        self.commit()
+        self.selection_changed.emit()
+
     # --- Auswahl ---
     def select(self, ids) -> None:
         ids = set(ids)
@@ -206,6 +222,8 @@ class Doc(QObject):
     # --- Änderungen ---
     def touch(self) -> None:
         """Nach jeder Änderung. Mehrere kurz hintereinander werden ein Rückgängig-Schritt."""
+        if self.sheet:
+            self.sheet.settle()
         self._idle.start()
         self._later.start()
         self.changed.emit()
@@ -292,14 +310,25 @@ class Doc(QObject):
         if emit:
             self.changed.emit()
 
-    def duplicate(self, items: list, shift: float) -> set[str]:
+    def duplicate(self, items: list, shift: float, racks_too: bool = True) -> set[str]:
+        """`racks_too`: Inhalt kopierter Schränke dazunehmen. Beim Einfügen steckt er schon in der Zwischenablage."""
         from ..model import Cable, Device, Note, Obstacle, Zone, new_id
         from ..catalog import next_name
         lists = {Device: "devices", Obstacle: "obstacles", Zone: "zones", Cable: "cables", Note: "notes"}
         ids = set()
+        if racks_too:
+            items = racks.with_contents(self.sheet, items)
+        fresh = {e.id: new_id() for e in items}
         for e in items:
             c = copy.deepcopy(e)
-            c.id = new_id()
+            c.id = fresh[e.id]
+            if getattr(c, "rack", ""):  # mit seinem Schrank kopiert, sonst im selben Schrank oder einzeln im Plan
+                if c.rack in fresh:
+                    for k in ("switch", "recorder", "ups"):
+                        setattr(c, k, fresh.get(getattr(c, k), getattr(c, k)))
+                elif not self.sheet.find(c.rack):
+                    c.rack = ""
+                c.rack = fresh.get(c.rack, c.rack)
             if self.floor not in floors_of(c):
                 c.floor = self.floor
                 if hasattr(c, "also"):
@@ -316,7 +345,8 @@ class Doc(QObject):
             if isinstance(c, Device):
                 c.name = next_name(self.project, c.type)
             getattr(self.sheet, lists[type(c)]).append(c)
-            ids.add(c.id)
+            if not (getattr(c, "rack", "") in fresh.values()):
+                ids.add(c.id)
         self.touch()
         self.commit()
         self.select(ids)
