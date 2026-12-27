@@ -1,0 +1,30 @@
+# Baut die Vor-Ort-App mit einem Testschlüssel und prüft sie in einem Android-Emulator.
+name: App
+on:
+  pull_request:
+    paths: ["app/**", ".github/workflows/app.yml", "buildwatch/model.py", "buildwatch/store.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      REF: ${{ github.head_ref || github.ref_name }}
+    steps:
+      # Das Repo nutzt SHA-256, damit kommt actions/checkout@v4 nicht zurecht
+      - run: git clone -q --branch "$REF" "https://github.com/${{ github.repository }}" .
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Paket bauen
+        run: |
+          python -m pip install -q "$(grep -i '^shapely' flatpak/requirements.txt)" "$(grep -i '^numpy' flatpak/requirements.txt)"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH" JAVA_HOME="$JAVA_HOME_17_X64"
+          (yes || true) | sdkmanager "build-tools;35.0.1" "platforms;android-35" "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > /dev/null
+          app/android/build.sh
+      - name: Im Emulator prüfen
+        run: app/android/pruefen.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: App-Pruefung, path: pruefung}
