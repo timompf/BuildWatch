@@ -43,7 +43,7 @@ Nicht enthalten: Die linke Katalogliste bleibt unverändert. Ein grob eingestell
 
 ---
 
-### Aufgabe 1: Geplante Art ermitteln
+### Task 1: Geplante Art ermitteln
 
 **Files:**
 - Modify: `buildwatch/products.py`
@@ -84,7 +84,7 @@ def test_every_camera_type_has_a_suggestion_except_the_door_station():
 - [ ] **Schritt 4:** gleicher Befehl, erwartet: 2 passed
 - [ ] **Schritt 5:** `git commit -am "Geplante Kameraart ermitteln"`
 
-### Aufgabe 2: Vorschlag in der Katalogansicht
+### Task 2: Vorschlag in der Katalogansicht
 
 **Files:**
 - Modify: `buildwatch/ui/catalogview.py` (`CatalogView`: `_edited`)
@@ -152,7 +152,7 @@ def test_suggestion_for_tele_and_door_station(win, qtbot):
 - [ ] **Schritt 5:** `python -m pytest tests/test_ui.py -q -k "suggestion or adding or filter"`, erwartet: alles passed, darunter `test_filters_are_remembered_per_place`
 - [ ] **Schritt 6:** `git commit -am "Katalogansicht: Vorschlag ohne gespeicherte Filter"`
 
-### Aufgabe 3: Vorschlag im Dialog, Hilfe
+### Task 3: Vorschlag im Dialog, Hilfe
 
 **Files:**
 - Modify: `buildwatch/ui/devices.py` (`ProductDialog`), `buildwatch/ui/window.py` (`pick_product`, `HELP`), `README.md` (Abschnitt „Gestaltung“)
