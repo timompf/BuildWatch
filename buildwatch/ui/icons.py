@@ -195,6 +195,9 @@ def _tool(p: QPainter, name: str, c: QColor) -> None:
         L(3, 14, 21, 14)
     elif name == "building":
         p.drawPolygon(_poly((4, 11), (12, 4), (20, 11), (20, 20), (4, 20))), L(10, 20, 10, 14), L(14, 20, 14, 14), L(10, 14, 14, 14)
+    elif name == "area":
+        p.drawPolygon(_poly((3, 20), (3, 4), (21, 4), (21, 20)))
+        p.drawPolygon(_poly((8, 15), (8, 9), (16, 9), (16, 15)))
     elif name in ("watch", "private"):
         p.drawPolygon(_poly((4, 7), (17, 4), (21, 15), (9, 20)))
         if name == "watch":

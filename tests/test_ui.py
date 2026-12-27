@@ -542,3 +542,83 @@ def test_filter_popup_stays_inside_window(win, qtbot):
     qtbot.addWidget(d)
     d.show()
     assert not d.view.more.isWindow() and d.view.more.isVisible() and d.view.list.width() > 250
+
+
+# --- Geschosse ---
+def with_house(win):
+    s = with_plan(win, 0.05)  # 50 x 40 m
+    s.obstacles.append(Obstacle(kind="building", points=[(300, 300), (600, 300), (600, 500), (300, 500)], height=6, closed=True, solid=True))
+    win.doc.touch()
+    win.doc.commit()
+    return s
+
+
+def test_camera_in_a_building_offers_a_floor(win, qtbot):
+    from PySide6.QtWidgets import QPushButton
+    s = with_house(win)
+    d = win.canvas.place_device("cam_bullet", 400, 400)
+    b = next(b for b in win.inspector.findChildren(QPushButton) if b.text().startswith("Innenraum anlegen"))
+    assert not b.isHidden() and win.doc.coverages()[d.id].visible.is_empty
+    b.click()
+    qtbot.waitUntil(lambda: bool(s.floors))
+    assert d.floor == s.floors[0].id == win.doc.floor and win.doc.selection == {d.id}
+    assert not win.doc.coverages()[d.id].visible.is_empty
+    assert win.floorbar.buttons[d.floor].isChecked()
+
+
+def test_floors_draw_select_undo_and_delete(win, qtbot, monkeypatch):
+    s = with_house(win)
+    out = win.canvas.place_device("cam_bullet", 100, 400)
+    f = win.doc.add_floor("Balkon 1. Etage", 3.0, False)
+    assert not win.doc.selection and win.doc.floor == f.id
+    win.tool_actions["area"].trigger()
+    for x, y in ((320, 500), (500, 500), (500, 560)):
+        click(qtbot, win, x, y)
+    click(qtbot, win, 320, 560)
+    qtbot.keyClick(win.canvas, Qt.Key.Key_Return)
+    area = s.obstacles[-1]
+    assert (area.kind, area.floor, area.closed, area.solid) == ("area", f.id, True, False)
+    d = win.canvas.place_device("cam_bullet", 340, 520)
+    assert d.floor == f.id and not win.doc.coverages()[d.id].visible.is_empty
+    # Das Gebäude liegt auf einer anderen Ebene und fängt keine Klicks ab
+    win.canvas.set_tool("select")
+    click(qtbot, win, 450, 350)
+    assert not win.doc.selection and win.doc.floor == f.id
+    click(qtbot, win, out.x, out.y)  # ein Gerät draußen wechselt die Ebene
+    assert win.doc.selection == {out.id} and win.doc.floor == ""
+    win.floorbar.others.setChecked(False)
+    click(qtbot, win, d.x, d.y)
+    assert win.doc.selection != {d.id}
+    win.floorbar.others.setChecked(True)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    from buildwatch.ui import floorbar
+    floorbar.remove(win, win.doc, f.id)
+    assert not s.floors and [e.id for e in s.devices] == [out.id] and len(s.obstacles) == 1
+    win.doc.undo()
+    s = win.doc.sheet
+    assert [g.id for g in s.floors] == [f.id] and len(s.devices) == 2
+
+
+def test_paste_goes_to_the_chosen_floor(win):
+    s = with_house(win)
+    win.canvas.place_device("cam_bullet", 100, 400)
+    win.copy()
+    f = win.doc.add_floor("Innenraum EG", 0, True)
+    win.paste()
+    assert [d.floor for d in s.devices] == ["", f.id]
+
+
+def test_floors_in_pdf_and_lists(win, tmp_path):
+    import pypdfium2
+    s = with_house(win)
+    win.canvas.place_device("cam_bullet", 100, 400)
+    f = win.doc.add_floor("Innenraum EG", 0, True)
+    win.canvas.place_device("cam_bullet", 400, 400)
+    out = tmp_path / "plan.pdf"
+    report.write_pdf(win.doc, str(out), win.canvas.opt)
+    pdf = pypdfium2.PdfDocument(str(out))
+    text = [p.get_textpage().get_text_range() for p in pdf]
+    pdf.close()
+    assert "alle Geschosse" in text[0] and "2 ×" in text[0]
+    assert "EG, Außen" in text[1] and "1 ×" in text[1] and "EG, Innenraum EG" in text[2]
+    assert "EG, Innenraum EG" in report.csv_text(win.doc) and s.views() == [None, "", f.id]

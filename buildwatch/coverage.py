@@ -9,7 +9,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from . import catalog, optics
+from . import catalog, floors, optics
 from .model import Device, Obstacle, Settings, Sheet
 
 EMPTY = Polygon()
@@ -176,12 +176,17 @@ def _blockers(sheet: Sheet, st: Settings) -> list[Obstacle]:
 
 
 def compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
+    sc, d = floors.settle(floors.scene(sheet, d.floor), sheet, d)
+    return _device(sc.sheet, d, st, sc.clip)
+
+
+def _device(sheet: Sheet, d: Device, st: Settings, clip) -> Coverage | None:
     if len(d.heads) <= 1 or catalog.get(d.type).coverage != "camera":
-        return _compute(sheet, d, st)
+        return _compute(sheet, d, st, clip=clip)
     if not sheet.m_per_px:
         return None
     at = _origin(sheet, d, _blockers(sheet, st), sheet.m_per_px)  # alle Köpfe sitzen an derselben Stelle
-    parts = [_compute(sheet, replace(d, heads=[0.0], bearing=(d.bearing + a) % 360), st, at) for a in d.heads]
+    parts = [_compute(sheet, replace(d, heads=[0.0], bearing=(d.bearing + a) % 360), st, at, clip) for a in d.heads]
     # Überlappen sich Köpfe, zählt die bessere Stufe
     bands, better = [], EMPTY
     for i in reversed(range(len(parts[0].bands))):
@@ -198,7 +203,7 @@ def _lit(sheet: Sheet, st: Settings):
     return unary_union([c.visible for d in sheet.devices if d.type == "lamp" and (c := _compute(sheet, d, st))] or [EMPTY])
 
 
-def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | None = None) -> Coverage | None:
+def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | None = None, clip=None) -> Coverage | None:
     mpp = sheet.m_per_px
     kind = catalog.get(d.type).coverage
     if not mpp or kind == "none":
@@ -239,6 +244,8 @@ def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | No
     shade = unary_union(shade) if shade else None
 
     def lit(p):
+        if clip is not None:
+            p = p.intersection(clip)
         return p.difference(shade) if shade is not None and not p.is_empty else p
 
     dark = None  # nachts zählt, was IR oder eine Leuchte erhellt
@@ -248,6 +255,7 @@ def _compute(sheet: Sheet, d: Device, st: Settings, at: tuple[float, float] | No
     visible = lit(sector(x, y, d.bearing, d.hfov, near, reach))
     if dark is not None:
         visible = visible.intersection(dark)
+    if dark is not None or clip is not None:
         far = shapely.hausdorff_distance(Point(x, y), visible) if not visible.is_empty else 0.0
         reach = min(reach, float(far))
     cov = Coverage(visible=visible, near=near, reach=reach, tilt=tilt)
@@ -265,13 +273,14 @@ def analyse_zones(sheet: Sheet, coverages: dict[str, Coverage | None], st: Setti
     top = len(catalog.levels(st.norm)) - 1
     cams = {d.id: coverages.get(d.id) for d in sheet.devices if catalog.get(d.type).coverage == "camera"}
     cams = {k: v for k, v in cams.items() if v and not v.visible.is_empty}
+    level = {d.id: d.floor for d in sheet.devices}
     out = []
     for z in sheet.zones:
         area = polygon(z.points, mpp) if mpp else EMPTY
         if area.is_empty or area.area <= 0:
             out.append(ZoneResult(z.id, ok=False, area=0.0))
             continue
-        parts = {k: area.intersection(v.visible) for k, v in cams.items()}
+        parts = {k: area.intersection(v.visible) for k, v in cams.items() if level[k] == z.floor}
         seen_by = [k for k, p in parts.items() if p.area > 0.01]
         seen = unary_union(list(parts.values())) if parts else EMPTY
         r = ZoneResult(z.id, ok=False, area=area.area, area_seen=seen.area, devices=seen_by,
@@ -279,7 +288,7 @@ def analyse_zones(sheet: Sheet, coverages: dict[str, Coverage | None], st: Setti
         if z.kind == "private":
             r.ok = z.masked or not seen_by
         else:
-            good = unary_union([area.intersection(v.at_least(min(z.level, top))) for v in cams.values()] or [EMPTY])
+            good = unary_union([area.intersection(v.at_least(min(z.level, top))) for k, v in cams.items() if k in parts] or [EMPTY])
             r.share = good.area / area.area
             r.gap = area.difference(good)
             r.ok = r.share >= 0.95

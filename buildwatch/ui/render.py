@@ -33,6 +33,8 @@ class Options:
     legend: bool = True
     other: bool = True  # Geräte außerhalb der Videotechnik
     hidden_ids: set = field(default_factory=set)
+    floor: str | None = None  # gewähltes Geschoss, None = alle gleichwertig
+    others: bool = True  # die übrigen Geschosse blass dazu
 
 
 def to_path(geom, mpp: float) -> QPainterPath:
@@ -121,6 +123,33 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
     if st.night:
         p.fillRect(full, QColor(12, 22, 48, 130))
 
+    if not sheet.floors:
+        _layer(p, sheet, sheet, st, covs, u, opt, selection, zones, full)
+        return
+    outside = sheet.on_floor("")
+    inner = opt.floor not in (None, "")
+    if opt.obstacles:  # zuunterst, damit die Flächen im Gebäude sichtbar bleiben
+        for o in outside.obstacles:
+            if o.kind == "building":
+                _obstacle(p, o, u, o.id in selection, mpp, faint=True)
+    order = ["", *(f.id for f in sheet.floors)]
+    if opt.floor is not None:
+        order = [f for f in order if f != opt.floor and opt.others] + [opt.floor]
+    for f in order:
+        p.save()
+        if opt.floor is not None and f != opt.floor:
+            p.setOpacity(0.45)
+        _layer(p, sheet, sheet.on_floor(f), st, covs, u, opt, selection, zones, full)
+        p.restore()
+    if inner and opt.obstacles:  # Außenwände des Gebäudes begrenzen auch dieses Geschoss
+        for o in outside.obstacles:
+            if o.kind == "building":
+                _obstacle(p, o, u, o.id in selection, mpp, faint=True, fill=False)
+
+
+def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, full):
+    """Alles, was auf einem Geschoss steht."""
+    mpp = sheet.m_per_px
     if opt.zones:
         for z in sheet.zones:
             _zone(p, z, st, u, z.id in selection)
@@ -133,14 +162,16 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
             _coverage(p, d, covs[d.id], st, mpp, u, d.id in selection, focus and d.id not in selection)
         p.restore()
     if opt.gaps and opt.zones and zones and mpp:
+        mine = {z.id for z in sheet.zones}
         for r in zones:
-            if not r.gap.is_empty:
+            if r.id in mine and not r.gap.is_empty:
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(_hatch("#D9402B", u))
                 p.drawPath(to_path(r.gap, mpp))
     if opt.obstacles:
         for o in sheet.obstacles:
-            _obstacle(p, o, u, o.id in selection, mpp)
+            if not whole.floors or o.kind != "building" or o.floor:
+                _obstacle(p, o, u, o.id in selection, mpp)
     if opt.cables:
         for c in sheet.cables:
             pts = polygon(c.points)
@@ -211,9 +242,16 @@ def _zone(p, z, st, u, sel):
     p.drawPolygon(polygon(z.points))
 
 
-def _obstacle(p, o, u, sel, mpp):
+def _obstacle(p, o, u, sel, mpp, faint=False, fill=True):
     color = MARK if sel else OBSTACLE_COLORS.get(o.kind, "#22313D")
     width = max(3.2 * u, 0.12 / mpp) if mpp else 3.2 * u
+    if o.kind == "area":
+        c = QColor(color)
+        c.setAlpha(26)
+        p.setBrush(c)
+        p.setPen(_pen(color, 1.8 * u, Qt.PenStyle.DashLine))
+        p.drawPolygon(polygon(o.points))
+        return
     if o.solid:
         path = QPainterPath()
         path.setFillRule(Qt.FillRule.OddEvenFill)
@@ -221,9 +259,9 @@ def _obstacle(p, o, u, sel, mpp):
             path.addPolygon(polygon(ring))
             path.closeSubpath()
         c = QColor(color)
-        c.setAlpha(120)
+        c.setAlpha(0 if not fill else 40 if faint else 120)
         p.setBrush(c)
-        p.setPen(_pen(color, 1.4 * u))
+        p.setPen(_pen(color, (2.4 if faint else 1.4) * u))
         p.drawPath(path)
         return
     p.setBrush(Qt.BrushStyle.NoBrush)

@@ -5,7 +5,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import catalog, hardware, optics, signs
+from . import catalog, floors, hardware, optics, signs
 from .model import Cable, Device, Project, Sheet
 
 # Bit je Pixel und Bild, Richtwerte für bewegte Szenen am Tag. H.265 bei 4 MP und 15 B/s: rund 3 Mbit/s.
@@ -213,8 +213,8 @@ def plate(d: Device) -> Plate:
 def attach_cable(sheet: Sheet, c: Cable, near: float) -> None:
     """Enden mit Geräten verbinden, die höchstens `near` Bildpixel entfernt sind, und den Anschluss übernehmen."""
     def at(q):
-        best = min(sheet.devices, key=lambda d: math.dist((d.x, d.y), q), default=None)
-        return best if best and math.dist((best.x, best.y), q) <= near else None
+        close = [d for d in sheet.devices if math.dist((d.x, d.y), q) <= near]
+        return min(close, key=lambda d: (d.floor != c.floor, math.dist((d.x, d.y), q)), default=None)
     a, b = at(c.points[0]), at(c.points[-1])
     if a and b and a.id == b.id:
         b = None
@@ -318,6 +318,8 @@ def check(p: Project) -> list[Issue]:
         for d in s.devices:
             if not catalog.is_camera(d):
                 continue
+            if floors.in_building(s, d):
+                add(f"{d.name}: steht im Gebäude, aber auf der Ebene „{s.ground}“. Auf einen Innenraum legen", d, True)
             if not d.purpose.strip():
                 add(f"{d.name}: Zweck fehlt", d, True)
             if not d.area.strip():

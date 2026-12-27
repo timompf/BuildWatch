@@ -8,19 +8,20 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
 from .. import coverage
-from ..model import Project, Sheet
+from ..model import Floor, Project, Sheet
 from .render import Background
 
 
 # Nur diese Angaben bestimmen den Sichtbereich. Texte dürfen keine Neuberechnung auslösen
 GEOMETRY = ("type", "x", "y", "height", "bearing", "res_w", "res_h", "hfov", "lens", "tilt", "tilt_auto", "range_m",
-            "ir_m", "heads", "pan_range", "zoom")
+            "ir_m", "heads", "pan_range", "zoom", "floor")
 
 
 class Doc(QObject):
     changed = Signal()  # Inhalt geändert
     replaced = Signal()  # anderes Projekt, anderer Plan oder Rückgängig
     selection_changed = Signal()
+    floor_changed = Signal()
 
     def __init__(self):
         super().__init__()
@@ -34,6 +35,7 @@ class Doc(QObject):
     def reset(self, project: Project, path: str | None = None) -> None:
         self.project, self.path = project, path
         self.index = 0
+        self._floors: dict[str, str] = {}  # Plan-ID: gewähltes Geschoss
         self.selection: set[str] = set()
         self._images: dict[str, bytes] = {i: d for d, i in project.images().values()}
         self._bg: dict = {}
@@ -119,9 +121,62 @@ class Doc(QObject):
             self._bg[key] = None if img.isNull() else Background(img, sheet.gray)
         return self._bg[key]
 
+    # --- Geschosse ---
+    @property
+    def floor(self) -> str:
+        """Geschoss, auf dem gezeichnet wird. Leer ist die unterste Ebene."""
+        s = self.sheet
+        id_ = self._floors.get(s.id, "") if s else ""
+        return id_ if id_ and s.floor(id_) else ""
+
+    def set_floor(self, id_: str) -> None:
+        if self.sheet and id_ != self.floor:
+            self._floors[self.sheet.id] = id_
+            self.selection = {e.id for e in self.selected() if e.floor == id_}
+            self.floor_changed.emit()
+            self.selection_changed.emit()
+
+    def add_floor(self, name: str, base: float, indoor: bool) -> Floor:
+        s = self.sheet
+        used, n = {s.ground, *(f.name for f in s.floors)}, 2
+        title = name
+        while title in used:
+            title, n = f"{name} {n}", n + 1
+        f = Floor(name=title, base=base, indoor=indoor)
+        s.floors.append(f)
+        self.touch()
+        self.commit()
+        self.set_floor(f.id)
+        return f
+
+    def remove_floor(self, id_: str) -> None:
+        """Geschoss mit allem, was darauf steht."""
+        s = self.sheet
+        self.set_floor("")
+        s.remove({e.id for e in s.elements() if e.floor == id_})
+        s.floors = [f for f in s.floors if f.id != id_]
+        self.touch()
+        self.commit()
+        self.floor_changed.emit()
+
+    def move_to_floor(self, items: list, id_: str) -> None:
+        for e in items:
+            e.floor = id_
+        ids = {e.id for e in items}
+        self.touch()
+        self.commit()
+        self.selection = set()
+        self.set_floor(id_)
+        self.select(ids)
+
     # --- Auswahl ---
     def select(self, ids) -> None:
         ids = set(ids)
+        if ids and self.sheet and self.sheet.floors:  # das Geschoss folgt der Auswahl
+            on = [e.floor for e in self.sheet.elements() if e.id in ids]
+            if on and self.floor not in on:
+                self._floors[self.sheet.id] = on[0]
+                self.floor_changed.emit()
         if ids != self.selection:
             self.selection = ids
             self.selection_changed.emit()
@@ -197,9 +252,10 @@ class Doc(QObject):
             return {}
         st = self.project.settings
         env = (sheet.m_per_px, st.norm, st.target_h, st.night,
-               repr([(o.kind, o.points, o.height, o.closed, o.solid) for o in sheet.obstacles]),
-               repr([z.points for z in sheet.zones if z.kind == "private" and z.masked]),
-               repr([(d.x, d.y, d.height, d.hfov, d.bearing, d.range_m) for d in sheet.devices if d.type == "lamp"]) if st.night else "")
+               repr([(o.kind, o.points, o.height, o.closed, o.solid, o.floor) for o in sheet.obstacles]),
+               repr([(f.id, f.base, f.indoor) for f in sheet.floors]),
+               repr([(z.points, z.floor) for z in sheet.zones if z.kind == "private" and z.masked]),
+               repr([(d.x, d.y, d.height, d.hfov, d.bearing, d.range_m, d.floor) for d in sheet.devices if d.type == "lamp"]) if st.night else "")
         old = self._cov.get(sheet.id, {})
         new = {}
         for d in sheet.devices:
@@ -225,6 +281,7 @@ class Doc(QObject):
         for e in items:
             c = copy.deepcopy(e)
             c.id = new_id()
+            c.floor = self.floor
             if hasattr(c, "points"):
                 c.points = [(x + shift, y + shift) for x, y in c.points]
                 if getattr(c, "holes", None):

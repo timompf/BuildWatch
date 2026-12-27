@@ -1,17 +1,16 @@
 """Rechte Seite: Eigenschaften der Auswahl oder des Projekts."""
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QSlider, QVBoxLayout, QWidget
-from PySide6.QtCore import Qt
 
-from .. import calc, catalog, coverage, optics, products
+from .. import calc, catalog, coverage, floors, optics, products
 from ..model import Cable, Device, Note, Obstacle, Zone
-from . import details, zonehelp
+from . import details, floorbar, zonehelp
 from .devices import facts
 from .doc import Doc
 from .render import num
-from .widgets import Fold, Form, Levels, button, label
+from .widgets import Combo, Fold, Form, Levels, button, label
 
 RESOLUTIONS = [(1920, 1080, "2 MP (1920 × 1080)"), (2560, 1440, "4 MP (2560 × 1440)"), (2688, 1520, "4 MP (2688 × 1520)"),
                (2880, 1620, "5 MP (2880 × 1620)"), (2960, 1668, "5 MP (2960 × 1668)"), (3200, 1800, "6 MP (3200 × 1800)"),
@@ -35,6 +34,7 @@ class Inspector(QScrollArea):
         self._refresh = []
         doc.selection_changed.connect(self.rebuild)
         doc.replaced.connect(self.rebuild)
+        doc.floor_changed.connect(self.rebuild)
         doc.changed.connect(self.refresh)
         self.rebuild()
 
@@ -68,6 +68,7 @@ class Inspector(QScrollArea):
             {Device: self._device, Obstacle: self._obstacle, Zone: self._zone, Cable: self._cable,
              Note: self._note}[kinds.pop()](sel)
         if sel:
+            self._floor_choice(sel)
             row = QHBoxLayout()
             row.addWidget(button("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24)))
             row.addWidget(button("Löschen", self.delete))
@@ -79,6 +80,46 @@ class Inspector(QScrollArea):
         self.box.addStretch()
         self.setWidget(body)
         self.refresh()
+
+    def _floor_choice(self, sel):
+        s = self.doc.sheet
+        if not s.floors:
+            return
+        w = Combo()
+        for id_, name in [("", s.ground)] + [(f.id, f.name) for f in s.floors]:
+            w.addItem(name, id_)
+        w.setCurrentIndex(w.findData(sel[0].floor))
+        w.setAccessibleName("Geschoss")
+        # Erst nach dem Klick umhängen, der Wechsel baut diese Seite neu auf
+        w.activated.connect(lambda _: QTimer.singleShot(0, lambda id_=w.currentData(): self.doc.move_to_floor(sel, id_)))
+        f = self._form(sel)
+        f.row("Geschoss", w)
+        self.box.addSpacing(6)
+        self.box.addLayout(f)
+
+    def _floor(self, s):
+        """Eigenschaften des gewählten Geschosses."""
+        g = s.floor(self.doc.floor)
+        if not g:
+            return
+        self.box.addWidget(label("Geschoss", "heading"))
+        f = self._form([g])
+        f.text("Name", "name")
+        f.number("Fußboden", "base", -50, 300, 0.1, 2, "m", tip="Höhe über Grund. Montage- und Zielhöhen zählen ab hier")
+        f.choice("Art", "indoor", [(True, "Innenraum"), (False, "Balkon, Terrasse, Dach")])
+        self.box.addLayout(f)
+        hint = label("", "muted", True)
+        self.box.addWidget(hint)
+
+        def show():
+            area = any(o.kind == "area" and o.floor == g.id for o in s.obstacles)
+            hint.setText("Der Sichtbereich endet am Rand der gezeichneten Fläche." if area else
+                         "Der Umriss des Gebäudes begrenzt den Raum. Innenwände auf diesem Geschoss mit „Wand“ zeichnen." if g.indoor else
+                         "Mit „Fläche“ den Balkon oder die Terrasse umfahren. Ohne Fläche reicht der Sichtbereich ins Freie.")
+        self._refresh.append(show)
+        self.box.addWidget(button("Geschoss löschen …", lambda: QTimer.singleShot(0, lambda: floorbar.remove(self, self.doc, g.id))),
+                           0, Qt.AlignmentFlag.AlignLeft)
+        self.box.addSpacing(8)
 
     def delete(self):
         self.doc.sheet.remove(set(self.doc.selection))
@@ -99,9 +140,12 @@ class Inspector(QScrollArea):
     def _project(self):
         p, s, st = self.doc.project, self.doc.sheet, self.doc.project.settings
         if s:
+            self._floor(s)
             self.box.addWidget(label("Plan", "heading"))
             f = self._form([s])
             f.text("Name", "name")
+            if s.floors:
+                f.text("Unterste Ebene", "ground", tip="Name der Ebene, auf der die Gebäude stehen, sonst „Außen“")
             self.box.addLayout(f)
             info = label("", wrap=True)
             self.box.addWidget(info)
@@ -214,6 +258,14 @@ class Inspector(QScrollArea):
         f.long_text("Notiz", "note")
         box.addLayout(f)
 
+    def _move_inside(self, sel):
+        """Kameras auf den ersten Innenraum legen, notfalls einen anlegen."""
+        s = self.doc.sheet
+        room = next((f for f in s.floors if f.indoor), None)
+        if not room:
+            room = self.doc.add_floor(*floors.PRESETS[0])
+        self.doc.move_to_floor(sel, room.id)
+
     def _camera(self, sel: list[Device]):
         d = sel[0]
 
@@ -233,6 +285,9 @@ class Inspector(QScrollArea):
         self.box.addWidget(bars)
         info = label("", "muted", True)
         self.box.addWidget(info)
+        inside = button("Innenraum anlegen und Kamera dorthin", lambda: QTimer.singleShot(0, lambda: self._move_inside(sel)), primary=True)
+        inside.hide()
+        self.box.addWidget(inside, 0, Qt.AlignmentFlag.AlignLeft)
         why = button("Was bedeuten die Zonen?", lambda: zonehelp.show(self.window(), self.doc.project.settings.norm))
         why.setProperty("link", True)
         self.box.addWidget(why, 0, Qt.AlignmentFlag.AlignLeft)
@@ -243,6 +298,8 @@ class Inspector(QScrollArea):
             rows, text = [], ""
             if not sheet or not sheet.m_per_px:
                 text = "Der Sichtbereich erscheint, sobald der Plan einen Maßstab hat."
+            elif floors.in_building(sheet, d):
+                text = "Die Kamera steht im Gebäude, aber auf der Ebene „%s“. Dort ist das Gebäude ein geschlossener Block." % sheet.ground
             elif not cov or cov.visible.is_empty:
                 text = "Kein Ziel in dieser Höhe im Bild. Neigung, Montagehöhe oder IR-Reichweite prüfen."
             else:
@@ -256,6 +313,7 @@ class Inspector(QScrollArea):
             bars.set_rows(rows)
             bars.setVisible(bool(rows))
             info.setText(text)
+            inside.setVisible(bool(sheet) and floors.in_building(sheet, d))
         self._refresh.append(show_reach)
 
         self._section("Blickfeld")
@@ -330,7 +388,10 @@ class Inspector(QScrollArea):
     def _obstacle(self, sel):
         self.box.addWidget(label(catalog.OBSTACLES.get(sel[0].kind, "Hindernis") if len(sel) == 1 else f"{len(sel)} Hindernisse", "heading"))
         f = self._form(sel)
-        f.choice("Art", "kind", list(catalog.OBSTACLES.items()))
+        if any(o.kind == "area" for o in sel):
+            self.box.addWidget(label("Freie Fläche ohne Verdeckung: auf der untersten Ebene ein Innenhof im Gebäude, sonst der Boden des Geschosses.", "muted", True))
+            return
+        f.choice("Art", "kind", [(k, v) for k, v in catalog.OBSTACLES.items() if k != "area"])
         f.number("Höhe", "height", 0.1, 200, 0.1, 2, "m",
                  tip="Niedrige Hindernisse verdecken nur einen Teil des Bereichs dahinter")
         f.check("Umriss geschlossen", "closed")

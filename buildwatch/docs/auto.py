@@ -99,7 +99,7 @@ def _zones(book, ctx):
         for z, r in zip(s.zones, book.zones(s)):
             if z.kind == "watch":
                 lv = catalog.levels(book.p.settings.norm)
-                rows.append([z.name, s.name, lv[min(z.level, len(lv) - 1)].name, f"{r.share * 100:.0f} %" if r.area else "ohne Maßstab",
+                rows.append([z.name, s.place(z), lv[min(z.level, len(lv) - 1)].name, f"{r.share * 100:.0f} %" if r.area else "ohne Maßstab",
                              _join(names.get(i, "") for i in r.devices)])
     return [Heading("Überwachungszonen", 3), Table(["Zone", "Plan", "Mindeststufe", "Erfüllt auf", "Kameras"], rows, [26, 20, 18, 14, 22])] if rows else []
 
@@ -121,7 +121,7 @@ def _sites(book, ctx):
         for d in sorted(s.devices, key=lambda d: d.name):
             if catalog.is_camera(d):
                 light = "\n".join(t for t in (d.light, calc.sun_hint(d, s)) if t)
-                rows.append([d.name, s.name, d.mount, f"{_num(d.height, 2)} m", light])
+                rows.append([d.name, s.place(d), d.mount, f"{_num(d.height, 2)} m", light])
     return [Table(["Kamera", "Plan", "Montageort und Untergrund", "Höhe", "Lichtverhältnisse"], rows, [11, 19, 30, 10, 30])] if rows else []
 
 
@@ -137,7 +137,7 @@ def _plans(book, ctx):
         return []
     rows = [[s.name, str(len(s.devices)), s.scale_source or ("Strecke angelegt" if s.m_per_px else "Kein Maßstab")] for s in book.p.sheets]
     return [Table(["Plan", "Geräte", "Herkunft des Maßstabs"], rows, [50, 15, 35]),
-            Text("Die Pläne liegen am Ende dieses Dokuments bei.", muted=True), *(Plan(s) for s in book.p.sheets)]
+            Text("Die Pläne liegen am Ende dieses Dokuments bei.", muted=True), *(Plan(s, f) for s in book.p.sheets for f in s.views())]
 
 
 def _cards_on(book) -> bool:
@@ -149,7 +149,7 @@ def _devices(book, ctx):
     for s in book.p.sheets:
         for d in sorted(s.devices, key=lambda d: (catalog.get(d.type).group != "video", d.name)):
             serial = "" if catalog.is_camera(d) and _cards_on(book) else d.serial
-            rows.append([d.name, catalog.get(d.type).label, d.product, s.name, serial, d.note.replace("\n", " ")])
+            rows.append([d.name, catalog.get(d.type).label, d.product, s.place(d), serial, d.note.replace("\n", " ")])
     head, widths = ["Kennzeichen", "Gerät", "Produkt", "Plan", "Seriennummer", "Notiz"], [12, 19, 23, 17, 15, 14]
     keep = [i for i in range(6) if i < 4 or any(r[i] for r in rows)]
     return [Table([head[i] for i in keep], [[r[i] for i in keep] for r in rows], [widths[i] for i in keep])] if rows else []
@@ -172,7 +172,7 @@ def _cards(book, ctx):
             way = calc.compass(d, s)
             rows = [("Überwachter Bereich", "" if ctx.has("anforderungen") else d.area),
                     ("Zweck", "" if ctx.has("anforderungen") else d.purpose),
-                    ("Montage", ", ".join(t for t in (f"{_num(d.height, 2)} m hoch", "" if ctx.has("begehung") else d.mount) if t)),
+                    ("Montage", ", ".join(t for t in (s.floor_name(d.floor) if s.floors else "", f"{_num(d.height, 2)} m hoch", "" if ctx.has("begehung") else d.mount) if t)),
                     ("Blickrichtung", f"{_num(d.bearing)}° im Plan" + (f", {calc.compass_text(way)}" if way is not None else "") + f", Neigung {_num(tilt, 0)}°"),
                     ("Bildwinkel", f"{_num(d.hfov)}°" + (f", je {len(d.heads)} Sensoren" if len(d.heads) > 1 else "") + f", Brennweite {_num(d.focal, 2)} mm"),
                     ("Auflösung", f"{d.res_w} × {d.res_h}, {d.codec}")]
@@ -409,7 +409,7 @@ def _sign_task(book, ctx):
 
 
 def _sign_places(book, ctx):
-    sheet = {d.id: s.name for s in book.p.sheets for d in s.devices}
+    sheet = {d.id: s.place(d) for s in book.p.sheets for d in s.devices}
     rows = [[d.name, sheet[d.id], d.mount, f"{_num(d.height, 2)} m"] for d in signs.signs(book.p)]
     return [Table(["Schild", "Plan", "Standort", "Höhe"], rows or [[""] * 4 for _ in range(2)], [12, 26, 50, 12])]
 
@@ -450,7 +450,7 @@ def _private(book, ctx):
         names = {d.id: d.name for d in s.devices}
         for z, r in zip(s.zones, book.zones(s)):
             if z.kind == "private":
-                rows.append([z.name, s.name, "In den Kameras maskiert" if z.masked else
+                rows.append([z.name, s.place(z), "In den Kameras maskiert" if z.masked else
                              f"Im Bild von {_join(names.get(i, '') for i in r.devices)}, noch zu maskieren" if r.devices else "Nicht im Bild"])
     return [Heading("Geschützte Bereiche", 3), Table(["Bereich", "Plan", "Lösung"], rows, [34, 26, 40])] if rows else []
 

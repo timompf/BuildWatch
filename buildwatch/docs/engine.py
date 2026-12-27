@@ -52,6 +52,7 @@ class Images:
 @dataclass
 class Plan:
     sheet: object
+    floor: str | None = None  # None = alle Geschosse
 
 
 @dataclass

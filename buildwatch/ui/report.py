@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+from dataclasses import replace
 from datetime import date
 
 from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
@@ -29,7 +30,7 @@ def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
         for d in sorted(s.devices, key=lambda d: d.name):
             t = catalog.get(d.type)
             area, cam, cov = t.coverage != "none", t.coverage == "camera", covs.get(d.id)
-            rows.append([d.name, t.label, d.product, s.name, num(d.height, 2), num(d.bearing, 0) if area else "",
+            rows.append([d.name, t.label, d.product, s.place(d), num(d.height, 2), num(d.bearing, 0) if area else "",
                          num(d.hfov, 0) if area else "", num(cov.reach) if cov else "",
                          f"{d.res_w} × {d.res_h}" if cam else "", num(d.poe_w) if d.poe_w else "",
                          num(d.price, 2) if d.price else "", d.note.replace("\n", " ")])
@@ -41,7 +42,7 @@ def cable_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
     for s in doc.project.sheets:
         for c in s.cables:
             n = calc.cable_length(s, c, doc.project.settings.cable_reserve)
-            rows.append([c.name, catalog.CABLES.get(c.kind, (c.kind,))[0], s.name, num(n) if n is not None else "kein Maßstab"])
+            rows.append([c.name, catalog.CABLES.get(c.kind, (c.kind,))[0], s.place(c), num(n) if n is not None else "kein Maßstab"])
     return ["Kabel", "Art", "Plan", "Länge mit Reserve (m)"], rows
 
 
@@ -133,7 +134,10 @@ class Page:
             self.text(QRectF(x + w * cx + 8, y + cy + 11, w * cw - 12, 13), v, 9.5)
         return x, y
 
-    def plan(self, sheet, opt):
+    def plan(self, sheet, opt, floor=None):
+        """Planblatt. `floor` None zeigt alle Geschosse zusammen."""
+        opt = replace(opt, floor=floor, others=floor is None)
+        part = sheet if floor is None else sheet.on_floor(floor)
         p, st = self.p, self.doc.project.settings
         side = 214
         area = QRectF(24, 24, self.W - 48 - side - 14, self.H - 48)
@@ -162,14 +166,14 @@ class Page:
             extra = f"1:{sheet.m_per_px / k / PT:.0f}"
         if sheet.attribution:
             self.text(QRectF(x + w - 420, y + h - 12, 416, 10), sheet.attribution, 6.5, INK, flags=Qt.AlignmentFlag.AlignRight)
-        lx, bottom = self.W - 24 - side, self.title_block(sheet.name, extra)[1]
+        lx, bottom = self.W - 24 - side, self.title_block(sheet.title(floor), extra)[1]
         ly = 24.0
 
         def section(t):
             nonlocal ly
             self.text(QRectF(lx, ly, side, 14), t, 10.5, weight=QFont.Weight.DemiBold)
             ly += 17
-        cams = [d for d in sheet.devices if catalog.get(d.type).coverage == "camera"]
+        cams = [d for d in part.devices if catalog.get(d.type).coverage == "camera"]
         if cams:
             section("Bildqualität nach " + catalog.NORMS[st.norm][0] if st.norm in catalog.NORMS else "Bildqualität")
             for lev in reversed(catalog.levels(st.norm)):
@@ -183,7 +187,7 @@ class Page:
             self.text(QRectF(lx, ly + 2, side, 22), f"Bewertet in {num(st.target_h, 2)} m Höhe, {'bei Nacht mit IR' if st.night else 'bei Tag'}.", 7.5, MUTED)
             ly += 24
         kinds = {}
-        for d in sheet.devices:
+        for d in part.devices:
             if render._shown(d, opt):
                 kinds[d.type] = kinds.get(d.type, 0) + 1
         if kinds:
@@ -198,9 +202,11 @@ class Page:
                 self.text(QRectF(lx + 20, ly, side - 20, 12), f"{n} × {catalog.get(key).label}", 8.2)
                 ly += 15
             ly += 8
-        if sheet.zones and opt.zones and ly < bottom - 50:
+        if part.zones and opt.zones and ly < bottom - 50:
             section("Zonen")
-            for z, r in zip(sheet.zones, zones):
+            results = {r.id: r for r in zones}
+            for z in part.zones:
+                r = results[z.id]
                 if ly > bottom - 40:
                     break
                 self.text(QRectF(lx, ly, side, 11), z.name, 8.2, weight=QFont.Weight.DemiBold)
@@ -272,10 +278,11 @@ def write_pdf(doc: Doc, path: str, opt, size=QPageSize.PageSizeId.A3) -> None:
     try:
         first = True
         for s in doc.project.sheets:
-            if not first:
-                pdf.new_page()
-            first = False
-            pdf.plan(s, opt)
+            for floor in s.views():
+                if not first:
+                    pdf.new_page()
+                first = False
+                pdf.plan(s, opt, floor)
         head, rows = device_rows(doc)
         if rows:
             pdf.new_page()

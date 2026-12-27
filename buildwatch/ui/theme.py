@@ -19,7 +19,7 @@ DARK = dict(bg="#18222B", panel="#202D38", field="#18222B", line="#34454F", edge
 
 MARK = "#E0218A"  # Auswahl und Griffe: kommt in Plänen, Luftbildern und Stufenfarben nicht vor
 GROUP_COLORS = {"video": "#1D4F91", "net": "#4E5D68", "intrusion": "#7A3FA0", "fire": "#B3261E", "access": "#1F7A4D"}
-OBSTACLE_COLORS = {"wall": "#22313D", "glass": "#2C9BC4", "hedge": "#3F7D3A", "building": "#5B4A3F"}
+OBSTACLE_COLORS = {"wall": "#22313D", "glass": "#2C9BC4", "hedge": "#3F7D3A", "building": "#5B4A3F", "area": "#0C7C6C"}
 CABLE_COLORS = {"cat7": "#C05A00", "cat6a": "#C05A00", "fiber": "#0C8A9A", "alarm": "#7A3FA0", "power": "#B3261E"}
 
 
@@ -80,6 +80,8 @@ QToolBar#bar::separator { background: %(line)s; width: 1px; margin: 6px 8px; }
 QToolBar#rail { background: %(panel)s; border: none; border-right: 1px solid %(line)s; spacing: 1px; padding: 6px 5px; }
 QToolBar#rail::separator { background: %(line)s; height: 1px; margin: 5px 8px; }
 QToolBar#rail QToolButton { min-width: 54px; padding: 4px 1px; font-size: 9pt; }
+QToolBar#rail[compact="true"] QToolButton { padding: 1px; }
+QToolBar#rail[compact="true"]::separator { margin: 2px 8px; }
 QToolButton { padding: 5px 8px; border-radius: 5px; border: 1px solid transparent; }
 QToolButton:hover { background: %(hover)s; } QToolButton:pressed { background: %(soft)s; }
 QToolButton:checked { background: %(soft)s; color: %(accent)s; font-weight: 600; }
@@ -98,6 +100,7 @@ QDockWidget { titlebar-close-icon: none; }
 #fold { border: none; border-top: 1px solid %(line)s; border-radius: 0; background: transparent; padding: 8px 0 7px 0; font-weight: 600; text-align: left; }
 #fold:hover { color: %(accent)s; background: transparent; } #fold:focus { color: %(accent)s; border: none; border-top: 1px solid %(accent)s; }
 #banner { background: %(panel)s; border: 1px solid %(accent)s; border-radius: 8px; }
+#floors { background: %(bg)s; border-bottom: 1px solid %(line)s; }
 #popup { background: %(panel)s; border: 1px solid %(line)s; }
 #docs { background: %(bg)s; } #docbar { background: %(bg)s; border-bottom: 1px solid %(line)s; }
 #doclist { background: %(panel)s; border: none; border-right: 1px solid %(line)s; padding: 6px; }

@@ -21,6 +21,7 @@ from . import details, icons, render, report, theme, zonehelp
 from .canvas import Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
+from .floorbar import FloorBar
 from .inspector import Inspector, zone_text
 from .render import num
 from .widgets import Spin, button, commit_input, label
@@ -29,7 +30,7 @@ FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
 PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf *.dxf *.dwg);;Alle Dateien (*)"
 
 TOOLS = [("select", "Auswahl", "V"), ("scale", "Maßstab", "M"), ("measure", "Messen", "L"), None,
-         ("wall", "Wand", "W"), ("glass", "Glas", "G"), ("hedge", "Hecke", "H"), ("building", "Gebäude", "B"), None,
+         ("wall", "Wand", "W"), ("glass", "Glas", "G"), ("hedge", "Hecke", "H"), ("building", "Gebäude", "B"), ("area", "Fläche", "F"), None,
          ("watch", "Zone", "Z"), ("private", "Privat", "P"), ("cable", "Kabel", "K"), ("note", "Text", "T")]
 
 
@@ -190,6 +191,9 @@ class MainWindow(QMainWindow):
         self.tabs.tabCloseRequested.connect(self.close_sheet)
         self.tabs.tabBarDoubleClicked.connect(self.rename_sheet)
         box.addWidget(self.tabs)
+        self.floorbar = FloorBar(self.doc)
+        self.floorbar.others_toggled.connect(lambda on: (setattr(self.canvas.opt, "others", on), self.canvas.update()))
+        box.addWidget(self.floorbar)
         self.rail = QToolBar("Zeichenwerkzeuge")
         self.rail.setObjectName("rail")
         self.rail.setOrientation(Qt.Orientation.Vertical)
@@ -241,9 +245,15 @@ class MainWindow(QMainWindow):
     def _fit_rail(self):
         """In niedrigen Fenstern nur Symbole, damit alle Werkzeuge sichtbar bleiben."""
         s = Qt.ToolButtonStyle
-        style = s.ToolButtonTextUnderIcon if self.canvas.height() >= 660 else s.ToolButtonIconOnly
+        style = s.ToolButtonTextUnderIcon if self.canvas.height() >= 700 else s.ToolButtonIconOnly
         if self.rail.toolButtonStyle() != style:
             self.rail.setToolButtonStyle(style)
+            side = 22 if style == s.ToolButtonTextUnderIcon else 18
+            self.rail.setIconSize(QSize(side, side))
+            self.rail.setProperty("compact", side == 18)
+            for w in (self.rail, *self.rail.findChildren(QToolButton)):
+                w.style().unpolish(w)
+                w.style().polish(w)
 
     def _place_overlays(self):
         self.empty.adjustSize()
@@ -288,6 +298,7 @@ class MainWindow(QMainWindow):
         self.right = self._dock("Eigenschaften", self.side, Qt.DockWidgetArea.RightDockWidgetArea, 340)
         self.resizeDocks([self.left, self.right], [272, 372], Qt.Orientation.Horizontal)
         self.doc.selection_changed.connect(self._selection)
+        self.doc.floor_changed.connect(lambda: self.doc.selection or self.side.setCurrentIndex(0))
 
     def _dock(self, title, w, area, width):
         d = QDockWidget(title, self)
@@ -340,7 +351,7 @@ class MainWindow(QMainWindow):
         self._act("Einfügen", self.paste, S.Paste, menu=m)
         self._act("Duplizieren", lambda: self.doc.selection and self.doc.duplicate(self.doc.selected(), 24), "Ctrl+Shift+D", menu=m)
         self._act("Löschen", self.delete, S.Delete, menu=m)
-        self._act("Alles auswählen", lambda: self.doc.sheet and self.doc.select(e.id for e in self.doc.sheet.elements()), S.SelectAll, menu=m)
+        self._act("Alles auswählen", lambda: self.doc.sheet and self.doc.select(e.id for e in self.doc.sheet.elements() if e.floor == self.doc.floor), S.SelectAll, menu=m)
         m = mb.addMenu("Plan")
         self._act("Maßstab automatisch erkennen", lambda: self.detect_scale(True), menu=m)
         self._act("Maßstab mit Strecke anlegen", lambda: self.canvas.set_tool("scale"), menu=m)
@@ -851,7 +862,7 @@ class MainWindow(QMainWindow):
         if not walls:
             self.banner.show_text("Keine dick gezeichneten Wände gefunden. Mit „Wand“ lassen sie sich nachzeichnen.", [("Schließen", lambda: None)])
             return
-        new = [Obstacle(kind="wall", points=o, holes=[list(h) for h in hs], closed=True, solid=True, height=2.5) for o, hs in walls]
+        new = [Obstacle(kind="wall", points=o, holes=[list(h) for h in hs], closed=True, solid=True, height=2.5, floor=self.doc.floor) for o, hs in walls]
         s.obstacles += new
         self.doc.touch()
         self.doc.commit()
@@ -1098,7 +1109,7 @@ class MainWindow(QMainWindow):
 
     def export_png(self):
         def write(f):
-            if not report.sheet_image(self.doc, self.doc.sheet, self.canvas.opt).save(f):
+            if not report.sheet_image(self.doc, self.doc.sheet, self.canvas.shown()).save(f):
                 raise OSError("Datei nicht schreibbar")
         self._export("Plan als Bild ausgeben", ".png", "PNG (*.png)", write)
 
@@ -1122,6 +1133,7 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Zonen</b><br>Was Überblicken bis Begutachten bedeutet, steht unter „Hilfe“, „Zonen der Bildqualität“.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
+<p><b>Geschosse</b><br>„+ Geschoss“ über dem Plan legt Innenraum, Etage, Balkon oder Dach an. Jedes Geschoss hat eigene Geräte, Wände und Zonen, Höhen zählen ab seinem Fußboden. Das Werkzeug „Fläche“ zeichnet Balkon oder Terrasse und unter „Außen“ einen Innenhof im Gebäude. Eine Kamera am Balkon, die den Garten zeigt, gehört nach „Außen“, mit ihrer Höhe über dem Grund.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Strg+0 zeigt den ganzen Plan.
 <p><b>Kabel</b><br>Beim ersten Gerät beginnen, beim letzten enden. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu.

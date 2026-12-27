@@ -150,7 +150,7 @@ class Layout:
                 self.sign(b)
         for b in plans:
             self.plan(b)
-            self.toc.append((level + 1, f"Plan: {b.sheet.name}", len(self.pages) - 1))
+            self.toc.append((level + 1, f"Plan: {b.sheet.title(b.floor)}", len(self.pages) - 1))
 
     def title(self, b: Title, text: str):
         self.page(text)
@@ -316,7 +316,7 @@ class Layout:
         doc = self.doc
 
         def draw(p, no):
-            report.Page(doc, p, *A3_WIDE, no).plan(b.sheet, opt)
+            report.Page(doc, p, *A3_WIDE, no).plan(b.sheet, opt, b.floor)
         self.op(draw)
         self.y = A4[1]  # der nächste Baustein beginnt auf einer neuen Seite
 
@@ -613,7 +613,7 @@ def to_html(doc: Doc, parts: list[tuple[str, list]]) -> tuple[str, dict[str, QIm
             elif isinstance(b, Images):
                 out += [f"<p>{img(QImage.fromData(d), 400)}<br>{e(c)}</p>" for d, c in b.items]
             elif isinstance(b, Plan):
-                out.append(f"<p>{img(report.sheet_image(doc, b.sheet, render.Options(), 1600), 600)}<br>{e(b.sheet.name)}</p>")
+                out.append(f"<p>{img(report.sheet_image(doc, b.sheet, render.Options(floor=b.floor, others=b.floor is None), 1600), 600)}<br>{e(b.sheet.title(b.floor))}</p>")
             elif isinstance(b, Sign):
                 out.append("<p></p><p></p>" + "".join(f"<p>{'_' * 45}<br>{e(r)}: Ort, Datum, Name, Unterschrift</p>" for r in b.roles))
     return "<html><body style='font-family:sans-serif;font-size:10pt'>" + "".join(out) + "</body></html>", images

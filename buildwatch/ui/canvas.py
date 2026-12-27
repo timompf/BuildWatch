@@ -14,9 +14,9 @@ from . import render
 from .doc import Doc
 from .theme import LIGHT, MARK, font
 
-POLY_TOOLS = {"wall", "glass", "hedge", "building", "watch", "private", "cable"}
+POLY_TOOLS = {"wall", "glass", "hedge", "building", "area", "watch", "private", "cable"}
 LINE_TOOLS = {"scale", "measure"}
-AREA_TOOLS = {"building", "watch", "private"}
+AREA_TOOLS = {"building", "area", "watch", "private"}
 HINTS = {
     "scale": "Strecke mit bekannter Länge anklicken: Anfang, dann Ende",
     "measure": "Zwei Punkte anklicken, um die Entfernung zu messen",
@@ -24,6 +24,7 @@ HINTS = {
     "glass": "Punkte anklicken. Doppelklick oder Eingabetaste beendet die Glasfläche",
     "hedge": "Punkte anklicken. Doppelklick oder Eingabetaste beendet die Hecke",
     "building": "Ecken des Gebäudes anklicken. Doppelklick schließt den Umriss",
+    "area": "Ecken der freien Fläche anklicken, etwa Innenhof oder Balkon. Doppelklick schließt sie",
     "watch": "Ecken der Überwachungszone anklicken. Doppelklick schließt die Fläche",
     "private": "Ecken des Privatbereichs anklicken. Doppelklick schließt die Fläche",
     "cable": "Kabelweg anklicken. Doppelklick oder Eingabetaste beendet das Kabel",
@@ -64,6 +65,7 @@ class Canvas(QWidget):
         doc.changed.connect(self.update)
         doc.selection_changed.connect(self.update)
         doc.replaced.connect(self._replaced)
+        doc.floor_changed.connect(self._floor_changed)
 
     # --- Ansicht ---
     @property
@@ -104,6 +106,10 @@ class Canvas(QWidget):
             self.fit()
         self.update()
 
+    def _floor_changed(self) -> None:
+        self.points = []
+        self.update()
+
     def resizeEvent(self, e):
         old, new = e.oldSize(), e.size()
         if old.width() <= 0:
@@ -132,6 +138,7 @@ class Canvas(QWidget):
         for k, v in template.items():
             setattr(d, k, v)
         d.name = catalog.next_name(self.doc.project, type_key)
+        d.floor = self.doc.floor
         self.doc.sheet.devices.append(d)
         self.doc.touch()
         self.doc.commit()
@@ -145,19 +152,19 @@ class Canvas(QWidget):
         if s and len(pts) >= (3 if tool in AREA_TOOLS else 2):
             if tool == "cable":
                 used = {c.name for t in self.doc.project.sheets for c in t.cables}
-                e = Cable(points=pts, name=next(n for n in (f"W{i:02d}" for i in range(1, 10000)) if n not in used))
+                e = Cable(points=pts, floor=self.doc.floor, name=next(n for n in (f"W{i:02d}" for i in range(1, 10000)) if n not in used))
                 calc.attach_cable(s, e, 22 * self.u)
                 s.cables.append(e)
             elif tool in ("watch", "private"):
                 n = sum(z.kind == tool for z in s.zones) + 1
-                e = Zone(kind=tool, points=pts, name=f"{'Zone' if tool == 'watch' else 'Privat'} {n}")
+                e = Zone(kind=tool, points=pts, floor=self.doc.floor, name=f"{'Zone' if tool == 'watch' else 'Privat'} {n}")
                 s.zones.append(e)
             else:
-                closed = tool == "building" or (len(pts) > 3 and math.dist(pts[0], pts[-1]) < 10 * self.u)
-                if closed and tool != "building":
+                closed = tool in AREA_TOOLS or (len(pts) > 3 and math.dist(pts[0], pts[-1]) < 10 * self.u)
+                if closed and tool not in AREA_TOOLS:
                     pts = pts[:-1]
                 e = Obstacle(kind=tool, points=pts, closed=closed, solid=tool == "building",
-                             height=catalog.OBSTACLE_HEIGHT[tool])
+                             height=catalog.OBSTACLE_HEIGHT[tool], floor=self.doc.floor)
                 s.obstacles.append(e)
             self.doc.touch()
             self.doc.commit()
@@ -218,9 +225,15 @@ class Canvas(QWidget):
         if not s:
             return None
         x, y = self.to_img(pos)
-        for d in reversed(s.devices):
-            if render._shown(d, self.opt) and math.dist((d.x, d.y), (x, y)) <= render.SYMBOL * 0.62 * self.u:
-                return d
+        mine = s.on_floor(self.doc.floor) if s.floors else s
+
+        def device(items):
+            return next((d for d in reversed(items) if render._shown(d, self.opt)
+                         and math.dist((d.x, d.y), (x, y)) <= render.SYMBOL * 0.62 * self.u), None)
+        # Von anderen Geschossen sind nur die Geräte greifbar, sonst läge das Gebäude über seinem Innenraum
+        if d := device(mine.devices) or (device(s.devices) if self.opt.others else None):
+            return d
+        s = mine
         if self.opt.labels:
             for n in reversed(s.notes):
                 if 0 <= (x - n.x) * self.zoom <= 14 + 8 * max((len(t) for t in (n.text or "Text").split("\n")), default=1) \
@@ -282,7 +295,7 @@ class Canvas(QWidget):
                 self.doc.select(keep)
                 self._drag = ("aim", pos, None)  # gleich weiterziehen richtet aus
         elif self.tool == "note":
-            n = Note(x=x, y=y)
+            n = Note(x=x, y=y, floor=self.doc.floor)
             self.set_tool("select")
             self.note_placed.emit(n)
         elif self.tool in LINE_TOOLS:
@@ -384,7 +397,7 @@ class Canvas(QWidget):
             r = QRectF(QPointF(*self.to_img(start)), QPointF(*self.to_img(e.position()))).normalized()
             if r.width() * self.zoom > 5 or r.height() * self.zoom > 5:
                 ids = {d.id for d in self.doc.sheet.elements()
-                       if all(r.contains(QPointF(*q)) for q in (d.points if hasattr(d, "points") else [(d.x, d.y)]))}
+                       if d.floor == self.doc.floor and all(r.contains(QPointF(*q)) for q in (d.points if hasattr(d, "points") else [(d.x, d.y)]))}
                 self.doc.select(ids | (self.doc.selection if e.modifiers() else set()))
         else:
             self.doc.commit()
@@ -499,7 +512,8 @@ class Canvas(QWidget):
         view = QRectF(QPointF(*self.to_img(QPointF(0, 0))), QPointF(*self.to_img(QPointF(self.width(), self.height()))))
         sel = self.doc.selected()
         # Bei einer gewählten Kamera stehen dort die Entfernungen
-        opt = replace(self.opt, zone_labels=not (len(sel) == 1 and hasattr(sel[0], "bearing")))
+        opt = replace(self.opt, zone_labels=not (len(sel) == 1 and hasattr(sel[0], "bearing")),
+                      floor=self.doc.floor)
         render.paint_sheet(p, s, self.doc.project.settings, self.doc.coverages(), self.u, self.doc.background(s),
                            opt, self.doc.selection, self.doc.zone_results, view)
         p.restore()
@@ -522,6 +536,10 @@ class Canvas(QWidget):
             hint = f"{catalog.get(self.tool[7:]).label} setzen: anklicken und in Blickrichtung ziehen. Strg setzt mehrere"
         if hint:
             render.plate(p, self.width() / 2, self.height() - 74, hint, 1, bg="#1A2A37", fg="#FFFFFF", px=13)
+
+    def shown(self) -> render.Options:
+        """Was die Ansicht zeigt, für die Ausgabe als Bild: ohne Blässe, wenn alle Geschosse sichtbar sind."""
+        return replace(self.opt, floor=None if self.opt.others else self.doc.floor)
 
     def _paint_legend(self, p, s):
         """Maßstabsleiste und darüber die Farben der Qualitätsstufen, die nächste zuerst."""

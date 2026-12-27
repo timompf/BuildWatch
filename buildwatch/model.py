@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import copy
 import uuid
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 
 Point = tuple[float, float]
 
@@ -164,6 +164,7 @@ class Device(_Base):
     ip: str = ""
     mac: str = ""
     firmware: str = ""
+    floor: str = ""  # ID des Geschosses, leer = Außen
 
     @property
     def resolution(self) -> tuple[int, int]:
@@ -182,13 +183,14 @@ class Device(_Base):
 
 @dataclass
 class Obstacle(_Base):
-    kind: str = "wall"  # wall | glass | hedge | building
+    kind: str = "wall"  # wall | glass | hedge | building | area (freie Fläche: Innenhof, Balkon)
     points: list[Point] = field(default_factory=list)
     height: float = 2.5
     closed: bool = False
     solid: bool = False  # gefüllte Fläche (Gebäude, erkannte Mauer), nicht nur Umriss
     holes: list = field(default_factory=list)  # Räume innerhalb einer Mauerfläche
     id: str = field(default_factory=new_id)
+    floor: str = ""  # ID des Geschosses, leer = Außen
 
 
 @dataclass
@@ -200,6 +202,7 @@ class Zone(_Base):
     need: float | None = None  # geforderte px/m, solange die Norm gewechselt wird
     masked: bool = False
     id: str = field(default_factory=new_id)
+    floor: str = ""  # ID des Geschosses, leer = Außen
 
 
 @dataclass
@@ -212,6 +215,7 @@ class Cable(_Base):
     end: str = ""
     route: str = ""  # Verlegeart, Brandabschnitte
     id: str = field(default_factory=new_id)
+    floor: str = ""  # ID des Geschosses, leer = Außen
 
 
 @dataclass
@@ -219,6 +223,16 @@ class Note(_Base):
     text: str = ""
     x: float = 0.0
     y: float = 0.0
+    id: str = field(default_factory=new_id)
+    floor: str = ""  # ID des Geschosses, leer = Außen
+
+
+@dataclass
+class Floor(_Base):
+    """Weitere Ebene auf demselben Plan. Höhen darauf zählen ab ihrem Fußboden."""
+    name: str = "Geschoss"
+    base: float = 0.0  # Fußboden über Grund, m
+    indoor: bool = True  # Innenraum: Gebäude umschließen ihn. Sonst Balkon, Terrasse, Dach
     id: str = field(default_factory=new_id)
 
 
@@ -237,6 +251,8 @@ class Sheet(_Base):
     dim: float = 0.0  # Plan abblenden, 0..0.9
     gray: bool = False
     north: float | None = None  # Richtung von Norden im Plan, Grad im Uhrzeigersinn von oben. Karten sind genordet
+    ground: str = "Außen"  # Name der untersten Ebene
+    floors: list[Floor] = field(default_factory=list)
     devices: list[Device] = field(default_factory=list)
     obstacles: list[Obstacle] = field(default_factory=list)
     zones: list[Zone] = field(default_factory=list)
@@ -244,22 +260,53 @@ class Sheet(_Base):
     notes: list[Note] = field(default_factory=list)
 
     _skip = ("image",)
-    _lists = {"devices": Device, "obstacles": Obstacle, "zones": Zone, "cables": Cable, "notes": Note}
+    _parts = ("devices", "obstacles", "zones", "cables", "notes")
+    _lists = {"floors": Floor, "devices": Device, "obstacles": Obstacle, "zones": Zone, "cables": Cable, "notes": Note}
 
     def check(self) -> None:
         if (self.m_per_px is not None and self.m_per_px <= 0) or self.width < 0 or self.height < 0 \
                 or (self.geo is not None and len(self.geo) != 3):
             raise ValueError("Plan mit unmöglichen Werten")
+        known = {f.id for f in self.floors}
+        for e in self.elements():
+            if e.floor not in known:
+                e.floor = ""
 
     def elements(self):
-        for name in self._lists:
+        for name in self._parts:
             yield from getattr(self, name)
+
+    def floor(self, id_: str) -> Floor | None:
+        return next((f for f in self.floors if f.id == id_), None)
+
+    def on_floor(self, id_: str) -> Sheet:
+        """Derselbe Plan nur mit den Elementen eines Geschosses."""
+        return replace(self, **{n: [e for e in getattr(self, n) if e.floor == id_] for n in self._parts})
+
+    def floor_name(self, id_: str) -> str:
+        f = self.floor(id_)
+        return f.name if f else self.ground
+
+    def views(self) -> list[str | None]:
+        """Blätter für die Ausgabe: Übersicht (None), dann jedes belegte Geschoss für sich."""
+        if not self.floors:
+            return [None]
+        used = {e.floor for e in self.elements() if getattr(e, "kind", "") != "building"}
+        used = [f for f in ("", *(f.id for f in self.floors)) if f in used]
+        return [None] + (used if len(used) > 1 else [])
+
+    def title(self, floor: str | None) -> str:
+        return self.name if not self.floors else f"{self.name}, {'alle Geschosse' if floor is None else self.floor_name(floor)}"
+
+    def place(self, e) -> str:
+        """Plan und Geschoss eines Elements für Listen."""
+        return f"{self.name}, {self.floor_name(e.floor)}" if self.floors else self.name
 
     def find(self, id_: str):
         return next((e for e in self.elements() if e.id == id_), None)
 
     def remove(self, ids: set[str]) -> None:
-        for name in self._lists:
+        for name in self._parts:
             setattr(self, name, [e for e in getattr(self, name) if e.id not in ids])
 
 
