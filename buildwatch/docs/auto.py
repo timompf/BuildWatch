@@ -198,6 +198,8 @@ def _cards(book, ctx):
             if p := products.find(d.product):
                 zoom, when = limits.ZOOMS[p.spec.zoom]
                 rows.append(("Verstellbar", f"Zoom {zoom}, {when}" if p.spec.zoom != "fest" else "Festbrennweite, kein optischer Zoom"))
+            if cov and cov.below:
+                rows.append(("Sieht auch auf", ", ".join(f"{s.floor_name(k)} ({_num(c.near)} bis {_num(c.reach)} m)" for k, c in cov.below.items())))
             rows.append(("Infrarot", "nicht vorhanden" if d.ir_m == 0 else "" if d.ir_m is None else f"bis {_num(d.ir_m)} m"))
             if (p := products.find(d.product)) and (p.traits.ip or p.traits.ik):
                 rows.append(("Schutzart", ", ".join([*p.traits.ip, *([f"IK{p.traits.ik:02d}"] if p.traits.ik else [])])))

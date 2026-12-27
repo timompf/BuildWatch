@@ -3,6 +3,9 @@
 Außen ("") steht alles auf Grundniveau. Jedes weitere Geschoss hat eigene Geräte, Hindernisse und Zonen.
 Höhen zählen dort ab dem Fußboden. Von außen wirken nur die Gebäude hinein: im Innenraum als Außenwand,
 auf Balkon und Dach als Block mit der Höhe, die über dem Fußboden übrig bleibt.
+Kameras auf Balkon, Terrasse und Dach sehen auch auf die tieferen offenen Geschosse und nach außen (`downward`).
+Dabei verdecken Gebäude, Wände und Brüstungen in ihrer wirklichen Höhe und gezeichnete Flächen als Boden.
+Innenräume sind durch Wände und Decken abgeschlossen.
 Ein Element kann für weitere Geschosse gelten (`also`). Seine Höhe zählt dann auf jedem ab dessen Fußboden.
 """
 from __future__ import annotations
@@ -25,6 +28,12 @@ PRESETS = [("Innenraum EG", 0.0, True), ("Innenraum 1. Etage", 3.0, True), ("Bal
 class Scene:
     sheet: Sheet  # nur die Elemente dieses Geschosses, dazu die Gebäude von außen
     clip: object = None  # Fläche in Metern, auf der es überhaupt einen Boden gibt. None = überall
+
+
+@dataclass
+class Raised(Obstacle):
+    """Hindernis, das erst über dem Boden beginnt. Oberkante gleich Unterkante: eine Bodenplatte."""
+    base: float = 0.0
 
 
 def _shape(o: Obstacle):
@@ -69,6 +78,47 @@ def scene(sheet: Sheet, floor: str) -> Scene:
     if floor and not areas.is_empty and sheet.m_per_px:
         clip = affinity.scale(areas, sheet.m_per_px, sheet.m_per_px, origin=(0, 0))
     return Scene(replace(sheet.on_floor(floor), obstacles=own + buildings), clip)
+
+
+def downward(sheet: Sheet, floor: str) -> list[tuple[str, float, Scene]]:
+    """Tiefere Geschosse, auf die man von `floor` hinabsieht: ID, Höhenunterschied und Umgebung.
+
+    Alle Höhen der Umgebung zählen ab dem Boden des tieferen Geschosses.
+    """
+    f = sheet.floor(floor)
+    if not f or f.indoor or not sheet.m_per_px:
+        return []
+    open_ = sorted([("", 0.0), *((g.id, g.base) for g in sheet.floors if not g.indoor)], key=lambda g: g[1])
+    ground = {g: unary_union([_shape(o) for o in sheet.obstacles if o.kind == "area" and g in floors_of(o) and len(o.points) > 2]) for g, _ in open_}
+    out = []
+    for low, zero in open_:
+        if zero >= f.base:
+            break
+        obs = []
+
+        def add(shape, like, base, top):
+            if top - zero > 0:
+                obs.extend(Raised(kind=like.kind, points=p.points, holes=p.holes, closed=True, solid=True, height=top - zero, base=base - zero)
+                           for p in _parts(shape, like))
+        for o in sheet.obstacles:
+            if o.kind == "building" and "" in floors_of(o) and len(o.points) > 2:
+                rest = _shape(o).difference(ground[""])
+                for g, base in open_:  # Balkon oder Terrasse im Umriss: darüber ist das Gebäude offen
+                    if g and base < o.height and not ground[g].is_empty:
+                        add(rest.intersection(ground[g]), o, 0.0, base)
+                        rest = rest.difference(ground[g])
+                add(rest, o, 0.0, o.height)
+            elif o.kind != "area":
+                for g, base in open_:
+                    if g in floors_of(o):  # ohne gezeichneten Boden reicht eine Brüstung bis nach unten
+                        under = base if g and not ground[g].is_empty else 0.0
+                        obs.append(Raised(kind=o.kind, points=o.points, holes=o.holes, closed=o.closed, solid=o.solid,
+                                          height=base + o.height - zero, base=under - zero))
+        for g, base in open_:
+            if g and base > zero:
+                add(ground[g], Obstacle(), base, base)
+        out.append((low, f.base - zero, Scene(replace(sheet.on_floor(low), obstacles=obs), scene(sheet, low).clip)))
+    return out
 
 
 def settle(sc: Scene, sheet: Sheet, d: Device) -> tuple[Scene, Device]:

@@ -388,6 +388,14 @@ class Inspector(QScrollArea):
                 text = "Der Sichtbereich erscheint, sobald der Plan einen Maßstab hat."
             elif floors.in_building(sheet, d):
                 text = "Die Kamera steht im Gebäude, aber auf der Ebene „%s“. Dort ist das Gebäude ein geschlossener Block." % sheet.ground
+            elif cov and cov.below and cov.visible.is_empty:
+                text = f"Auf „{sheet.floor_name(d.floor)}“ nichts im Bild, Werte für unten."
+                k, c = next(iter(cov.below.items()))  # das tiefste Geschoss
+                drop = sheet.floor(d.floor).base - (sheet.floor(k).base if k else 0.0)
+                for lev in catalog.levels(st.norm):
+                    g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens), d.height + drop - st.target_h)
+                    if g > c.near:
+                        far[lev.px_m] = min(g, c.reach)
             elif not cov or cov.visible.is_empty:
                 text = "Kein Ziel in dieser Höhe im Bild. Neigung, Montagehöhe oder IR-Reichweite prüfen."
             else:
@@ -398,8 +406,10 @@ class Inspector(QScrollArea):
                 text = f"Sichtbar ab {num(cov.near)} m bis {num(cov.reach)} m, {cov.visible.area:.0f} m²"
                 if st.night and d.ir_m is None:
                     text += "\nIR-Reichweite unbekannt, Nacht nicht begrenzt."
-                elif limits.tilt_stops(d, cov.tilt, cov.reach, st.target_h):
-                    text += "\nFlacher lässt sich das Modell nicht neigen." + (" An der Wand reicht es weiter." if d.mounting == "decke" else "")
+            if cov and cov.below:
+                text += "\nDarunter: " + ", ".join(f"{sheet.floor_name(k)} {c.visible.area:.0f} m²" for k, c in cov.below.items())
+            if cov and not cov.visible.is_empty and limits.tilt_stops(d, cov.tilt, cov.reach, st.target_h):
+                text += "\nFlacher lässt sich das Modell nicht neigen." + (" An der Wand reicht es weiter." if d.mounting == "decke" else "")
             bars.set_rows([(lev.name.split(" (")[0], lev.color, far.get(lev.px_m)) for lev in reversed(catalog.levels(st.norm))])
             info.setText(text)
             below.setCurrentIndex(int(bool(sheet) and floors.in_building(sheet, d)))
