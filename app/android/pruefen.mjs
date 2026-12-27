@@ -87,7 +87,8 @@ await warte(1000);
 await tippe(".fotos .neu");
 const kamera = await bis("Kamera geöffnet", () => { const v = vorn(); return !v.startsWith(APP) && v; }, 20000);
 sag(`Kamera öffnet: ${kamera}`);
-for (let i = 0; i < 6 && !vorn().startsWith(APP); i++) { sh("input keyevent KEYCODE_BACK"); await warte(1500); }
+// Erst wieder „Zurück“, wenn die Kamera sicher noch offen ist: Ein zweites trifft sonst die App und schließt das Projekt
+for (let i = 0; i < 6 && !vorn().startsWith(APP); i++) { sh("input keyevent KEYCODE_BACK"); for (let n = 0; n < 12 && !vorn().startsWith(APP); n++) await warte(500); }
 await bis("Zurück aus der Kamera", () => vorn().startsWith(APP));
 await tippe(".werkzeug button:nth-child(3)");
 for (const [x, y] of [[.3, .4], [.7, .4], [.7, .6]]) await tippe(".flaeche canvas", x, y);
