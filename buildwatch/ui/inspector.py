@@ -508,9 +508,12 @@ class Inspector(QScrollArea):
         f.long_text("Inhalt", "text")
         f.check("Notiz mit Nummer", "numbered", tip="Mit Haken: Notiz, bei der Ausgabe wahlweise im Anhang. Ohne: Beschriftung, steht immer im Plan")
         self.box.addLayout(f)
-        self._refresh.append(lambda: head.setText("Notiz" if sel[0].numbered else "Text"))
-        if any(n.numbered for n in sel[:1]):
-            details.note_output(self, self.box)
+        output = details.note_output(self, self.box)
+
+        def show():
+            head.setText("Notiz" if sel[0].numbered else "Text")
+            output.setEnabled(sel[0].numbered)
+        self._refresh.append(show)
 
 
 def zone_text(doc, z, r, sheet=None) -> str:

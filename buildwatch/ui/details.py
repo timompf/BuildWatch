@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon, QImage, QImageReader, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
-                               QListWidgetItem, QMenu, QMessageBox, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
+                               QListWidgetItem, QMenu, QMessageBox, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from .. import calc, catalog, hardware, importer, notes, products, signs
 from ..calc import _num, days_text
@@ -115,7 +115,7 @@ def note(i, sel):
     """Notiz am Gerät. Ihre Nummer steht am Symbol."""
     d, p = sel[0], i.doc.project
     text = lambda: d.note.strip().replace("\n", " ")
-    box = i._fold("Notiz", lambda: (f"Nr. {notes.numbers(p).get(d.id, '')}" if text() else "keine"), bool(text()))
+    box = i._fold("Notiz", lambda: (f"Nr. {notes.numbers(p).get(d.id, '')}" if text() else "keine"), True)
     f = i._form(sel)
     f.long_text("Inhalt", "note")
     box.addLayout(f)
@@ -124,8 +124,9 @@ def note(i, sel):
 
 def note_output(i, box):
     f = i._form([_Values(i.doc.project)])
-    f.choice("Ausgabe", "plan.notizen", [(m, m) for m in notes.MODES], tip="Gilt für alle Notizen des Projekts, in Plänen und Dokumenten")
+    w = f.choice("Ausgabe", "plan.notizen", [(m, m) for m in notes.MODES], tip="Gilt für alle Notizen des Projekts, in Plänen und Dokumenten")
     box.addLayout(f)
+    return w
 
 
 def notes_fold(i):
@@ -137,7 +138,14 @@ def notes_fold(i):
     box = i._fold("Notizen", count)
     note_output(i, box)
     lst = label("", wrap=True)
-    box.addWidget(lst)
+    lst.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+    area = QScrollArea()  # feste Höhe, mehr Notizen rollen
+    area.setWidgetResizable(True)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    fixed_scroll(area)
+    area.setFixedHeight(6 * 20)
+    area.setWidget(lst)
+    box.addWidget(area)
 
     def show():
         got = notes.items(p)

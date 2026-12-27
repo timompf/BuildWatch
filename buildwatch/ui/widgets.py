@@ -528,6 +528,7 @@ class Form(QFormLayout):
 
     def long_text(self, title, attr):
         w = QPlainTextEdit()
+        fixed_scroll(w)
         w.setFixedHeight(72)
         w.setTabChangesFocus(True)
         self._bind(w, attr, w.setPlainText, title, None, "")
