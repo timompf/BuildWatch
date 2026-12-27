@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLineEdit, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLineEdit, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from .. import catalog
 from . import icons
 from .catalogview import ROLE, CatalogView, facts, start_drag  # noqa: F401
-from .widgets import label
+from .widgets import button, label
 
 
 class Palette(QTreeWidget):
@@ -113,13 +113,21 @@ class DevicePanel(QWidget):
 
 
 class ProductDialog(QDialog):
-    def __init__(self, parent, current: str = "", norm: str = "iec"):
+    def __init__(self, parent, current: str = "", norm: str = "iec", planned: str = ""):
+        """`planned`: im Plan nur grob gesetzte Kameraart, siehe `products.planned_type`."""
         super().__init__(parent)
         self.setWindowTitle("Axis-Modell wählen")
         self.resize(1040, 760)
         self.search = QLineEdit(placeholderText="Modell oder Schlagwort, z. B. P32, Kuppel, 4K, außen, Vandalismus", clearButtonEnabled=True)
         self.search.setAccessibleName("Axis-Katalog durchsuchen")
         self.view = CatalogView("modellwechsel", norm, beside=True)
+        self.plan_note = label("", "muted")
+        self.plan_note.setParent(self)  # ohne Fenster darüber blitzte die Zeile beim Einblenden als eigenes Fenster auf
+        self.saved_btn = button("Gespeicherte Filter dazunehmen", self._add_saved)
+        self.saved_btn.setParent(self)
+        self.saved_btn.setProperty("link", True)
+        self.saved_btn.setAutoDefault(False)
+        self._suggest(planned)
         self.missing = label("", "muted", True)
         self.missing.hide()
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -137,6 +145,11 @@ class ProductDialog(QDialog):
         box.setContentsMargins(16, 16, 16, 16)
         box.setSpacing(8)
         box.addWidget(self.search)
+        row = QHBoxLayout()
+        row.addWidget(self.plan_note)
+        row.addWidget(self.saved_btn)
+        row.addStretch(1)
+        box.addLayout(row)
         box.addWidget(self.missing)
         box.addWidget(self.view, 1)
         box.addWidget(label("Daten: Axis-Produktvergleichstabellen DACH, Q4 2026. Vor der Bestellung im Datenblatt prüfen.", "muted", True))
@@ -144,12 +157,36 @@ class ProductDialog(QDialog):
         self.current = current
         self.view.filled.connect(self._note)
         self._note()
-        if current and not self.missing.isHidden():  # nicht heimlich ein anderes Modell vorschlagen
+        self.view.reset.connect(self._plan_text)
+        no_match = bool(planned) and self.view.suggested is None
+        if no_match or current and not self.missing.isHidden():  # nicht heimlich ein anderes Modell vorschlagen
             self.ok.setEnabled(False)
         elif self.view.list.count():
             self.view.select(current)
         else:
             self.ok.setEnabled(False)
+
+    def _suggest(self, planned: str):
+        """Modelle der geplanten Art vorschlagen und sagen, was mit den gespeicherten Filtern ist."""
+        self.planned = catalog.get(planned).label if planned else ""
+        if planned:
+            self.view.suggest(planned)
+        self._plan_text()
+
+    def _plan_text(self):
+        found = self.view.suggested is not None
+        saved = found and self.view.has_saved()
+        self.plan_note.setText(f"Für „{self.planned}“ hat der Katalog keine Modelle." if not found else
+                               f"Geplant ist „{self.planned}“." + (" Gespeicherte Filter sind aus." if saved else ""))
+        self.plan_note.setVisible(bool(self.planned))
+        self.saved_btn.setVisible(saved)
+
+    def _add_saved(self):
+        self.view.add_saved()
+        self.plan_note.setText(f"Geplant ist „{self.planned}“. Gespeicherte Filter sind dazugenommen.")
+        self.saved_btn.hide()
+        if self.view.list.count() and not self.view.product():
+            self.view.select()
 
     def _note(self):
         """Sagt, warum das bisherige Modell nicht in der Liste steht."""

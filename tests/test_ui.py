@@ -701,6 +701,148 @@ def test_filters_of_older_versions_still_apply(win, qtbot):
         assert {p.form for p in listed(v)} == {"ptz"} and v.chips["außen"].isChecked()
 
 
+def test_suggestion_ignores_and_keeps_saved_filters(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    saved = '{"forms": ["ptz"], "chips": ["außen", "4k"], "limits": {"min_mp": 8}, "sort": "name", "flip": true}'
+    QSettings().setValue("katalog/modellwechsel", saved)
+    v = CatalogView("modellwechsel")
+    qtbot.addWidget(v)
+    assert v.has_saved() and {p.form for p in listed(v)} == {"ptz"}
+    assert v.suggest("cam_dome")
+    assert [p.form for p in listed(v)] == ["dome"] * 56
+    assert v.sort.currentData() == "name" and v.flip.isChecked()  # Sortierung ist kein Filter
+    v.add_saved()
+    assert v.forms["dome"].isChecked() and not v.forms["ptz"].isChecked()
+    assert v.chips["außen"].isChecked() and v.limits["min_mp"].currentData() == 8
+    assert 0 < v.list.count() < 56 and {p.form for p in listed(v)} == {"dome"}
+    v.clear()
+    assert v.list.count() == 141
+    assert QSettings().value("katalog/modellwechsel") == saved
+
+
+def test_adding_saved_filters_keeps_what_is_set_now(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    QSettings().setValue("katalog/modellwechsel", '{"chips": ["außen", "ir"], "limits": {"min_mp": 8}, "angle": [90, 0], "reach": {"500": 4}}')
+    v = CatalogView("modellwechsel")
+    qtbot.addWidget(v)
+    v.suggest("cam_dome")
+    v.chips["innen"].setChecked(True)
+    v.limits["min_mp"].setCurrentIndex(1)
+    v.zones[125].setValue(3)
+    v.add_saved()
+    assert v.chips["innen"].isChecked() and not v.chips["außen"].isChecked() and v.chips["ir"].isChecked()
+    assert v.limits["min_mp"].currentData() == 4 and v.angle[0].value() == 90
+    assert v.zones[125].value() == 3 and v.zones[500].value() == 4
+
+
+def test_suggestion_for_tele_and_door_station(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    v = CatalogView("modellwechsel")
+    qtbot.addWidget(v)
+    v.sort.setCurrentIndex(1)
+    assert not v.has_saved() and not v.suggest("cam_door") and v.list.count() == 141
+    v.chips["außen"].setChecked(True)  # ohne Vorschlag wird weiter gespeichert
+    assert v.has_saved()
+    assert v.suggest("cam_tele") and v.chips["tele"].isChecked() and not any(b.isChecked() for b in v.forms.values())
+    assert listed(v) and all(p.hfov[1] <= 35 for p in listed(v))
+
+
+def test_rough_plan_is_suggested_in_the_model_dialog(win, qtbot, monkeypatch):
+    from buildwatch.ui import window
+    QSettings().setValue("katalog/modellwechsel", '{"forms": ["ptz"], "chips": ["außen"]}')
+    with_plan(win)
+    d = win.canvas.place_device("cam_dome", 300, 300)
+    d.product = "Dome Eingang"
+    seen = []
+
+    class Dialog(window.ProductDialog):
+        def exec(self):
+            seen.append(self)
+            return True
+    monkeypatch.setattr(window, "ProductDialog", Dialog)
+    win.pick_product()
+    dlg = seen[0]
+    assert dlg.plan_note.text() == "Geplant ist „Dome-Kamera“. Gespeicherte Filter sind aus."
+    assert dlg.missing.isHidden() and not dlg.saved_btn.isHidden() and dlg.view.list.count() == 56
+    assert products.find(d.product).form == "dome"  # erstes Modell ist vorgewählt und wurde übernommen
+    dlg.saved_btn.click()
+    assert dlg.plan_note.text().endswith("Gespeicherte Filter sind dazugenommen.") and dlg.saved_btn.isHidden()
+    assert dlg.view.forms["dome"].isChecked() and dlg.view.chips["außen"].isChecked()
+    win.pick_product()  # Modell steht fest: gespeicherte Filter wie bisher
+    assert seen[1].plan_note.isHidden() and seen[1].view.forms["ptz"].isChecked()
+
+
+def test_model_dialog_for_door_station_and_empty_combination(win, qtbot):
+    from buildwatch.ui.devices import ProductDialog
+    door = ProductDialog(win, planned="cam_door")
+    qtbot.addWidget(door)
+    assert door.plan_note.text() == "Für „Türstation mit Kamera“ hat der Katalog keine Modelle."
+    assert door.saved_btn.isHidden() and door.view.list.count() == 141
+    QSettings().setValue("katalog/modellwechsel", '{"chips": ["radar"]}')
+    dome = ProductDialog(win, planned="cam_dome")
+    qtbot.addWidget(dome)
+    assert dome.ok.isEnabled()
+    dome.saved_btn.click()
+    assert dome.view.list.count() == 0 and not dome.view.none.isHidden() and not dome.ok.isEnabled()
+
+
+def test_door_station_never_gets_a_camera_preselected(win, qtbot):
+    from buildwatch.ui.devices import ProductDialog
+    door = ProductDialog(win, planned="cam_door")
+    qtbot.addWidget(door)
+    assert door.product() is None and not door.ok.isEnabled() and door.missing.isHidden()
+    door.view.list.setCurrentRow(0)
+    assert door.ok.isEnabled()
+
+
+def test_plan_note_is_never_a_window_of_its_own(win, qtbot):
+    from PySide6.QtCore import QEvent, QObject
+    from buildwatch.ui.devices import ProductDialog
+    QSettings().setValue("katalog/modellwechsel", '{"chips": ["außen"]}')
+    stray = []
+
+    class Watch(QObject):
+        def eventFilter(self, o, e):
+            if e.type() == QEvent.Type.Show and o.isWidgetType() and o.isWindow():
+                stray.append(o)
+            return False
+    watch = Watch()
+    QApplication.instance().installEventFilter(watch)
+    try:
+        dlg = ProductDialog(win, planned="cam_dome")
+        qtbot.addWidget(dlg)
+    finally:
+        QApplication.instance().removeEventFilter(watch)
+    assert dlg.plan_note not in stray and dlg.saved_btn not in stray and not dlg.saved_btn.isHidden()
+
+
+def test_plan_note_stays_true_after_reset(win, qtbot):
+    from buildwatch.ui.devices import ProductDialog
+    QSettings().setValue("katalog/modellwechsel", '{"forms": ["ptz"], "chips": ["außen"]}')
+    dlg = ProductDialog(win, planned="cam_dome")
+    qtbot.addWidget(dlg)
+    dlg.saved_btn.click()
+    dlg.view.clear()
+    assert dlg.plan_note.text().endswith("Gespeicherte Filter sind aus.") and not dlg.saved_btn.isHidden()
+    dlg.saved_btn.click()  # die geplante Art gilt wieder, nicht die gespeicherte Bauform
+    assert {p.form for p in listed(dlg.view)} == {"dome"} and dlg.view.chips["außen"].isChecked()
+    QSettings().setValue("katalog/modellwechsel", '{"forms": ["ptz"]}')  # hier gibt es nichts dazuzunehmen
+    dlg = ProductDialog(win, planned="cam_dome")
+    qtbot.addWidget(dlg)
+    assert dlg.saved_btn.isHidden() and dlg.plan_note.text() == "Geplant ist „Dome-Kamera“."
+
+
+def test_adding_saved_filters_keeps_the_chosen_series(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    QSettings().setValue("katalog/modellwechsel", '{"lines": ["M"], "chips": ["außen"]}')
+    v = CatalogView("modellwechsel")
+    qtbot.addWidget(v)
+    v.suggest("cam_dome")
+    v.series.setCurrentIndex(v.series.findData("P32"))
+    v.add_saved()
+    assert v.series.currentData() == "P32" and not v.lines["M"].isChecked() and v.chips["außen"].isChecked()
+
+
 def test_cut_buildings_from_a_zone(win, qtbot, tmp_path):
     from PySide6.QtWidgets import QCheckBox
     s = with_plan(win, 0.1)
@@ -830,3 +972,36 @@ def test_scale_dialog(win, qtbot):
     QTimer.singleShot(100, answer)
     win.ask_length((100, 100), (600, 100))
     assert s.m_per_px == pytest.approx(0.02)
+
+
+def test_adding_saved_filters_respects_exclusions(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+
+    def view(saved, plan="cam_dome"):
+        QSettings().setValue("katalog/modellwechsel", json.dumps(saved))
+        v = CatalogView("modellwechsel")
+        qtbot.addWidget(v)
+        v.suggest(plan)
+        assert not v._out()["chips"] and not v._out()["lines"]  # der Vorschlag beginnt ohne Ausschlüsse
+        return v
+    v = view({"out": {"forms": ["dome"]}})  # „ohne Dome“ widerspricht der geplanten Art
+    assert not v.has_saved()
+    v.add_saved()
+    assert {p.form for p in listed(v)} == {"dome"} and not v.forms["dome"].banned
+    v = view({"out": {"lines": ["M"], "chips": ["außen"]}})
+    assert v.has_saved()
+    v.add_saved()
+    assert listed(v) and all(p.line != "M" and not p.outdoor and p.form == "dome" for p in listed(v))
+    v = view({"series": "P32", "out": {"series": True}})
+    assert v.has_saved()
+    v.add_saved()
+    assert listed(v) and all(p.series != "P32" for p in listed(v))
+    v = view({"chips": ["außen"], "lines": ["M"], "forms": ["ptz"]})  # gerade ausgeschlossen geht vor
+    v.apply_state({"out": {"chips": ["außen"], "lines": ["M"], "forms": ["dome"]}})
+    v.add_saved()
+    assert v.chips["außen"].banned and v.lines["M"].banned and v.forms["dome"].banned
+    v = view({"out": {"lines": ["P"], "chips": ["innen", "tele"]}}, "cam_tele")
+    v.series.setCurrentIndex(v.series.findData("P32"))
+    v.chips["innen"].setChecked(True)
+    v.add_saved()
+    assert v.chips["innen"].isChecked() and v.chips["tele"].isChecked() and not v.lines["P"].banned and v.series.currentData() == "P32"

@@ -17,6 +17,11 @@ FORMS = {"dome": "Dome", "bullet": "Bullet", "box": "Box", "ptz": "PTZ", "fishey
          "pano": "180° Panorama", "multi": "Mehrfachsensor", "modular": "Modular"}
 _TYPE = {"dome": "cam_dome", "bullet": "cam_bullet", "box": "cam_bullet", "ptz": "cam_ptz", "fisheye": "cam_fisheye",
          "pano": "cam_pano", "multi": "cam_multi", "modular": "cam_bullet"}
+# Filter zu einer im Plan nur grob gesetzten Kameraart, im Format der gespeicherten Filter.
+# Nicht aus _TYPE abgeleitet: Dort zählen auch Box und Modular als Bullet. Türstationen hat der Katalog nicht.
+SUGGEST = {"cam_bullet": {"forms": ["bullet"]}, "cam_dome": {"forms": ["dome"]}, "cam_ptz": {"forms": ["ptz"]},
+           "cam_fisheye": {"forms": ["fisheye"]}, "cam_pano": {"forms": ["pano"]}, "cam_multi": {"forms": ["multi"]},
+           "cam_tele": {"chips": ["tele"]}}
 # Produktlinien, wie Axis sie im „Product naming structure guide“ beschreibt:
 # https://www.axis.com/dam/public/permalink/203732/product-naming-structure--guide-en-US_203732.pdf
 LINES = {"M": ("Günstig und einfach", "Affordable, intuitive video products"),
@@ -125,6 +130,15 @@ def all_products() -> tuple[Product, ...]:
 
 def find(name: str) -> Product | None:
     return next((p for p in all_products() if p.name == name), None)
+
+
+def planned_type(devices: list[Device]) -> str:
+    """Gemeinsame Kameraart, solange für keines der Geräte ein Katalogmodell gewählt ist, sonst leer."""
+    kinds = {d.type for d in devices}
+    if len(kinds) != 1 or any(find(d.product) for d in devices):
+        return ""
+    key = kinds.pop()
+    return key if catalog.get(key).coverage == "camera" else ""
 
 
 _WORDS = {

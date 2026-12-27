@@ -156,3 +156,24 @@ def test_lines_and_series():
     assert s("P-Serie") == s("p serie") == s("P-Linie") == [p for p in products.all_products() if p.line == "P"]
     assert s("P32-Serie") == s("p32 serie") == [p for p in products.all_products() if p.series == "P32"]
     assert {p.line for p in s("günstig")} == {"M"}
+
+
+def test_planned_type_only_without_a_catalog_model():
+    dome, other, ptz = (catalog.create(k, 0, 0) for k in ("cam_dome", "cam_dome", "cam_ptz"))
+    assert products.planned_type([dome]) == products.planned_type([dome, other]) == "cam_dome"
+    assert products.planned_type([dome, ptz]) == products.planned_type([]) == ""
+    dome.product = "Dome Eingang"  # Freitext ist kein Modell
+    assert products.planned_type([dome]) == "cam_dome"
+    products.apply(products.find("Axis P3285-LVE 10 mm"), other)
+    assert products.planned_type([other]) == products.planned_type([dome, other]) == ""
+    assert products.planned_type([catalog.create("switch", 0, 0)]) == ""
+
+
+def test_every_camera_type_has_a_suggestion_except_the_door_station():
+    cams = {k for k, t in catalog.TYPES.items() if t.coverage == "camera"}
+    assert cams - set(products.SUGGEST) == {"cam_door"}
+    for key, state in products.SUGGEST.items():
+        hits = [p for p in products.search(" ".join(state.get("chips", []))) if p.form in state.get("forms", [p.form])]
+        assert hits, key
+    assert products.SUGGEST["cam_dome"] == {"forms": ["dome"]}
+    assert products.SUGGEST["cam_tele"] == {"chips": ["tele"]}
