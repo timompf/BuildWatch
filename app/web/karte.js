@@ -22,7 +22,7 @@ export function karte(anschrift) {
     const alsKarte = h("button", { type: "button", onclick: () => setze(D.karten[0]) }, "Karte"), alsLuft = h("button", { type: "button", onclick: luftbild }, "Luftbild");
     const orten = knopf("standort", "Mein Standort", standort, { className: "icon orten" });
     const schweb = h("div", { className: "schweb" }, orten, knopf("plus", "Näher heran", () => zoomen(1 / 1.6, w / 2, hh / 2)), knopf("minus", "Weiter weg", () => zoomen(1.6, w / 2, hh / 2)));
-    const flaeche = h("div", { className: "flaeche" }, cv, herkunft, schweb, treffer);
+    const flaeche = h("div", { className: "flaeche" }, cv, h("div", { className: "rand" }, schweb, herkunft), treffer);
     wurzel.replaceChildren(
       h("div", { className: "leiste" }, knopf("zurueck", "Zurück", () => schluss(null)), h("form", { onsubmit: e => { e.preventDefault(); suche.blur(); finden(); } }, suche), knopf("suche", "Suchen", () => { suche.blur(); finden(); })),
       flaeche, h("footer", {}, info, h("div", { className: "zwei" }, alsKarte, alsLuft), nehmen));

@@ -166,7 +166,8 @@ await bis("Große Schrift", () => js(`parseFloat(getComputedStyle(document.query
 await warte(1000);
 bild("3-grosse-schrift");
 const raus = await js(`[...document.querySelectorAll("#plan button")].filter(b => b.checkVisibility() && (b.getBoundingClientRect().right > innerWidth + 1 || b.scrollWidth > b.clientWidth + 2)).map(b => b.ariaLabel || b.textContent).join(", ")`);
-console.log(raus ? `::warning::Bei doppelter Schrift zu breit: ${raus}` : "::notice::Doppelte Schriftgröße passt");
+if (raus) { console.log(`::error::Bei doppelter Schrift zu breit: ${raus}`); process.exit(1); }
+sag("Doppelte Schriftgröße passt");
 sh("settings put system font_scale 1.0");
 await bis("Normale Schrift", () => js(`document.querySelector(".werkzeug").offsetHeight < 90`), 20000);
 await warte(1000);

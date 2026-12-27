@@ -19,7 +19,7 @@ Karte und Adresssuche brauchen Internet, alles andere nicht. Beim Löschen der A
 - Bedienflächen mindestens 48 px, Texte mindestens 12 px, Kontrast nach WCAG 2.1 AA, hell und dunkel.
 - Gewähltes erkennt man an Fläche und Rahmen, nicht nur an der Farbe.
 - Alles geht mit einem Finger und per Tastatur, auch das Zeichnen: Pfeiltasten bewegen das Fadenkreuz, Eingabe setzt den Punkt.
-- Schrift bis 200 % (Android-Einstellung) darf nichts abschneiden: Breiten für Text in `em`.
+- Schrift bis 200 % (Android-Einstellung) darf nichts abschneiden: Zeilen mit Text umbrechen lassen (`flex-wrap`), `em` wächst in Android nicht mit.
 - Inhalte neu aufbauen nur mit `tausche` aus `teile.js`, sonst verlieren Tastatur und TalkBack ihre Stelle.
 - Neue Version: `app/VERSION` erhöhen und oben in `web/neu.js` eintragen, was sich für den Nutzer ändert.
 
