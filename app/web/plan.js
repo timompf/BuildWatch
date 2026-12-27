@@ -4,7 +4,7 @@ import * as m from "./model.js";
 import * as r from "./render.js";
 import * as speicher from "./speicher.js";
 import { karte } from "./karte.js";
-import { $, h, icon, knopf, wahl, feld, fenster, frage, meldung, zahl, waehlen, bildLesen, alsBild, amGeraet } from "./teile.js";
+import { $, h, icon, knopf, wahl, feld, fenster, frage, meldung, zahl, waehlen, bildLesen, alsBild, amGeraet, tausche } from "./teile.js";
 
 const WERKZEUG = [["zeiger", "Auswahl"], ["notiz", "Notiz"], ["zone", "Zone"], ["gebaeude", "Gebäude"], ["hindernis", "Hindernis"], ["leuchte", "Leuchte"]];
 const UNTER = { zone: [["watch", "Überwachung"], ["private", "Privat"]], hindernis: [["object", "Gegenstand"], ["tree", "Baum"], ["wall", "Wand"], ["glass", "Glas"], ["hedge", "Hecke"]] };
@@ -24,7 +24,7 @@ const gewaehlt = () => blatt() && S.auswahl ? m.finde(blatt(), S.auswahl) : [nul
 export const offenerSatz = id => S?.satz.id === id ? S.satz : null;
 
 export function oeffnen(satz, dateien, rufe) {
-  const cv = h("canvas", { "aria-label": "Plan" });
+  const cv = h("canvas", { "aria-label": "Plan. Pfeiltasten verschieben, Plus und Minus zoomen. Beim Zeichnen bewegen die Pfeiltasten das Fadenkreuz, Eingabe setzt den Punkt", role: "application", tabIndex: 0 });
   S = { satz, p: satz.projekt, dateien, rufe, nr: 0, geschoss: "", auswahl: null, werkzeug: "zeiger", punkte: [], ziel: null, strecke: null, liste: false, unter: { zone: "watch", hindernis: "object" }, baum: null, cv, c: cv.getContext("2d"),
     k: 1, x: 0, y: 0, w: 1, h: 1, dpr: 1, bilder: new Map(), urls: new Map(), vor: [], nach: [], stand: "", winkel: localStorage.winkel !== "0", neu: new Map(), finger: new Map(), tat: null };
   S.stand = stand();
@@ -36,10 +36,12 @@ export function oeffnen(satz, dateien, rufe) {
     zeichnen: h("div", { className: "zeichnen" }), angaben: h("section", { className: "angaben", "aria-label": "Angaben" }), anfang: h("div", { className: "anfang" }),
     werkzeug: h("nav", { className: "werkzeug", "aria-label": "Werkzeuge" }, WERKZEUG.map(([w, name]) => h("button", { type: "button", onclick: () => waehle(w) }, icon(w), name))),
   };
-  el.schweb = h("div", { className: "schweb" }, el.messen, knopf("ganz", "Ganzen Plan zeigen", () => { einpassen(); male(); }));
-  el.flaeche.append(el.mass, el.schweb, el.anfang);
+  const zoom = f => { zoome(f, S.w / 2, S.h / 2); massstab(); zeichne(); };
+  el.schritte = h("div", { className: "schritte" }, el.undo, el.redo);
+  el.schweb = h("div", { className: "schweb" }, el.messen, knopf("plus", "Näher heran", () => zoom(1.5)), knopf("minus", "Weiter weg", () => zoom(1 / 1.5)), knopf("ganz", "Ganzen Plan zeigen", () => { einpassen(); male(); }));
+  el.flaeche.append(el.schritte, el.mass, el.schweb, el.anfang);
   $("#plan").replaceChildren(
-    h("div", { className: "leiste" }, knopf("zurueck", "Zu den Projekten", schliessen), el.titel, el.undo, el.redo, el.liste, knopf("teilen", "Weitergeben", async () => { await jetztSichern(); S.rufe.ausgeben(S.satz.id, "teilen"); })),
+    h("div", { className: "leiste" }, knopf("zurueck", "Zu den Projekten", schliessen), el.titel, el.liste, knopf("teilen", "Weitergeben", async () => { await jetztSichern(); S.rufe.ausgeben(S.satz.id, "teilen"); })),
     h("div", { className: "arbeit" }, h("div", { className: "mitte" }, el.flaeche, el.zeichnen), el.angaben, el.werkzeug));
   $("#plan").hidden = false;
   S.beobachter = new ResizeObserver(() => {
@@ -93,7 +95,7 @@ function zurueck(von, nach) {
   sichern();
   nr < 0 ? zeigeBlatt(Math.max(0, S.p.sheets.length - 1)) : (S.nr = nr, alles());
 }
-const fertigTippen = () => { if (document.activeElement?.closest?.(".angaben")) document.activeElement.blur(); };
+const fertigTippen = () => { const a = document.activeElement; if (a?.closest?.(".angaben") && a.matches("input, textarea, select")) a.blur(); };
 
 async function schliessen() {
   fertigTippen(); leereNotizWeg();
@@ -178,7 +180,7 @@ function plaene() {
       ...S.p.sheets.map((x, i) => zeile(i === S.nr, "karte", x.name, x.m_per_px ? "" : "Maßstab fehlt", () => zeigeBlatt(i))),
       s && h("h2", { style: "margin-top:16px" }, "Geschoss"),
       ...(s ? [["", s.ground], ...s.floors.map(g => [g.id, g.name])].map(([id, name]) => zeile(id === S.geschoss, "ebenen", name, "", () => { waehleElement(null); S.geschoss = id; S.punkte = []; alles(); })) : []),
-      h("div", { className: "unten", style: "flex-wrap:wrap;justify-content:flex-start" },
+      h("div", { className: "dazu" },
         h("button", { className: "neben", onclick: () => { f(); fenster(g => [h("h2", {}, "Plan hinzufügen"), ...quellen(g)]); } }, "Plan hinzufügen"),
         s && h("button", { className: "neben", onclick: () => { f(); neuesGeschoss(s); } }, "Geschoss hinzufügen"),
         h("button", { className: "neben", onclick: () => { f(); projektdaten(); } }, "Projektdaten"))].filter(Boolean);
@@ -199,16 +201,21 @@ function einpassen() {
   const s = blatt();
   if (!s?.width) return;
   S.k = Math.min((S.w - 16) / s.width, (S.h - 16) / s.height); if (S.k <= 0) S.k = .01;
-  S.x = (S.w - s.width * S.k) / 2; S.y = (S.h - s.height * S.k) / 2;
+  S.ruck = null; S.x = (S.w - s.width * S.k) / 2; S.y = (S.h - s.height * S.k) / 2;
   massstab();
 }
 function zoome(f, a, b) {
   const [x, y] = zuBild([a, b]);
+  S.ruck = null;
   S.k = Math.max(.02, Math.min(S.k * f, 40)); S.x = a - x * S.k; S.y = b - y * S.k;
 }
 function sichtbar(e) { // Element in den freien Teil der Fläche rücken
   const q = e.points ? m.beschriftung(e.points) : [e.x, e.y], a = q[0] * S.k + S.x, b = q[1] * S.k + S.y;
-  if (a < 40 || b < 60 || a > S.w - 40 || b > S.h - 40) { S.x += S.w / 2 - a; S.y += S.h / 2 - b; }
+  const quer = a < 40 || a > S.w - 40, hoch = b < 60 || b > S.h - 40;
+  if (quer || hoch) {
+    const [x, y] = [quer ? S.w / 2 - a : 0, hoch ? S.h / 2 - b : 0], [vx, vy] = S.ruck ?? [0, 0];
+    S.x += x; S.y += y; S.ruck = [vx + x, vy + y]; // beim Schließen der Angaben geht es zurück
+  }
 }
 let bild = 0;
 export function zeichne() { bild ||= requestAnimationFrame(() => { bild = 0; if (S) male(); }); }
@@ -253,11 +260,13 @@ function lupe(c, dpr, szene) { // zeigt neben dem Finger, was er verdeckt
 function alles() { kopf(); zeichnen(); angaben(); }
 function kopf() {
   const s = blatt(), el = S.el;
-  el.titel.replaceChildren(h("strong", {}, S.p.name), h("span", {}, s ? (s.floors.length ? `${m.geschossName(s, S.geschoss)} · ` : "") + s.name : "Noch kein Plan"));
+  const unter = s ? (s.floors.length ? `${m.geschossName(s, S.geschoss)} · ` : "") + s.name : "Noch kein Plan";
+  el.titel.setAttribute("aria-description", "Pläne, Geschosse und Projektdaten");
+  el.titel.replaceChildren(h("span", { className: "text" }, h("strong", {}, S.p.name), h("span", {}, unter)), icon("runter"));
   el.undo.disabled = !S.vor.length && !S.punkte.length; el.redo.disabled = !S.nach.length;
   el.anfang.hidden = !!s;
   if (!s && !el.anfang.childElementCount) el.anfang.append(h("h2", {}, "Worauf möchtest du zeichnen?"), ...quellen(() => {}));
-  for (const e of [el.werkzeug, el.schweb]) e.hidden = !s;
+  for (const e of [el.werkzeug, el.schweb, el.schritte]) e.hidden = !s;
 }
 function zeichnen() {
   const el = S.el, w = S.werkzeug, s = blatt(), n = S.punkte.length;
@@ -267,13 +276,13 @@ function zeichnen() {
   const l = S.strecke && s.m_per_px ? r.meter(m.abstand(...S.strecke) * s.m_per_px) : "";
   const arten = !n && UNTER[w] && h("div", { className: "arten", role: "group", "aria-label": "Art" }, UNTER[w].map(([k, name]) =>
     h("button", { type: "button", className: S.unter[w] === k ? "an" : "", ariaPressed: String(S.unter[w] === k), onclick: () => { S.unter[w] = k; zeichnen(); } }, name)));
-  if (!mitEcken()) el.zeichnen.replaceChildren(...[arten, knopf("zu", "Beenden", () => waehle("zeiger")), h("span", { className: "voll", role: "status" }, l || HINWEIS[art() ?? w] || "")].filter(Boolean));
+  if (!mitEcken()) tausche(el.zeichnen, [arten, knopf("zu", "Beenden", () => waehle("zeiger")), h("span", { className: "voll", role: "status" }, l || HINWEIS[art() ?? w] || "")]);
   else {
     const winkel = knopf("winkel", "Rechte Winkel halten", () => { S.winkel = !S.winkel; localStorage.winkel = S.winkel ? "1" : "0"; zeichnen(); });
     winkel.classList.toggle("an", S.winkel); winkel.ariaPressed = String(S.winkel);
     const fl = n > 2 && mindestens() > 2 && s.m_per_px ? r.quadrat(m.flaeche(S.punkte) * s.m_per_px ** 2) : "";
-    el.zeichnen.replaceChildren(...[arten, knopf("zu", n ? "Verwerfen" : "Beenden", () => { if (n) { S.punkte = []; zeichnen(); } else waehle("zeiger"); }), h("span", { className: "voll", role: "status" }, n ? `${n} ${mindestens() > 2 ? n === 1 ? "Ecke" : "Ecken" : n === 1 ? "Punkt" : "Punkte"}` : HINWEIS[art()], fl && h("br"), fl),
-      winkel, n > 0 && knopf("undo", "Letzte Ecke zurück", () => { S.punkte.pop(); zeichnen(); }), n > 0 && h("button", { type: "button", className: "haupt", disabled: n < mindestens(), onclick: () => abschliessen() }, "Fertig")].filter(Boolean));
+    tausche(el.zeichnen, [arten, knopf("zu", n ? "Verwerfen" : "Beenden", () => { if (n) { S.punkte = []; zeichnen(); } else waehle("zeiger"); }), h("span", { className: "voll", role: "status" }, n ? `${n} ${mindestens() > 2 ? n === 1 ? "Ecke" : "Ecken" : n === 1 ? "Punkt" : "Punkte"}` : HINWEIS[art()], fl && h("br"), fl),
+      winkel, n > 0 && knopf("undo", "Letzte Ecke zurück", () => { S.punkte.pop(); zeichnen(); }), n > 0 && h("button", { type: "button", className: "haupt", disabled: n < mindestens(), onclick: () => abschliessen() }, "Fertig")]);
   }
   el.undo.disabled = !S.vor.length && !n;
   massstab(); zeichne();
@@ -299,7 +308,10 @@ function waehleElement(id, neu = false) {
   if (S.auswahl !== id) leereNotizWeg();
   S.auswahl = id;
   if (id) S.liste = false;
+  else if (S.ruck) { S.x -= S.ruck[0]; S.y -= S.ruck[1]; S.ruck = null; }
+  const drin = S.el.angaben.contains(document.activeElement);
   angaben(neu); zeichne();
+  if (drin && S.el.angaben.hidden) S.cv.focus({ preventScroll: true });
 }
 function leereNotizWeg() {
   const [t, e] = gewaehlt();
@@ -312,7 +324,7 @@ function leereNotizWeg() {
 // --- Angaben zum gewählten Element ---
 function angaben(neu = false) {
   const el = S.el.angaben, [t, e] = gewaehlt();
-  if (S.liste) { el.hidden = false; el.replaceChildren(...uebersicht()); return; }
+  if (S.liste) { el.hidden = false; tausche(el, uebersicht()); return; }
   if (!e) { el.hidden = true; el.replaceChildren(); return; }
   const oben = el.dataset.id === e.id ? el.scrollTop : 0;
   if (el.hidden || neu) S.zeig = e;
@@ -351,8 +363,9 @@ function angaben(neu = false) {
     m.entferne(blatt(), e.id); S.p.photos = S.p.photos.filter(f => f.note !== e.id && f.device !== e.id); S.auswahl = null; festhalten(); angaben(); zeichne(); meldung("Gelöscht. Mit Rückgängig holst du es zurück.");
   } }, "Löschen"), (t === "devices" || e.kind === "tree") && h("button", { type: "button", className: "neben", onclick: () => { if (t !== "devices") S.unter.hindernis = "tree"; waehle(t === "devices" ? "leuchte" : "hindernis"); } }, t === "devices" ? "Weitere Leuchte" : "Weiterer Baum")));
   el.hidden = false; el.dataset.id = e.id;
-  el.replaceChildren(...inhalt.filter(Boolean)); el.scrollTop = oben;
+  tausche(el, inhalt); el.scrollTop = oben;
   if (neu && t === "notes") el.querySelector("textarea").focus();
+  else if (neu && document.activeElement === document.body) { const k = el.querySelector("h2"); k.tabIndex = -1; k.focus({ preventScroll: true }); }
 }
 /** Zahl in Metern mit Knöpfen für halbe Meter. */
 function meterfeld(name, wert, min, max, setzen) {
@@ -390,7 +403,7 @@ function adresse(f) {
   if (!S.urls.has(n)) S.urls.set(n, URL.createObjectURL(new Blob([S.dateien.get(n) ?? new Uint8Array()])));
   return S.urls.get(n);
 }
-const gross = f => fenster(zu => [h("img", { src: adresse(f), alt: f.caption }), h("div", { className: "unten" }, h("button", { className: "weg", onclick: () => { zu(); S.p.photos = S.p.photos.filter(x => x.id !== f.id); festhalten(); } }, "Löschen"), h("button", { className: "neben", onclick: () => zu() }, "Schließen"))], "bild");
+const gross = f => fenster(zu => [h("img", { src: adresse(f), alt: f.caption }), h("div", { className: "unten" }, h("button", { className: "weg", onclick: () => { zu(); S.p.photos = S.p.photos.filter(x => x.id !== f.id); festhalten(); meldung("Foto gelöscht. Mit Rückgängig holst du es zurück."); } }, "Löschen"), h("button", { className: "neben", onclick: () => zu() }, "Schließen"))], "bild");
 
 function uebersicht() {
   const s = blatt(), l = m.notizen(S.p), lv = r.stufen(S.p);
@@ -408,7 +421,7 @@ function uebersicht() {
     s && h("h2", { style: "margin-top:16px" }, "Eingezeichnet"),
     ...(s ? s.zones.map(z => zeile(farbe(z.kind === "watch" ? lv[Math.min(z.level ?? 1, lv.length - 1)].farbe : "#5A6670"), z.name || "Zone", [z.kind === "watch" ? lv[Math.min(z.level ?? 1, lv.length - 1)].name : "Privatbereich", r.groesse(z, s.m_per_px)].filter(Boolean).join(" · "), () => geh(s, z))) : []),
     ...(s ? s.obstacles.filter(o => o.kind === "building").map((o, i) => zeile(farbe(r.HIND.building), o.name || `Gebäude ${i + 1}`, [r.groesse(o, s.m_per_px), `${r.meter(o.height, 1)} hoch`].filter(Boolean).join(" · "), () => geh(s, o))) : []),
-    ...(s ? s.obstacles.filter(o => D.hindernisse[o.kind] && !["building", "area"].includes(o.kind)).map(o => zeile(farbe(r.HIND[o.kind]), o.name || D.hindernisse[o.kind].name, [o.name && D.hindernisse[o.kind].name, `${r.meter(o.height, 1)} hoch`].filter(Boolean).join(" · "), () => geh(s, o))) : []),
+    ...(s ? s.obstacles.filter(o => D.hindernisse[o.kind] && !["building", "area"].includes(o.kind)).map((o, _, l) => zeile(farbe(r.HIND[o.kind]), o.name || `${D.hindernisse[o.kind].name} ${l.filter(x => x.kind === o.kind).indexOf(o) + 1}`, [o.name && D.hindernisse[o.kind].name, `${r.meter(o.height, 1)} hoch`].filter(Boolean).join(" · "), () => geh(s, o))) : []),
     ...(s ? s.devices.filter(d => d.type === "lamp").map(d => zeile(farbe(r.LICHT), d.name || "Leuchte", d.name && "Leuchte", () => geh(s, d))) : []),
   ].filter(Boolean);
 }
@@ -531,7 +544,7 @@ function finger(cv) {
     if (!t.los && m.abstand(p, t.start) < 8) return;
     t.los = true;
     const dx = (p[0] - t.start[0]) / S.k, dy = (p[1] - t.start[1]) / S.k, weg = l => l.map(([x, y]) => [x + dx, y + dy]);
-    if (t.art === "ansicht") { S.x = t.x + p[0] - t.start[0]; S.y = t.y + p[1] - t.start[1]; }
+    if (t.art === "ansicht") { S.ruck = null; S.x = t.x + p[0] - t.start[0]; S.y = t.y + p[1] - t.start[1]; }
     else if (t.art === "schieben") t.alt.points ? Object.assign(t.e, { points: weg(t.alt.points) }, t.e.holes && { holes: t.alt.holes.map(weg) }) : Object.assign(t.e, { x: t.alt.x + dx, y: t.alt.y + dy });
     else {
       const q = zuBild(p), l = structuredClone(t.alt.points);
@@ -557,6 +570,21 @@ function finger(cv) {
   // Ohne das kämen nach dem Tippen noch Mausklicks. Sie träfen die Angaben, die gerade unter dem Finger aufgegangen sind.
   cv.addEventListener("touchend", e => e.cancelable && e.preventDefault(), { passive: false });
   cv.onpointercancel = e => ende(e, false);
+  cv.onkeydown = e => {
+    if (!blatt()) return;
+    const pfeil = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], malt = S.werkzeug !== "zeiger";
+    if (pfeil && malt) {
+      const weit = e.shiftKey ? 1 : 12, [a, b] = S.ziel?.finger ?? [S.w / 2, S.h / 2];
+      const p = [Math.max(0, Math.min(S.w, a + pfeil[0] * weit)), Math.max(0, Math.min(S.h, b + pfeil[1] * weit))];
+      S.ziel = { finger: p, q: ziel(zuBild(p)) };
+    } else if (pfeil) { S.ruck = null; S.x -= pfeil[0] * 60; S.y -= pfeil[1] * 60; }
+    else if ((e.key === "Enter" || e.key === " ") && malt && S.ziel) setze(S.ziel.q);
+    else if (e.key === "+" || e.key === "-") { zoome(e.key === "+" ? 1.5 : 1 / 1.5, S.w / 2, S.h / 2); massstab(); }
+    else return;
+    if (S?.werkzeug === "zeiger") S.ziel = null;
+    e.preventDefault(); zeichne();
+  };
+  cv.onblur = () => { if (S && !S.finger.size) { S.ziel = null; zeichne(); } };
   cv.onwheel = e => { e.preventDefault(); zoome(Math.exp(-e.deltaY / 400), ...lage(e)); massstab(); zeichne(); };
 }
 if (!amGeraet) document.addEventListener("keydown", e => { if (e.key === "Escape" && S && !document.querySelector("dialog[open]") && $("#karte").hidden) zurueckImPlan(); });

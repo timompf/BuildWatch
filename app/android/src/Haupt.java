@@ -72,7 +72,7 @@ public final class Haupt extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
-        web.getSettings().setTextZoom(100);
+        schriftgroesse(getResources().getConfiguration());
         web.addJavascriptInterface(new Geraet(), "Geraet");
         web.setWebViewClient(new Seiten());
         web.setWebChromeClient(new Fenster());
@@ -95,6 +95,7 @@ public final class Haupt extends Activity {
     /** Hell und dunkel wechseln, ohne die Seite neu zu laden: Der offene Plan bleibt stehen. */
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        schriftgroesse(c);
         int grund = getColor(R.color.grund);
         web.setBackgroundColor(grund);
         ((FrameLayout) web.getParent()).setBackgroundColor(grund);
@@ -105,6 +106,9 @@ public final class Haupt extends Activity {
             getWindow().getInsetsController().setSystemBarsAppearance(getResources().getBoolean(R.bool.hell) ? hell : 0, hell);
         }
     }
+
+    /** Schriftgröße aus den Android-Einstellungen. Über 200 % passen die Leisten nicht mehr. */
+    private void schriftgroesse(Configuration c) { web.getSettings().setTextZoom(Math.round(100 * Math.min(c.fontScale, 2f))); }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
