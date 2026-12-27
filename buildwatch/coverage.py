@@ -38,6 +38,9 @@ class ZoneResult:
     share_any: float = 0.0
     area_seen: float = 0.0
     gap: object = EMPTY
+    rest: object = EMPTY  # Fläche der Zone ohne abgezogene Gebäude
+    cut_area: float = 0.0
+    cut: list[str] = field(default_factory=list)  # Namen der abgezogenen Gebäude
     devices: list[str] = field(default_factory=list)
 
 
@@ -277,14 +280,18 @@ def analyse_zones(sheet: Sheet, coverages: dict[str, Coverage | None], st: Setti
     out = []
     for z in sheet.zones:
         area = polygon(z.points, mpp) if mpp else EMPTY
-        if area.is_empty or area.area <= 0:
-            out.append(ZoneResult(z.id, ok=False, area=0.0))
+        whole, gone = area.area, [(name, part) for o, name, part in (floors.buildings_in(sheet, z) if z.cut else []) if o.id in z.cut]
+        if gone:
+            area = area.difference(unary_union([part for _, part in gone]))
+        cut = {"cut": [name for name, _ in gone], "cut_area": whole - area.area}
+        if area.is_empty or area.area <= 0.01 * bool(gone):
+            out.append(ZoneResult(z.id, ok=bool(gone), area=0.0, **cut))
             continue
         parts = {k: area.intersection(v.visible) for k, v in cams.items() if level[k] == z.floor}
         seen_by = [k for k, p in parts.items() if p.area > 0.01]
         seen = unary_union(list(parts.values())) if parts else EMPTY
         r = ZoneResult(z.id, ok=False, area=area.area, area_seen=seen.area, devices=seen_by,
-                       share_any=seen.area / area.area)
+                       share_any=seen.area / area.area, rest=area, **cut)
         if z.kind == "private":
             r.ok = z.masked or not seen_by
         else:

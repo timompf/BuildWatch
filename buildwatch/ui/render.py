@@ -12,8 +12,9 @@ from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 
 from shapely.geometry import Point
+from shapely.ops import unary_union
 
-from .. import catalog, coverage, optics
+from .. import catalog, coverage, floors, optics
 from ..model import Sheet, Settings
 from . import icons
 from .theme import CABLE_COLORS, MARK, OBSTACLE_COLORS, font
@@ -150,9 +151,11 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
 def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, full):
     """Alles, was auf einem Geschoss steht."""
     mpp = sheet.m_per_px
+    res = {r.id: r for r in zones or []}
     if opt.zones:
         for z in sheet.zones:
-            _zone(p, z, st, u, z.id in selection)
+            r = res.get(z.id)
+            _zone(p, z, st, u, z.id in selection, to_path(r.rest, mpp) if r and r.cut and mpp else None)
     if opt.coverage and mpp:
         seen = [d for d in sheet.devices if d.show_area and covs.get(d.id) and _shown(d, opt)]
         focus = any(d.id in selection for d in seen)  # die übrigen treten dann zurück
@@ -192,12 +195,21 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
         if opt.labels and d.name:
             plate(p, d.x, d.y + SYMBOL * 0.62 * u, d.name, u)
     if opt.zones and opt.labels and opt.zone_labels:
-        res = {r.id: r for r in zones or []}
         for z in sheet.zones:
             if len(z.points) < 3:
                 continue
-            x, y = _label_point(z.points)
             text, r = z.name or ("Privatbereich" if z.kind == "private" else "Zone"), res.get(z.id)
+            x, y = _label_point(z.points)
+            if z.cut or z.id in selection:
+                inside = floors.buildings_in(whole, z)
+                if r and r.cut and r.area:  # neben die Gebäude, soweit dort Platz ist
+                    free = r.rest.difference(unary_union([part for _, _, part in inside]))
+                    q = (r.rest if free.is_empty else free).representative_point()
+                    x, y = q.x / mpp, q.y / mpp
+                for o, name, part in inside:  # Namen wie in den Eigenschaften und im Ausdruck
+                    if o.id in z.cut or z.id in selection:
+                        q = part.representative_point()
+                        plate(p, q.x / mpp, q.y / mpp, name, u)
             if r and r.area and z.kind == "watch":
                 text += f"\n{r.share * 100:.0f} % gedeckt"
             elif r and r.area and not r.ok:
@@ -229,7 +241,8 @@ def _hatch(color: str, u: float) -> QBrush:
     return b
 
 
-def _zone(p, z, st, u, sel):
+def _zone(p, z, st, u, sel, rest=None):
+    """Zone zeichnen. rest: Pfad ohne abgezogene Gebäude, nur er wird gefüllt."""
     if z.kind == "private":
         p.setBrush(_hatch("#5A6670", u) if not z.masked else QColor(40, 48, 56, 150))
         p.setPen(_pen(MARK if sel else "#36424B", (2.6 if sel else 1.6) * u, Qt.PenStyle.DashLine))
@@ -238,7 +251,11 @@ def _zone(p, z, st, u, sel):
         c = QColor(lv[min(z.level, len(lv) - 1)].color)
         p.setPen(_pen(MARK if sel else c, (3 if sel else 2.2) * u))
         c.setAlpha(26)
-        p.setBrush(c)
+        if rest is not None:
+            p.fillPath(rest, c)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+        else:
+            p.setBrush(c)
     p.drawPolygon(polygon(z.points))
 
 

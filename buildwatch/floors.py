@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from shapely.geometry import Point
 from shapely.ops import nearest_points, unary_union
 
-from .model import Device, Obstacle, Sheet
+from .model import Device, Obstacle, Sheet, Zone
 
 WALL = 1.2  # m, so weit darf ein Symbol neben der Gebäudekante sitzen
 CEILING = 1000.0  # m, Außenwände reichen im Innenraum bis zur Decke
@@ -94,6 +94,30 @@ def settle(sc: Scene, sheet: Sheet, d: Device) -> tuple[Scene, Device]:
         q = nearest_points(best, here)[0]
         d = replace(d, x=q.x, y=q.y)
     return sc, d
+
+
+def buildings_in(sheet: Sheet, z: Zone) -> list[tuple[Obstacle, str, object]]:
+    """Gebäude in einer Überwachungszone: Hindernis, Name im Plan und gemeinsame Fläche in m².
+
+    Innenhöfe („Freie Fläche“ auf der Ebene der Gebäude) zählen nicht zur Grundfläche.
+    """
+    from .coverage import polygon
+    mpp, f = sheet.m_per_px, sheet.floor(z.floor)
+    if not mpp or z.kind != "watch" or (f and f.indoor):  # im Innenraum ist das Gebäude selbst der Raum
+        return []
+    zone, out, n = polygon(z.points, mpp), [], 0
+    for o in sheet.obstacles:
+        if o.kind != "building":
+            continue
+        n += 1
+        if o.floor not in ("", z.floor):
+            continue
+        shape = polygon(o.points, mpp, o.holes)
+        yards = [polygon(a.points, mpp) for a in sheet.obstacles if a.kind == "area" and a.floor == o.floor]
+        part = shape.difference(unary_union(yards)).intersection(zone)
+        if part.area > 0.05:
+            out.append((o, f"Gebäude {n}", part))
+    return out
 
 
 def in_building(sheet: Sheet, d: Device) -> bool:

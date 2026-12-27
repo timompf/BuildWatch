@@ -210,7 +210,7 @@ class Page:
                 if ly > bottom - 40:
                     break
                 self.text(QRectF(lx, ly, side, 11), z.name, 8.2, weight=QFont.Weight.DemiBold)
-                used = self.text(QRectF(lx, ly + 10, side, 40), zone_text(self.doc, z, r, sheet), 7.4, MUTED if r.ok else QColor("#B3261E"))
+                used = self.text(QRectF(lx, ly + 10, side, 60), zone_text(self.doc, z, r, sheet), 7.4, MUTED if r.ok else QColor("#B3261E"))
                 ly += 14 + used
 
 
