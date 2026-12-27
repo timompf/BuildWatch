@@ -46,6 +46,17 @@ test("Fläche, Lage und Beschriftung", () => {
   assert.ok(m.innen(m.beschriftung(l), l)); assert.ok(!m.innen([5, 5], l));
 });
 
+test("Bäume, Hindernisse und Leuchten", () => {
+  const b = m.neuesHindernis("tree", m.ring([50, 40], 10), "");
+  assert.ok(m.istBaum(b) && b.solid && b.closed); assert.ok(m.abstand(m.stamm(b), [50, 40]) < 1e-9 && Math.abs(m.krone(b) - 10) < 1e-9);
+  assert.ok(!m.istBaum({ ...b, points: b.points.map(([x, y], i) => i ? [x, y] : [x + 3, y]) }));
+  const w = m.neuesHindernis("wall", [[0, 0], [3, 4]], "", false);
+  assert.ok(!w.closed && !w.solid); assert.equal(m.laenge(w), 5); assert.equal(m.laenge({ points: [[0, 0], [3, 0], [3, 4]], closed: true }), 12);
+  const p = m.neuesProjekt("P", "", ""); p.sheets.push(m.neuerPlan({}));
+  p.sheets[0].devices.push({ id: "a", name: "L07" }, { id: "b", name: "LS9" });
+  assert.equal(m.neueLeuchte(p, 1, 2, "").name, "L08");
+});
+
 test("Karte: Umrechnung, Kachel und Umrisse mit Innenhof", () => {
   const [x, y] = geo.hin(53.08, 8.8), [lat, lon] = geo.her(x, y);
   assert.ok(Math.abs(lat - 53.08) < 1e-9 && Math.abs(lon - 8.8) < 1e-9);

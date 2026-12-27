@@ -195,6 +195,11 @@ def _tool(p: QPainter, name: str, c: QColor) -> None:
         L(3, 14, 21, 14)
     elif name == "building":
         p.drawPolygon(_poly((4, 11), (12, 4), (20, 11), (20, 20), (4, 20))), L(10, 20, 10, 14), L(14, 20, 14, 14), L(10, 14, 14, 14)
+    elif name == "object":
+        p.drawPolygon(_poly((12, 3), (20, 7.5), (20, 16.5), (12, 21), (4, 16.5), (4, 7.5)))
+        L(4, 7.5, 12, 12), L(20, 7.5, 12, 12), L(12, 12, 12, 21)
+    elif name == "tree":
+        p.drawEllipse(QPointF(12, 9), 6.5, 6.5), L(12, 9, 12, 21), L(12, 13, 15, 10.5), L(8, 21, 16, 21)
     elif name == "area":
         p.drawPolygon(_poly((3, 20), (3, 4), (21, 4), (21, 20)))
         p.drawPolygon(_poly((8, 15), (8, 9), (16, 9), (16, 15)))

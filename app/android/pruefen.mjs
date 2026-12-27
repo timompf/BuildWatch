@@ -89,12 +89,23 @@ const kamera = await bis("Kamera geöffnet", () => { const v = vorn(); return !v
 sag(`Kamera öffnet: ${kamera}`);
 for (let i = 0; i < 6 && !vorn().startsWith(APP); i++) { sh("input keyevent KEYCODE_BACK"); await warte(1500); }
 await bis("Zurück aus der Kamera", () => vorn().startsWith(APP));
-await tippe(".werkzeug button:nth-child(4)");
+await tippe(".werkzeug button:nth-child(3)");
 for (const [x, y] of [[.3, .4], [.7, .4], [.7, .6]]) await tippe(".flaeche canvas", x, y);
 await tippe(".zeichnen .haupt");
 await bis("Zone gezeichnet", () => js(`document.querySelector(".angaben h2")?.textContent === "Überwachungszone"`));
 bild("3-zone");
 sag("Notiz und Zone mit dem Finger gezeichnet");
+await tippe(".werkzeug button:nth-child(5)");
+await tippe(".arten button:nth-child(2)");
+await tippe(".flaeche canvas", .25, .7);
+await bis("Baum gesetzt", () => js(`document.querySelector(".angaben h2")?.textContent === "Baum"`));
+await tippe('[aria-label="Durchmesser der Krone in m: mehr"]');
+await bis("Krone geändert", () => js(`document.querySelector('[aria-label="Durchmesser der Krone in m"]').value === "5,50"`));
+await tippe(".werkzeug button:nth-child(6)");
+await tippe(".flaeche canvas", .7, .75);
+await bis("Leuchte gesetzt", () => js(`document.querySelector(".angaben h2")?.textContent === "L01"`));
+bild("3-baum-leuchte");
+sag("Baum und Leuchte gesetzt, Krone geändert");
 
 // Weitergeben
 await tippe('[aria-label="Weitergeben"]');

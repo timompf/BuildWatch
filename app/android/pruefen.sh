@@ -17,9 +17,10 @@ adb install -r BuildWatch-Vor-Ort.apk
 timeout 600 node app/android/pruefen.mjs
 python - <<'P'
 from pathlib import Path
-from buildwatch import store
+from buildwatch import store, trees
 p = store.load(next(Path("pruefung").glob("*.buildwatch")))
 s = p.sheets[0]
-assert [n.text for n in s.notes] == ["Vor Ort"] and s.zones and s.devices[0].name == "K01", p
-print("::notice::Weitergegebene Datei öffnet im Programm, Notiz, Zone und Kamera stimmen")
+assert [n.text for n in s.notes] == ["Vor Ort"] and s.zones and [d.name for d in s.devices] == ["K01", "L01"], p
+assert [o.kind for o in s.obstacles] == ["tree"] and abs(trees.radius(s.obstacles[0]) * s.m_per_px - 2.75) < 0.01, s.obstacles
+print("::notice::Weitergegebene Datei öffnet im Programm, Notiz, Zone, Baum, Leuchte und Kamera stimmen")
 P

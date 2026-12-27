@@ -13,7 +13,7 @@ from .model import Cable, Device, Note, Obstacle, Sheet, Zone, floors_of
 # Von oben nach unten: so wird gezeichnet, angeklickt und aufgelistet. Sichtbereiche liegen unter den Wänden.
 LAYERS = (("notes", "Notizen"), ("texts", "Texte"), ("video", "Kameras und Schilder"), ("net", "Netzwerk und Technik"),
           ("intrusion", "Einbruch"), ("fire", "Brand"), ("access", "Zutritt"), ("cables", "Kabel"),
-          ("walls", "Wände, Glas, Hecken"), ("private", "Privatbereiche"), ("zones", "Überwachungszonen"),
+          ("walls", "Wände und Hindernisse"), ("private", "Privatbereiche"), ("zones", "Überwachungszonen"),
           ("areas", "Freie Flächen"), ("buildings", "Gebäude"))
 NAMES = dict(LAYERS)
 _DEPTH = {k: -i for i, (k, _) in enumerate(LAYERS)}
