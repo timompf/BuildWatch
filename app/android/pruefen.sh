@@ -8,7 +8,7 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/c
 export ANDROID_AVD_HOME=$PWD/app/android/build/avd
 mkdir -p pruefung "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -f -n vorort -k "system-images;android-35;google_apis;x86_64" -d pixel_6 >/dev/null
-emulator -avd vorort -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >pruefung/emulator.txt 2>&1 &
+emulator -avd vorort -no-window -no-audio -no-snapshot -no-boot-anim -dns-server 8.8.8.8,1.1.1.1 -gpu swiftshader_indirect >pruefung/emulator.txt 2>&1 &
 trap 'tail -5 pruefung/emulator.txt; timeout 20 adb logcat -d >pruefung/logcat.txt || true; timeout 20 adb emu kill || true' EXIT
 sleep 5; kill -0 $! # Emulator läuft
 timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'

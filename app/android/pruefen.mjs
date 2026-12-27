@@ -59,7 +59,8 @@ sag(`App startet, ${w} × ${h} Punkte bei ${d}-facher Auflösung, Statusleiste $
 
 // Karten: erlaubter Dienst ja, fremder nein
 const netz = u => js(`fetch("netz?u=" + encodeURIComponent(${JSON.stringify(u)})).then(async r => [r.status, (await r.blob()).size])`);
-const [k1, k2] = [await netz("https://tile.openstreetmap.org/17/68742/42503.png"), await netz("https://example.com/")];
+const k1 = await bis("Netz im Emulator", async () => { const k = await netz("https://tile.openstreetmap.org/17/68742/42503.png"); if (k[0] !== 200) throw new Error(`Status ${k[0]}`); return k; }, 90000);
+const k2 = await netz("https://example.com/");
 if (k2[0] !== 403) { console.log(`::error::Fremder Dienst nicht gesperrt: ${k2}`); process.exit(1); }
 sag(`Kartenkachel: Status ${k1[0]}, ${k1[1]} Bytes. Fremder Dienst gesperrt`);
 
