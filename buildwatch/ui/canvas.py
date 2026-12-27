@@ -508,6 +508,12 @@ class Canvas(QWidget):
     # --- Zeichnen ---
     def paintEvent(self, _):
         p = QPainter(self)
+        try:
+            self._paint(p)
+        finally:  # ein offener QPainter reißt nach einem Fehler das ganze Programm mit
+            p.end()
+
+    def _paint(self, p):
         p.fillRect(self.rect(), QColor(self.theme["desk"]))
         s = self.doc.sheet
         if not s:
