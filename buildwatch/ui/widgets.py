@@ -530,6 +530,7 @@ class Form(QFormLayout):
         w = QPlainTextEdit()
         fixed_scroll(w)
         w.setFixedHeight(72)
+        w.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)  # sonst zieht das Feld seine Zeile auseinander
         w.setTabChangesFocus(True)
         self._bind(w, attr, w.setPlainText, title, None, "")
         w.textChanged.connect(lambda: self._set(attr, w.toPlainText(), None))

@@ -139,12 +139,17 @@ def notes_fold(i):
     note_output(i, box)
     lst = label("", wrap=True)
     lst.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+    part = QWidget()
+    part.setObjectName("side")
+    lay = QVBoxLayout(part)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.addWidget(lst)
     area = QScrollArea()  # feste Höhe, mehr Notizen rollen
     area.setWidgetResizable(True)
     area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     fixed_scroll(area)
     area.setFixedHeight(6 * 20)
-    area.setWidget(lst)
+    area.setWidget(part)
     box.addWidget(area)
 
     def show():

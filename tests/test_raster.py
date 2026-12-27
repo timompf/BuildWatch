@@ -250,7 +250,7 @@ def test_buildings_in_zone_keep_layout(cam):
 
 
 def test_notes_keep_layout(cam):
-    from PySide6.QtWidgets import QCheckBox
+    from PySide6.QtWidgets import QCheckBox, QScrollArea
 
     from buildwatch.model import Note
     win, d = cam
@@ -270,8 +270,9 @@ def test_notes_keep_layout(cam):
     fold = next(f for f in win.inspector.findChildren(Fold) if f.title == "Notizen")
     fold.head.setChecked(True)
     before = places(win.inspector.widget())
-    inner = next(k for k, v in before.items() if v[0] == "QLabel" and k in map(id, fold.findChildren(QWidget)) and v[5] >= 100)
+    area = fold.findChild(QScrollArea).widget()  # dessen Inhalt darf wachsen, er rollt
+    inner = {id(area), *map(id, area.findChildren(QWidget))}
     win.doc.sheet.notes += [Note(text=f"Notiz {i} " * 12, x=i, y=i, numbered=True) for i in range(12)]
     win.doc.touch()
     after = places(win.inspector.widget())
-    assert not moved({k: v for k, v in before.items() if k != inner}, {k: v for k, v in after.items() if k != inner})
+    assert not moved({k: v for k, v in before.items() if k not in inner}, {k: v for k, v in after.items() if k not in inner})
