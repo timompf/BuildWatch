@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ältere Android-Fassungen kennen neuere Wurzelzertifikate nicht, die Landesdienste nutzen (etwa Telekom Security 2023).
+     wurzeln.pem: Auswahl aus der Liste von Mozilla, unverändert (Debian-Paket ca-certificates) -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors><certificates src="system" /><certificates src="@raw/wurzeln" /></trust-anchors>
+  </base-config>
+</network-security-config>

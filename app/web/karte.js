@@ -84,7 +84,7 @@ export function karte(anschrift) {
       alsKarte.classList.toggle("an", !quelle.wms); alsLuft.classList.toggle("an", quelle.wms);
       alsKarte.ariaPressed = String(!quelle.wms); alsLuft.ariaPressed = String(quelle.wms);
     }
-    const sag = (t, fest = true) => { info.textContent = t; if (fest) { info.dataset.fest = 1; setTimeout(() => { delete info.dataset.fest; malen(); }, 5000); } };
+    const sag = (t, fest = true) => { info.textContent = t; if (fest) { info.dataset.fest = 1; setTimeout(() => { delete info.dataset.fest; malen(); }, Math.max(5000, t.length * 90)); } };
 
     const wartet = new Set();
     let pause = 0;

@@ -79,6 +79,7 @@ if (ohne.length > 8 || ohne.some(t => t.includes("falsches"))) { console.log(`::
 console.log(ohne.length ? `::warning::Luftbild nicht abrufbar: ${ohne.join(", ")}` : "::notice::Luftbild aller 16 Bundesländer abrufbar");
 
 // Standort: Erlaubnis wie ein Mensch geben, Lage kommt vom Emulator (Hannover, Neues Rathaus)
+sh("cmd location set-location-enabled true");
 adb("emu", "geo", "fix", "9.7372", "52.3673");
 await tippe("footer .haupt");
 await js(`document.querySelector("dialog input").value = "Standortprobe"`);
@@ -87,6 +88,7 @@ await bis("Neues Projekt", () => js(`!!document.querySelector(".anfang .wahl")`)
 await js(`[...document.querySelectorAll(".anfang .wahl")].find(b => b.textContent.startsWith("Karte")).click()`);
 await warte(1500);
 await tippe(".orten");
+console.log("Nach dem Antippen: " + await js(`document.querySelector("#karte footer p").textContent + " · Ortung an: " + Geraet.ortungAn()`));
 await bis("Frage nach dem Standort", () => /permissioncontroller/.test(vorn()), 20000);
 bild("2-standort-frage");
 sh("uiautomator dump /sdcard/u.xml");
