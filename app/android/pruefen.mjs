@@ -71,6 +71,7 @@ const k2 = await netz("https://example.com/");
 if (k2[0] !== 403) { console.log(`::error::Fremder Dienst nicht gesperrt: ${k2}`); process.exit(1); }
 sag(`Kartenkachel: Status ${k1[0]}, ${k1[1]} Bytes. Fremder Dienst gesperrt`);
 
+await js(`globalThis.spur = []; for (const t of ["pointerdown", "pointerup", "pointercancel", "mousedown", "click", "focusin", "focusout", "blur", "resize"]) addEventListener(t, e => spur.push(t + ":" + (e.target.tagName ?? "Fenster")), true)`);
 // Luftbild je Bundesland: So wie das Gerät es holt, mit dessen Zertifikaten. Fremde Ausfälle nur melden
 const orte = { BW: [48.778, 9.18], BY: [48.139, 11.566], BE: [52.517, 13.389], BB: [52.397, 13.058], HB: [53.079, 8.801], HH: [53.55, 9.993], HE: [50.082, 8.243], MV: [53.628, 11.414],
   NI: [52.373, 9.738], NW: [51.226, 6.776], RP: [49.999, 8.273], SL: [49.234, 6.996], SN: [51.051, 13.737], ST: [52.125, 11.632], SH: [54.323, 10.139], TH: [50.978, 11.029] };
@@ -93,9 +94,11 @@ await js(`document.querySelector("dialog input").value = "Standortprobe"`);
 await tippe("dialog .haupt");
 await bis("Neues Projekt", () => js(`!!document.querySelector(".anfang .wahl")`));
 await js(`[...document.querySelectorAll(".anfang .wahl")].find(b => b.textContent.startsWith("Karte")).click()`);
+const tastatur = () => /mInputShown=true/.test(sh("dumpsys input_method"));
 await warte(1500);
+await bis("Tastatur zu", async () => !tastatur() && await js("innerHeight") >= h);
 await tippe(".orten");
-console.log("Nach dem Antippen: " + await js(`document.querySelector("#karte footer p").textContent + " · Ortung an: " + Geraet.ortungAn()`));
+console.log("Nach dem Antippen: " + await js(`document.querySelector("#karte footer p").textContent + " · Ortung an: " + Geraet.ortungAn() + " · " + spur.slice(-12).join(" ")`));
 await bis("Frage nach dem Standort", () => /permissioncontroller/.test(vorn()), 20000);
 bild("2-standort-frage");
 sh("uiautomator dump /sdcard/u.xml");
@@ -119,7 +122,6 @@ await bis("Projekt geöffnet", () => js(`document.querySelector(".titel strong")
 sag("Projektdatei aus einer anderen App geöffnet");
 
 // Notiz und Zone mit dem Finger
-await js(`globalThis.spur = []; for (const t of ["pointerdown", "pointerup", "pointercancel", "mousedown", "click", "focusin", "focusout", "blur", "resize"]) addEventListener(t, e => spur.push(t + ":" + (e.target.tagName ?? "Fenster")), true)`);
 await tippe(".werkzeug button:nth-child(2)");
 await tippe(".flaeche canvas", .5, .4);
 await bis("Notizfeld", () => js(`document.activeElement?.tagName === "TEXTAREA"`));
