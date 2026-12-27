@@ -17,6 +17,8 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 ### Android
 
+**[BuildWatch-Vor-Ort.apk herunterladen](https://github.com/timompf/BuildWatch/raw/main/app/BuildWatch-Vor-Ort.apk)** (Android 10 und neuer), auf dem Gerät öffnen und die Installation aus unbekannter Quelle erlauben.
+
 **BuildWatch Vor Ort** zeichnet beim Kunden Notizen, Gebäude und Zonen in dieselben Projektdateien: [app/README.md](app/README.md).
 
 ## Ablauf

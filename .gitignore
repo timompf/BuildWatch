@@ -14,4 +14,4 @@ pruef-qt/
 pruefung/
 pruef-font/
 app/android/build/
-*.apk
+/*.apk
