@@ -148,3 +148,11 @@ def test_search_by_angle_and_zone():
     far = products.search("", zones={250: 40})
     assert 0 < len(far) < n and all(products.reach(p, 250) >= 40 for p in far)
     assert {p.name for p in products.search("", angle=(60, 0), zones={250: 40})} < {p.name for p in far}
+
+
+def test_lines_and_series():
+    s = products.search
+    assert all(p.line in products.LINES and p.model.startswith(p.series) and p.series[1:].isdigit() for p in products.all_products())
+    assert s("P-Serie") == s("p serie") == s("P-Linie") == [p for p in products.all_products() if p.line == "P"]
+    assert s("P32-Serie") == s("p32 serie") == [p for p in products.all_products() if p.series == "P32"]
+    assert {p.line for p in s("günstig")} == {"M"}

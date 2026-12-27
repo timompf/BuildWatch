@@ -12,6 +12,7 @@
   <launchable type="desktop-id">io.github.timompf.BuildWatch.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.0" date="2026-12-27"><description><p>Axis-Katalog: Filter nach Produktlinie und Serie, Sortieren nach Merkmalen, neue Filterauswahl mit Trefferzahlen.</p></description></release>
     <release version="0.6.0" date="2026-12-27"><description><p>Mehrere Geschosse auf einem Plan: Innenraum, Etagen, Balkon und Dach mit eigenen Geräten, Wänden und Zonen. Freie Flächen wie Innenhöfe im Gebäude.</p></description></release>
     <release version="0.5.0" date="2026-12-27"><description><p>Katalogfilter bleiben gespeichert. Neue Filter für Öffnungswinkel und Reichweite je Zone, dazu eine Hilfe zu den Zonen.</p></description></release>
     <release version="0.4.1" date="2026-12-27"><description><p>Die Karte mit Adresssuche öffnet sich wieder: Im Paket fehlte eine Bibliothek.</p></description></release>

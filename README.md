@@ -54,4 +54,6 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Auswahl, Liste, Auswertung.
 - Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.
 - Schlagwörter der Katalogsuche: `products.keywords`. Filter nach Winkel und Zonen: `products.aim`. Gemerkt werden Filter je Ort in den Einstellungen unter `katalog/`.
+- Filterauswahl und Sortierung: `buildwatch/ui/catalogview.py`. Drei Seiten (Modell, Bild und Reichweite, Ausstattung), gesetzte Filter stehen als Schilder über der Liste. Sortierungen stehen in `SORTS`. Die Kurzbeschreibung beginnt immer mit der Bauform (`facts`).
+- Produktlinien M, P, Q, V: `products.LINES`, nach dem „Product naming structure guide“ von Axis. Axis veröffentlicht keine aktuellen Preiskategorien, BuildWatch leitet deshalb keine ab.
 - Erklärungen der Zonen stehen bei den Stufen in `buildwatch/catalog.py`.

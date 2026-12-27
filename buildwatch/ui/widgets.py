@@ -1,7 +1,7 @@
 """Kleine Bausteine für Formulare."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit,
                                QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
@@ -76,6 +76,118 @@ class Fold(QWidget):
 
     def refresh(self):
         self.info.setText(self.hint() if self.hint and not self.head.isChecked() else "")
+
+
+class Option(QPushButton):
+    """Auswahl zum An- und Ausschalten, mit der Zahl der Treffer dahinter. Mit `note` über die ganze Breite."""
+
+    def __init__(self, title: str, note: str = ""):
+        super().__init__(title)
+        self.title, self.note, self.n = title, note, None
+        self.setCheckable(True)
+        self.setAutoDefault(False)
+        self.setProperty("option", True)
+        self.setAccessibleName(f"{title} {note}".strip())
+
+    def set_count(self, n: int):
+        self.n = n
+        self.setAccessibleDescription("1 Modell" if n == 1 else f"{n} Modelle")
+        self.update()
+
+    def sizeHint(self):
+        fm = self.fontMetrics()
+        w = fm.horizontalAdvance(self.title) + 14 + fm.horizontalAdvance("000") + 14
+        return QSize(w + (fm.horizontalAdvance(self.note) + 18 if self.note else 0), 34 if self.note else 28)
+
+    minimumSizeHint = sizeHint
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal, on = self.palette(), self.isChecked()
+        C, group = QPalette.ColorRole, QPalette.ColorGroup.Normal if self.isEnabled() else QPalette.ColorGroup.Disabled
+        accent, text = pal.color(C.Highlight), pal.color(group, C.WindowText)
+        muted = pal.color(C.PlaceholderText) if self.isEnabled() else text
+        fill = QColor(accent)
+        fill.setAlpha(34 if on else 14 if self.underMouse() and self.isEnabled() else 0)
+        edge = QColor(accent) if on or self.hasFocus() else QColor(muted)
+        if not on and not self.hasFocus():
+            edge.setAlpha(90 if self.isEnabled() else 45)
+        p.setBrush(fill)
+        p.setPen(QPen(edge, 1.4 if on else 1))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.7, 0.7, -0.7, -0.7), 5, 5)
+        f = self.font()
+        f.setWeight(f.Weight.DemiBold if on or self.note else f.Weight.Medium)
+        p.setFont(f)
+        r = self.rect().adjusted(10, 0, -10, 0)
+        mid = Qt.AlignmentFlag.AlignVCenter
+        p.setPen(accent if on else text)
+        p.drawText(r, mid | Qt.AlignmentFlag.AlignLeft, self.title)
+        p.setFont(self.font())
+        if self.note:
+            p.setPen(text)
+            p.drawText(r.adjusted(24, 0, 0, 0), mid | Qt.AlignmentFlag.AlignLeft, self.note)
+        if self.n is not None:
+            p.setPen(muted)
+            p.drawText(r, mid | Qt.AlignmentFlag.AlignRight, str(self.n))
+
+
+class Flow(QWidget):
+    """Reiht Bausteine nebeneinander und bricht um."""
+    GAP = 6
+
+    def __init__(self):
+        super().__init__()
+        self.items: list[QWidget] = []
+        sp = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        sp.setHeightForWidth(True)
+        self.setSizePolicy(sp)
+
+    def add(self, w: QWidget):
+        w.setParent(self)
+        self.items.append(w)
+        w.show()
+        self._changed()
+
+    def clear(self):
+        for w in self.items:
+            w.hide()
+            w.deleteLater()
+        self.items = []
+        self._changed()
+
+    def _changed(self):
+        self._place(self.width())
+        self.updateGeometry()
+
+    def _place(self, width: int, apply: bool = True) -> int:
+        x = y = row = 0
+        for w in self.items:
+            w.ensurePolished()
+            s = w.sizeHint()
+            if x and x + s.width() > width:
+                x, y, row = 0, y + row + self.GAP, 0
+            if apply:
+                w.setGeometry(QRect(QPoint(x, y), QSize(min(s.width(), max(width, 1)), s.height())))
+            x += s.width() + self.GAP
+            row = max(row, s.height())
+        return y + row
+
+    def resizeEvent(self, e):
+        self._place(self.width())
+        self.updateGeometry()
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self._place(width, False)
+
+    def sizeHint(self):
+        return QSize(120, self._place(max(self.width(), 120), False))
+
+    def minimumSizeHint(self):
+        return QSize(60, self._place(max(self.width(), 60), False))
 
 
 class Levels(QWidget):

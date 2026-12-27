@@ -17,6 +17,12 @@ FORMS = {"dome": "Dome", "bullet": "Bullet", "box": "Box", "ptz": "PTZ", "fishey
          "pano": "180° Panorama", "multi": "Mehrfachsensor", "modular": "Modular"}
 _TYPE = {"dome": "cam_dome", "bullet": "cam_bullet", "box": "cam_bullet", "ptz": "cam_ptz", "fisheye": "cam_fisheye",
          "pano": "cam_pano", "multi": "cam_multi", "modular": "cam_bullet"}
+# Produktlinien, wie Axis sie im „Product naming structure guide“ beschreibt:
+# https://www.axis.com/dam/public/permalink/203732/product-naming-structure--guide-en-US_203732.pdf
+LINES = {"M": ("Günstig und einfach", "Affordable, intuitive video products"),
+         "P": ("Vielseitig und fortschrittlich", "Versatile and advanced video products"),
+         "Q": ("Höchste Ansprüche, kritische Anlagen", "Most advanced video products for mission-critical systems"),
+         "V": ("Live-Übertragung für Profis", "Live-streaming cameras for professional use")}
 # Höchste Leistung am Gerät je PoE-Klasse nach IEEE 802.3
 POE_W = {0: 0.0, 1: 3.84, 2: 6.49, 3: 12.95, 4: 25.5, 5: 40.0, 6: 51.0, 7: 62.0, 8: 71.3}
 
@@ -55,6 +61,16 @@ class Product:
     @property
     def name(self) -> str:
         return f"{self.maker} {self.model}" + (f" {self.variant}" if self.variant else "")
+
+    @property
+    def line(self) -> str:
+        """Produktlinie, der erste Buchstabe des Modells."""
+        return self.model[0]
+
+    @property
+    def series(self) -> str:
+        """Serie nach Axis: Linie und zwei Ziffern, etwa P32."""
+        return self.model[:3]
 
     @property
     def type_key(self) -> str:
@@ -144,7 +160,7 @@ def keywords(p: Product) -> frozenset[str]:
     """Schlagwörter aus den technischen Daten, nach denen neben dem Namen gesucht werden kann."""
     w, h = p.res
     wide, tele = p.hfov
-    k = _WORDS[p.form] + f" {p.megapixels}mp {w}x{h} poe poe{p.poe_class} klasse{p.poe_class}"
+    k = _WORDS[p.form] + f" {p.line}serie {p.line}linie {p.series}serie" + (" guenstig" if p.line == "M" else "") + f" {p.megapixels}mp {w}x{h} poe poe{p.poe_class} klasse{p.poe_class}"
     if (w, h) == (3840, 2160):
         k += " 4k uhd ultrahd 2160p"
     if (w, h) == (1920, 1080):
@@ -225,6 +241,7 @@ def search(text: str, min_mp: int = 0, min_ir: float = 0, max_poe: int = 0, angl
            zones: dict[float, float] | None = None) -> list[Product]:
     """Alle Wörter müssen passen: als Teil von Modell und Bauform oder als Anfang eines Schlagworts."""
     text = re.sub(r"\b(\d+)\s+(mp|megapixel|mpx?|fach|sensoren)\b", r"\1\2", _norm(text))
+    text = re.sub(r"\b([mpqv]\d*)\s+(serie|linie)\b", r"\1\2", text)
     text = re.sub(r"(\d)(megapixel|mpx)\b", r"\1mp", text)
     text = re.sub(r"(\d)\s*x\s*(\d)", r"\1x\2", text)
     text = re.sub(r"\b(ohne|klasse|poe|ik|ip)\s+(ir|mikrofon|\d+k?)\b", r"\1\2", text)

@@ -393,7 +393,7 @@ def test_catalog_filters(win):
     assert not view.none.isHidden() and view.list.isHidden()
     view.clear()
     assert win.devices.search.text() == "" and view.list.count() == 141 and not view.chips["4k"].isChecked()
-    view.form.setCurrentIndex(view.form.findData("ptz"))
+    view.forms["ptz"].setChecked(True)
     assert {view.list.item(i).data(Qt.ItemDataRole.UserRole).form for i in range(view.list.count())} == {"ptz"}
     win.devices.search.setText("Rauchmelder")
     assert win.devices.tabs.currentWidget() is win.devices.palette
@@ -440,15 +440,15 @@ def test_more_catalog_filters(win):
     models = lambda: {view.list.item(i).data(Qt.ItemDataRole.UserRole).model for i in range(view.list.count())}
     view.chips["ptrz"].setChecked(True)
     assert "Q3628-VE" in models() and view.list.count() == 9
-    assert not view.chips["ptz"].isEnabled() and view.chips["außen"].isEnabled()  # sonst wäre die Liste leer
+    assert not view.forms["ptz"].isEnabled() and view.chips["außen"].isEnabled()  # sonst wäre die Liste leer
     view.chips["motorzoom"].setChecked(True)
     view.limits["min_mp"].setCurrentIndex(view.limits["min_mp"].findData(8))
-    assert view.more_btn.text() == "Weitere Filter (2)"
+    assert view.more_btn.text() == "Filter (3)"
     assert models() == {"Q3628-VE", "P3408-VE", "P3748-PLVE"}
     view.chips["ohnemikrofon"].setChecked(True)
     assert view.chips["mikrofon"].isEnabled() is False and "P3408-VE" not in models()
     view.clear()
-    assert view.list.count() == 141 and view.more_btn.text() == "Weitere Filter"
+    assert view.list.count() == 141 and view.more_btn.text() == "Filter"
     assert all(b.isEnabled() for b in view.chips.values())
 
 
@@ -458,7 +458,9 @@ def test_filters_are_remembered_per_place(win, qtbot):
     qtbot.addWidget(a)
     a.view.chips["außen"].setChecked(True)
     a.view.limits["min_mp"].setCurrentIndex(2)
-    a.view.form.setCurrentIndex(a.view.form.findData("dome"))
+    a.view.forms["dome"].setChecked(True)
+    a.view.sort.setCurrentIndex(a.view.sort.findData("ir"))
+    a.view.flip.setChecked(True)
     a.view.angle[0].setValue(90)
     a.view.zones[500].setValue(5)
     a.search.setText("P32")  # Suchtext ist kein Filter
@@ -466,20 +468,22 @@ def test_filters_are_remembered_per_place(win, qtbot):
     b = ProductDialog(win, "", "iec")
     qtbot.addWidget(b)
     v = b.view
-    assert v.chips["außen"].isChecked() and v.limits["min_mp"].currentData() == 5 and v.form.currentData() == "dome"
+    assert v.chips["außen"].isChecked() and v.limits["min_mp"].currentData() == 5 and v.forms["dome"].isChecked()
+    assert v.sort.currentData() == "ir" and v.flip.isChecked()
     assert v.angle[0].value() == 90 and v.zones[500].value() == 5 and b.search.text() == ""
-    assert v.more_btn.text() == "Weitere Filter (3)" and not v.clear_btn.isHidden()
+    assert v.more_btn.text() == "Filter (5)" and not v.clear_btn.isHidden()
     side = DevicePanel([])
     qtbot.addWidget(side)
     assert side.catalog.list.count() == 141  # linke Liste hat eigene Filter
     v.clear()
-    c = CatalogView(6, "modellwechsel")
+    c = CatalogView("modellwechsel")
     qtbot.addWidget(c)
     assert c.list.count() == 141
     for junk in ("{", "[1]", '{"chips": 3}', '{"chips": ["gibtsnicht"], "limits": {"min_mp": 7}, "reach": {"a": 1}}', '{"angle": [null]}',
-                 '{"chips": ["außen", "innen"], "form": "alt"}'):
+                 '{"chips": ["außen", "innen"], "form": "alt"}',
+                 '{"lines": ["X"], "series": "P99", "forms": [3], "sort": "alt", "flip": 1}'):
         QSettings().setValue("katalog/modellwechsel", junk)
-        c = CatalogView(6, "modellwechsel")
+        c = CatalogView("modellwechsel")
         qtbot.addWidget(c)
         assert c.list.count() == 141, junk
 
@@ -502,7 +506,7 @@ def test_zone_filter_sets_lens_and_follows_norm(win, qtbot):
     view = win.devices.catalog
     view.zones[500].setValue(6)
     row = next(i for i in range(view.list.count()) if view.list.item(i).data(Qt.ItemDataRole.UserRole).name == "Axis Q1728-LE 13 mm")
-    assert view.list.item(row).data(Qt.ItemDataRole.UserRole + 1).startswith("Ermessen bis 8 m")
+    assert view.list.item(row).data(Qt.ItemDataRole.UserRole + 1) == "Ermessen bis 8 m"
     view.picked.emit(view.list.item(row).data(Qt.ItemDataRole.UserRole))
     click(qtbot, win, 300, 300)
     d = win.doc.sheet.devices[0]
@@ -622,3 +626,76 @@ def test_floors_in_pdf_and_lists(win, tmp_path):
     assert "alle Geschosse" in text[0] and "2 ×" in text[0]
     assert "EG, Außen" in text[1] and "1 ×" in text[1] and "EG, Innenraum EG" in text[2]
     assert "EG, Innenraum EG" in report.csv_text(win.doc) and s.views() == [None, "", f.id]
+
+
+def listed(view):
+    return [view.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(view.list.count())]
+
+
+def test_product_lines_series_and_counts(win):
+    view = win.devices.catalog
+    total = {k: b.n for k, b in view.lines.items()}
+    assert sum(total.values()) == 141 and all(total.values())
+    view.lines["P"].setChecked(True)
+    assert {p.line for p in listed(view)} == {"P"} and view.list.count() == total["P"] and view.lines["M"].n == total["M"]
+    view.lines["Q"].setChecked(True)
+    assert view.list.count() == total["P"] + total["Q"]  # mehrere Linien ergänzen sich
+    assert view.series.findData("P32") > 0 > view.series.findData("M10")
+    view.series.setCurrentIndex(view.series.findData("P32"))
+    assert {p.series for p in listed(view)} == {"P32"}
+    view.lines["P"].setChecked(False)  # die Serie gehört nicht mehr dazu
+    assert not view.series.currentData() and view.list.count() == total["Q"]
+    view.clear()
+    view.forms["dome"].setChecked(True)
+    n = view.forms["bullet"].n
+    view.forms["bullet"].setChecked(True)
+    assert sum(p.form == "bullet" for p in listed(view)) == n and {p.form for p in listed(view)} == {"dome", "bullet"}
+
+
+def test_active_filters_show_as_tags(win):
+    from PySide6.QtWidgets import QPushButton
+    view = win.devices.catalog
+    assert view.tags.isHidden() and view.clear_btn.isHidden()
+    view.lines["M"].setChecked(True)
+    view.chips["außen"].setChecked(True)
+    view.angle[0].setValue(90)
+    view.zones[500].setValue(4)
+    tags = [w for w in view.tags.items if isinstance(w, QPushButton)]
+    assert [b.text() for b in tags] == ["M-Linie  ×", "Außen  ×", "ab 90°  ×", "Ermessen 4 m  ×"]
+    assert view.tabs.tabText(0) == "Modell (2)" and view.tabs.tabText(1) == "Bild und Reichweite (2)"
+    n = view.list.count()
+    tags[2].click()
+    assert view.angle[0].value() == 0 and view.list.count() >= n and len(view.tags.items) == 3
+    view.tags.items[0].click()
+    assert not view.lines["M"].isChecked()
+
+
+def test_sort_catalog(win):
+    from buildwatch.ui.catalogview import SORTS, facts
+    view = win.devices.catalog
+    start = listed(view)
+    for key, _, value, down, _ in SORTS:
+        view.sort.setCurrentIndex(view.sort.findData(key))
+        got = listed(view)
+        assert sorted(p.name for p in got) == sorted(p.name for p in start)
+        if value:
+            v = [value(p) for p in got]
+            known = [x for x in v if x is not None]
+            assert v[:len(known)] == known == sorted(known, reverse=down), key
+            view.flip.setChecked(True)
+            v = [value(p) for p in listed(view)]
+            assert v[:len(known)] == sorted(known, reverse=not down), key
+    view.sort.setCurrentIndex(0)
+    assert listed(view) == start and not view.flip.isChecked()
+    names = {"dome": "Dome", "bullet": "Bullet", "box": "Box", "ptz": "PTZ", "fisheye": "Fisheye", "pano": "Panorama",
+             "multi": "Mehrfachsensor", "modular": "Modular"}
+    assert all(facts(p, long, "IK10").split(", ")[0].endswith(names[p.form]) for p in start for long in (False, True))
+
+
+def test_filters_of_older_versions_still_apply(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    for old in ('{"form": "ptz", "chips": ["außen"]}', '{"form": "", "chips": ["ptz", "außen"]}'):
+        QSettings().setValue("katalog/alt", old)
+        v = CatalogView("alt")
+        qtbot.addWidget(v)
+        assert {p.form for p in listed(v)} == {"ptz"} and v.chips["außen"].isChecked()

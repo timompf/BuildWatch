@@ -141,6 +141,11 @@ QPushButton[chip="true"] { padding: 3px 6px; font-size: 9.5pt; border-radius: 12
 QPushButton[chip="true"]:checked { background: %(soft)s; color: %(accent)s; border-color: %(accent)s; font-weight: 600; }
 QPushButton[chip="true"]:disabled { color: %(disabled)s; border-color: %(line)s; }
 QPushButton[chip="true"][active="true"] { background: %(soft)s; color: %(accent)s; border-color: %(accent)s; font-weight: 600; }
+QPushButton[filter="true"] { padding: 5px 14px; }
+QPushButton[filter="true"][active="true"] { background: %(soft)s; color: %(accent)s; border-color: %(accent)s; font-weight: 600; }
+QPushButton[tag="true"] { background: %(soft)s; color: %(accent)s; border: 1px solid transparent; padding: 2px 8px; font-size: 9.5pt; }
+QPushButton[tag="true"]:hover { border-color: %(accent)s; } QPushButton[tag="true"]:focus { border-color: %(accent)s; }
+QToolButton[flip="true"] { min-width: 18px; padding: 5px 6px; } QToolButton[flip="true"]:checked { background: transparent; color: %(text)s; }
 QPushButton[link="true"] { background: transparent; border: 1px solid transparent; color: %(accent)s; padding: 3px 4px; }
 QPushButton[link="true"]:hover { text-decoration: underline; } QPushButton[link="true"]:focus { border-color: %(accent)s; }
 
