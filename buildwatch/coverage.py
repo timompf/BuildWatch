@@ -53,6 +53,11 @@ class Coverage:
     below: dict = field(default_factory=dict)  # Geschoss-ID: Sichtbereich auf einem tieferen Geschoss
     _without: dict = field(default_factory=dict, repr=False, compare=False)
 
+    @property
+    def far(self) -> float:
+        """Reichweite für Listen. Sieht die Kamera auf ihrem Geschoss nichts, zählt das tiefste darunter."""
+        return next(iter(self.below.values())).reach if self.below and self.visible.is_empty else self.reach
+
     def without(self, gone: tuple[int, ...]):
         """Fläche und Schwenkbereich ohne die Stufen `gone`, für die Zeichnung. Zur niedrigsten Stufe zählt auch, was darunter liegt."""
         if not gone or not self.bands:

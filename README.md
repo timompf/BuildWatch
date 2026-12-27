@@ -61,6 +61,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
   - Knöpfe stehen in gleich breiten Spalten (`cells`, `Raster`), Reiter mit Zahlen in `Tabs`. Nichts bricht um.
   - Was gerade nicht gilt, wird gesperrt statt ausgeblendet. Muss es verschwinden, hält `keep_space` den Platz frei.
   - Rollbalken über `fixed_scroll`. Zustände ändern Farbe und Fläche, nie Schriftstärke oder Rand.
+- Höhen: Unter jedem Höhenfeld steht der Bezug (`Inspector._height_hint`), in Dokumenten schreibt ihn `floors.height_text`. Neue Höhenfelder bitte auch.
 - Farben, Abstände (4, 8, 12, 16) und Rundungen (5, Karten 8) stehen nur in `buildwatch/ui/theme.py`.
 - Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Auswahl, Liste, Auswertung.
 - Menüs mit Haken sind ein `CheckMenu`: Sie bleiben beim An- und Abwählen offen.

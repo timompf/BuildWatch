@@ -1,7 +1,7 @@
 """Inhalte, die sich aus der Planung ergeben. Niemand trägt sie im Dokument noch einmal ein."""
 from __future__ import annotations
 
-from .. import calc, catalog, hardware, notes, products, signs
+from .. import calc, catalog, floors, hardware, notes, products, signs
 from ..calc import _num, days_text
 from ..model import Device
 from .engine import BOX, Card, Context, Heading, Images, Pairs, Plan, Table, Text
@@ -85,9 +85,10 @@ def _goal(book, d) -> tuple[str, str]:
 
 def _tasks(book, ctx):
     rows = []
+    plan = {d.id: s for s in book.p.sheets for d in s.devices}
     for d in cameras(book):
         name, soll = _goal(book, d)
-        got = f"{calc.density_at(d, d.goal_dist, book.p.settings.target_h):.0f} px/m" if d.goal_dist else ""
+        got = f"{calc.density_at(plan[d.id], d, d.goal_dist, book.p.settings.target_h):.0f} px/m" if d.goal_dist else ""
         rows.append([d.name, d.area, d.purpose, name, soll, got])
     return [Table(["Kamera", "Überwachter Bereich", "Zweck", "Zielstufe", "Gefordert", "Geplant"], rows, [10, 24, 27, 14, 15, 10])] if rows else []
 
@@ -128,8 +129,8 @@ def _sites(book, ctx):
         for d in sorted(s.devices, key=lambda d: d.name):
             if catalog.is_camera(d):
                 light = "\n".join(t for t in (d.light, calc.sun_hint(d, s)) if t)
-                rows.append([d.name, s.place(d), d.mount, f"{_num(d.height, 2)} m", light])
-    return [Table(["Kamera", "Plan", "Montageort und Untergrund", "Höhe", "Lichtverhältnisse"], rows, [11, 19, 30, 10, 30])] if rows else []
+                rows.append([d.name, s.place(d), d.mount, floors.height_text(s, d), light])
+    return [Table(["Kamera", "Plan", "Montageort und Untergrund", "Höhe", "Lichtverhältnisse"], rows, [11, 18, 26, 18, 27])] if rows else []
 
 
 def _photos(book, ctx):
@@ -189,7 +190,7 @@ def _cards(book, ctx):
             way = calc.compass(d, s)
             rows = [("Überwachter Bereich", "" if ctx.has("anforderungen") else d.area),
                     ("Zweck", "" if ctx.has("anforderungen") else d.purpose),
-                    ("Montage", ", ".join(t for t in (s.floor_name(d.floor) if s.floors else "", f"{_num(d.height, 2)} m hoch", "" if ctx.has("begehung") else d.mount) if t)),
+                    ("Montage", ", ".join(t for t in (s.floor_name(d.floor) if s.floors else "", floors.height_text(s, d), "" if ctx.has("begehung") else d.mount) if t)),
                     ("Blickrichtung", f"{_num(d.bearing)}° im Plan" + (f", {calc.compass_text(way)}" if way is not None else "") + f", Neigung {_num(tilt, 0)}°"),
                     ("Bildwinkel", f"{_num(d.hfov)}°" + (f", je {len(d.heads)} Sensoren" if len(d.heads) > 1 else "") + f", Brennweite {_num(d.focal, 2)} mm"),
                     ("Auflösung", f"{d.res_w} × {d.res_h}, {d.codec}")]
@@ -201,7 +202,7 @@ def _cards(book, ctx):
             if (p := products.find(d.product)) and (p.traits.ip or p.traits.ik):
                 rows.append(("Schutzart", ", ".join([*p.traits.ip, *([f"IK{p.traits.ik:02d}"] if p.traits.ik else [])])))
             if d.lpr:
-                x = calc.plate(d)
+                x = calc.plate(s, d)
                 rows.append(("Kennzeichen", f"{x.px:.0f} px breit in {_num(d.lpr_dist)} m, Winkel {x.angle:.0f}°, Belichtung höchstens 1/{1 / x.shutter:.0f} s bei {_num(d.lpr_speed)} km/h"))
             rows += [("Zubehör", ", ".join(d.accessories)), ("Seriennummer", d.serial), ("Firmware", d.firmware)]
             out.append(Card(d.name, _title(d), [r for r in rows if r[1]], pics.get(d.id, [])))
@@ -303,6 +304,7 @@ def tests(book) -> list[Test]:
     """Prüfpunkte aus der Planung. Die Kennung bleibt gleich, damit Ergebnisse bei Änderungen erhalten bleiben."""
     p, out = book.p, []
     st = p.settings
+    plan = {d.id: s for s in p.sheets for d in s.devices}
     seen = {i for s in p.sheets for z, r in s.zone_pairs(book.zones(s)) if z.kind == "private" for i in r.devices}
     masked = any(z.kind == "private" and z.masked for s in p.sheets for z in s.zones)
     for d in cameras(book):
@@ -321,7 +323,7 @@ def tests(book) -> list[Test]:
         if d.pan_range:
             t("ptz", "Schwenken, Neigen, Zoom", "Alle Positionen erreichbar", False)
         if d.lpr:
-            t("lpr", "Kennzeichen lesbar", f"Bei {_num(d.lpr_speed)} km/h, Belichtung höchstens 1/{1 / calc.plate(d).shutter:.0f} s")
+            t("lpr", "Kennzeichen lesbar", f"Bei {_num(d.lpr_speed)} km/h, Belichtung höchstens 1/{1 / calc.plate(plan[d.id], d).shutter:.0f} s")
         t("sitz", "Befestigung und Abdichtung", "Fest, Kabeleinführung dicht", False)
         t("schild", "Beschriftung", d.name, False)
     s = lambda k, text, soll, must=True: out.append(Test(f"anlage.{k}", "pruef_system", "", text, soll, must))
@@ -428,9 +430,9 @@ def _sign_task(book, ctx):
 
 
 def _sign_places(book, ctx):
-    sheet = {d.id: s.place(d) for s in book.p.sheets for d in s.devices}
-    rows = [[d.name, sheet[d.id], d.mount, f"{_num(d.height, 2)} m"] for d in signs.signs(book.p)]
-    return [Table(["Schild", "Plan", "Standort", "Höhe"], rows or [[""] * 4 for _ in range(2)], [12, 26, 50, 12])]
+    sheet = {d.id: s for s in book.p.sheets for d in s.devices}
+    rows = [[d.name, sheet[d.id].place(d), d.mount, floors.height_text(sheet[d.id], d)] for d in signs.signs(book.p)]
+    return [Table(["Schild", "Plan", "Standort", "Höhe"], rows or [[""] * 4 for _ in range(2)], [12, 26, 42, 20])]
 
 
 def _sign_rules(book, ctx):
@@ -571,7 +573,7 @@ def _mounting(book, ctx):
             if catalog.is_camera(d):
                 cov = covs.get(d.id)
                 tilt = cov.tilt if cov and d.tilt_auto else d.tilt
-                rows.append([d.name, _title(d), f"{_num(d.height, 2)} m\n{d.mount}".strip(), f"{_num(d.bearing, 0)}°, Neigung {_num(tilt, 0)}°\nBildwinkel {_num(d.hfov, 0)}°",
+                rows.append([d.name, _title(d), f"{floors.height_text(s, d)}\n{d.mount}".strip(), f"{_num(d.bearing, 0)}°, Neigung {_num(tilt, 0)}°\nBildwinkel {_num(d.hfov, 0)}°",
                              "\n".join(d.accessories), names.get(d.switch, "") + (f" / {d.port}" if d.port else ""), ""])
     return [Table(["Kamera", "Produkt", "Montage", "Ausrichtung", "Zubehör", "Anschluss", "Fertig"], rows, [9, 17, 18, 19, 19, 10, 8])] if rows else []
 
