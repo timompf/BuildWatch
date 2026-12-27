@@ -186,10 +186,14 @@ class Inspector(QScrollArea):
 
     def delete(self):
         s, sel = self.doc.sheet, self.doc.free(self.doc.selected())
+        inside = [d for d in racks.with_contents(s, sel) if d not in sel]
+        loose = self.doc.free(inside)
+        full = {d.rack for d in inside if d not in loose}  # mit gesperrtem Inhalt bleibt auch der Schrank
+        sel = [e for e in sel if e.id not in full]
+        inside = [d for d in loose if d.rack not in full]
         ids = {e.id for e in sel}
         if not ids:
             return
-        inside = [d for d in racks.with_contents(s, sel) if d.id not in ids]
         if inside:
             keep = self._ask_contents(inside)
             if keep is None:

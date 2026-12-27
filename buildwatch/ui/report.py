@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 from dataclasses import dataclass, replace
 from datetime import date
@@ -184,7 +185,7 @@ def fit(sheet, paper: str, orient: str, ratio: int = 0) -> tuple[bool, float]:
     for wide in (True, False) if orient == "auto" else (orient == "quer",):
         size = paper_size(paper, wide)
         k = _scale(sheet, *size, ratio)
-        found.append((len(_parts(sheet, k, *size)), -k, wide != (sheet.width >= sheet.height), wide))
+        found.append((math.prod(plansets.grid(sheet.width * k, sheet.height * k, *room(*size), OVERLAP)), -k, wide != (sheet.width >= sheet.height), wide))
     _, k, _, wide = min(found)
     return wide, -k
 
@@ -214,9 +215,10 @@ def shots(project, prints: PrintSet | None = None) -> list[Shot]:
     pr, out = prints or project.prints, []
     for leaf in plansets.leaves(project, pr):
         wide, k = fit(leaf.sheet, pr.paper, pr.orient, pr.ratio)
-        parts = _parts(leaf.sheet, k, *paper_size(pr.paper, wide)) if pr.ratio else [("", 0.0, 0.0)]
-        if len(parts) > plansets.LIMIT:
-            raise OSError(f"Der Maßstab ergibt mehr als {plansets.LIMIT} Teile je Planblatt.")
+        size = paper_size(pr.paper, wide)
+        if math.prod(plansets.grid(leaf.sheet.width * k, leaf.sheet.height * k, *room(*size), OVERLAP)) > plansets.LIMIT:
+            raise OSError(f"„{leaf.sheet.name}“ ergibt mit 1:{pr.ratio} mehr als {plansets.LIMIT} Teile je Planblatt.")
+        parts = _parts(leaf.sheet, k, *size) if pr.ratio else [("", 0.0, 0.0)]
         out += [Shot(leaf, wide, t) for t in parts]
     return out
 
@@ -230,6 +232,7 @@ class Page:
 
     def __init__(self, doc: Doc, p: QPainter, w: float, h: float, page: int = 1, total: int = 0):
         self.doc, self.p, self.W, self.H, self.page, self.total = doc, p, w, h, page, total
+        self.annex = True  # der Ausgabe liegt eine Notizliste bei
 
     def text(self, r: QRectF, t: str, px=9.0, color=INK, weight=QFont.Weight.Medium, flags=Qt.AlignmentFlag.AlignLeft):
         self.p.save()
@@ -366,7 +369,7 @@ class Page:
             ly += 8
         if how == notes.LISTE and shown_notes(self.doc, opt, sheet) and space(30):
             render.badge(p, lx + 7, ly + 6, "1", 0.62)
-            self.text(QRectF(lx + 20, ly, side - 20, 12), "Notiz, Text im Anhang unter dieser Nummer", 8.2)
+            self.text(QRectF(lx + 20, ly, side - 20, 12), "Notiz, Text im Anhang unter dieser Nummer" if self.annex else "Notiz mit Nummer", 8.2)
             ly += 22
         if kind == "cables" and part.cables and space(40):
             section("Kabel")
@@ -423,7 +426,7 @@ class Page:
 
     def shot(self, shot: Shot, opt, pr: PrintSet, how: str | None = None):
         leaf = shot.leaf
-        self.plan(leaf.sheet, replace(opt, hidden=not pr.hidden), leaf.floor, how, kind=leaf.kind, ghost=pr.ghost, ratio=pr.ratio, tile=shot.tile)
+        self.plan(leaf.sheet, replace(opt, hidden=not pr.hidden), leaf.floor, how=how, kind=leaf.kind, ghost=pr.ghost, ratio=pr.ratio, tile=shot.tile)
 
 
 class _Pdf(Page):
@@ -590,6 +593,7 @@ def write_pdf(doc: Doc, path: str, opt, prints: PrintSet | None = None) -> None:
     front = 1 + _count(doc, pr, lambda pdf: _directory(pdf, sheets, pr, 1)) if toc else 0
     total = front + len(sheets) + _count(doc, pr, lambda pdf: _lists(pdf, listed, pr))
     pdf = _Pdf(doc, path, pr.paper, toc or sheets[0].wide, total)
+    pdf.annex = bool(listed)
     try:
         if toc:
             _directory(pdf, sheets, pr, front + 1)
@@ -607,13 +611,23 @@ def names(project, ext: str) -> list[str]:
     out = []
     for i, s in enumerate(shots(project), 1):
         title = s.title.removesuffix(f", {plansets.KINDS['all']}")
-        name = re.sub(r'[/\\:*?"<>|\x00-\x1f]', "-", f"{project.name or APP_NAME} {i:02} {title}")
+        project_name = (project.name or APP_NAME)[:max(119 - len(title) - 3, 40)].strip()  # die Nummer muss stehen bleiben
+        name = re.sub(r'[/\\:*?"<>|\x00-\x1f]', "-", f"{project_name} {i:02} {title}")
         out.append(name[:120].strip(" .") + ext)
     return out
 
 
+def image_mode(project, chosen: str | None = None) -> str:
+    """Art der Notizen auf einzelnen Bildern: Ohne Anhang steht der Text im Plan."""
+    how = chosen or notes.mode(project)
+    return notes.PLAN if how == notes.LISTE else how
+
+
 def write_each(doc: Doc, folder: str, opt) -> list[Path]:
-    """Jedes Planblatt als eigene PDF oder als Bild mit 200 dpi. Fertige Dateien bleiben, wenn ein späteres Blatt scheitert."""
+    """Jedes Planblatt als eigene PDF oder als Bild mit 200 dpi. Notizen hängen als Liste an der PDF, im Bild steht ihr Text im Plan.
+
+    Fertige Dateien bleiben, wenn ein späteres Blatt scheitert.
+    """
     pr = doc.project.prints
     sheets = shots(doc.project, pr)
     if not sheets:
@@ -623,13 +637,16 @@ def write_each(doc: Doc, folder: str, opt) -> list[Path]:
         path = Path(folder) / name
         try:
             if pr.out == "pngs":
-                if not shot_image(doc, s, opt, pr, 200 / 72, i, len(sheets)).save(str(path)):
+                if not shot_image(doc, s, opt, pr, 200 / 72, i, len(sheets), image_mode(doc.project)).save(str(path)):
                     raise OSError("Datei nicht schreibbar")
             else:
                 pdf = _Pdf(doc, str(path), pr.paper, s.wide, len(sheets))
                 try:
                     pdf.page = i
                     pdf.shot(s, opt, pr)
+                    if notes.mode(doc.project) == notes.LISTE and (own := shown_notes(doc, options(s.leaf, opt, pr), s.leaf.sheet)):
+                        pdf.new_page()
+                        pdf.table("Notizen zum Plan", *note_rows(own), [5, 16, 22, 80], EDGE)
                 finally:
                     pdf.p.end()
         except OSError as e:

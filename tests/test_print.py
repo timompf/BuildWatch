@@ -3,7 +3,7 @@ import pypdfium2
 import pytest
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from buildwatch import plansets
+from buildwatch import notes, plansets
 from buildwatch.ui import render, report
 from buildwatch.ui.printdialog import PrintDialog
 from test_ui import win, with_house  # noqa: F401
@@ -176,3 +176,43 @@ def test_one_pdf_goes_through_the_window(floors3, tmp_path, monkeypatch):
     monkeypatch.setattr(win, "_ask_file", lambda *a: str(tmp_path / "a.pdf"))
     win.export_pdf()
     assert len(read(tmp_path / "a.pdf")) == 5
+
+
+def test_long_project_name_keeps_the_files_apart(floors3, tmp_path):
+    win, s = floors3
+    win.doc.project.name = "Neubau " * 25
+    win.doc.project.prints.out = "pdfs"
+    report.write_each(win.doc, str(tmp_path), win.canvas.opt)
+    got = [p.name for p in tmp_path.iterdir()]
+    assert len(got) == 4 and all(len(n) <= 124 for n in got) and any("1. Etage" in n for n in got)
+
+
+def test_notes_travel_with_every_single_sheet(floors3, tmp_path, monkeypatch):
+    win, s = floors3
+    pr = win.doc.project.prints
+    s.devices[0].note = "Mast fehlt"
+    pr.out = "pdfs"
+    first = report.write_each(win.doc, str(tmp_path), win.canvas.opt)[0]
+    assert "Mast fehlt" in read(first)[-1][2]
+    seen = []
+    plan = report.Page.plan
+    monkeypatch.setattr(report.Page, "plan", lambda self, *a, **k: seen.append(k.get("how")) or plan(self, *a, **k))
+    pr.out = "pngs"
+    report.write_each(win.doc, str(tmp_path), win.canvas.opt)
+    assert set(seen) == {notes.PLAN}
+
+
+def test_without_list_no_annex_is_promised(floors3, tmp_path):
+    win, s = floors3
+    s.devices[0].note = "Mast fehlt"
+    for lists, there in ((["notes"], True), ([], False)):
+        win.doc.project.prints.lists = lists
+        report.write_pdf(win.doc, str(tmp_path / "a.pdf"), win.canvas.opt)
+        assert ("Anhang" in read(tmp_path / "a.pdf")[1][2]) == there
+
+
+def test_the_plan_with_too_many_parts_is_named(floors3):
+    win, s = floors3
+    s.name, win.doc.project.prints.ratio = "Lageplan", 10
+    with pytest.raises(OSError, match="Lageplan.*60 Teile"):
+        report.shots(win.doc.project)

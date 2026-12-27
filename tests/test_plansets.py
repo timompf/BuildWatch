@@ -43,3 +43,17 @@ def test_tiles_cover_the_plan_and_overlap():
     for axis in (1, 2):
         spots = sorted({t[axis] for t in got})
         assert spots[0] == 0 and spots[-1] + 500 >= 1400 and all(b - a <= 450 for a, b in zip(spots, spots[1:]))
+
+
+def test_wrong_types_do_not_lock_the_project():
+    base = Project(sheets=[house()]).to_dict()
+    for name, v in (("ratio", None), ("ratio", "x"), ("paper", 5), ("lists", [1]), ("pages", []), ("toc", "ja"), ("pages", {"a": [[1]]})):
+        d = Project.from_dict(base | {"prints": base["prints"] | {name: v}})
+        assert getattr(d.prints, name) == getattr(Project.from_dict(base).prints, name)
+    for name, v in (("hidden", None), ("hidden", [1]), ("locked", {}), ("order", [])):
+        s = Project.from_dict(base | {"sheets": [base["sheets"][0] | {name: v}]}).sheets[0]
+        assert not getattr(s, name)
+
+
+def test_counting_parts_is_cheap():
+    assert plansets.grid(5e7, 5e7, 900, 700) == (57363, 74444)

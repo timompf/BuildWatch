@@ -52,6 +52,7 @@ def _checked(name: str, v, kind: str):
 class _Base:
     _skip: tuple[str, ...] = ()
     _lists: dict[str, type] = {}
+    _soft: tuple[str, ...] = ()  # Einstellungen, bei denen ein unlesbarer Wert auf die Vorgabe fällt
 
     def to_dict(self) -> dict:
         out = {}
@@ -81,7 +82,12 @@ class _Base:
             if k in cls._lists:
                 v = [cls._lists[k].from_dict(e) for e in v]
             else:
-                v = _checked(k, v, types[k])
+                try:
+                    v = _checked(k, v, types[k])
+                except (ValueError, TypeError):
+                    if k in cls._soft:
+                        continue
+                    raise
             kw[k] = v
         out = cls(**kw)
         out.check()
@@ -279,6 +285,7 @@ class Sheet(_Base):
 
     _skip = ("image",)
     _parts = ("devices", "obstacles", "zones", "cables", "notes")
+    _soft = ("hidden", "locked", "order")
     _lists = {"floors": Floor, "devices": Device, "obstacles": Obstacle, "zones": Zone, "cables": Cable, "notes": Note}
 
     def check(self) -> None:
@@ -419,6 +426,7 @@ class Variant(_Base):
 @dataclass
 class PrintSet(_Base):
     """Auswahl für die PDF-Ausgabe. Zulässige Werte stehen in plansets.py."""
+    _soft = ("pages", "paper", "orient", "ratio", "toc", "lists", "ghost", "hidden", "out")
     pages: dict = field(default_factory=dict)  # "<Plan>/<Geschoss>" -> Planarten, ohne Eintrag ["all"]
     paper: str = "A3"
     orient: str = "auto"  # auto | quer | hoch

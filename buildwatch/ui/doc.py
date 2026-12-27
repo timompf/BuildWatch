@@ -253,9 +253,13 @@ class Doc(QObject):
         """Neu Gezeichnetes darf nicht in einer ausgeblendeten Ebene verschwinden."""
         gone = self._keys_of(e)
         self.sheet.hidden = [k for k in self.sheet.hidden if k not in gone]
+        if layers.is_locked(self.sheet, e):
+            self.told.emit(f"Neues auf der Ebene „{layers.NAMES[layers.of(e)]}“ ist gleich gesperrt. Entsperren: Rechtsklick darauf oder Strg+Umschalt+L.")
 
     # --- Netzwerkschrank ---
     def put_in_rack(self, items: list, rack, was: dict | None = None) -> None:
+        if not (items := self.free(items)):
+            return
         gone = racks.put(self.sheet, items, rack, was)
         self.touch()
         self.commit()
@@ -264,6 +268,8 @@ class Doc(QObject):
             self.told.emit(f"{', '.join(c.name for c in gone)} entfernt: Beide Enden liegen jetzt im Schrank {rack.name}")
 
     def take_out(self, items: list) -> None:
+        if not (items := self.free(items)):
+            return
         racks.take_out(self.sheet, items)
         self.touch()
         self.commit()

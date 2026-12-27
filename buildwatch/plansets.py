@@ -44,12 +44,17 @@ def filled(sheet: Sheet, floor: str | None, kind: str) -> bool:
             "cables": bool(part.cables), "mount": bool(groups), "alarm": bool(groups & ALARM)}[kind]
 
 
+def grid(w: float, h: float, room_w: float, room_h: float, overlap: float = 28.35) -> tuple[int, int]:
+    """Spalten und Zeilen, auf die sich ein Plan verteilt."""
+    def count(length, room):
+        return 1 if length <= room + 0.5 else math.ceil((length - overlap - 0.5) / (room - overlap))
+    return count(w, room_w), count(h, room_h)
+
+
 def tiles(w: float, h: float, room_w: float, room_h: float, overlap: float = 28.35) -> list[tuple[str, float, float]]:
     """Teilt einen Plan auf Blätter auf: Name (Zeile als Buchstabe, Spalte als Zahl) und linke obere Ecke, alles in Punkten."""
-    def spots(length, room):
-        n = 1 if length <= room + 0.5 else math.ceil((length - overlap - 0.5) / (room - overlap))
-        return [i * (room - overlap) for i in range(n)]
-    xs, ys = spots(w, room_w), spots(h, room_h)
-    if len(xs) * len(ys) == 1:
+    cols, rows = grid(w, h, room_w, room_h, overlap)
+    if cols * rows == 1:
         return [("", 0.0, 0.0)]
+    xs, ys = [i * (room_w - overlap) for i in range(cols)], [i * (room_h - overlap) for i in range(rows)]
     return [(f"{'' if i < 26 else chr(64 + i // 26)}{chr(65 + i % 26)}{j + 1}", x, y) for i, y in enumerate(ys) for j, x in enumerate(xs)]

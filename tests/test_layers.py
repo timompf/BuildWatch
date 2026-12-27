@@ -161,3 +161,35 @@ def test_page_keys_change_the_floor(win, qtbot):
     qtbot.keyClick(win.canvas, Qt.Key.Key_PageUp)
     qtbot.keyClick(win.canvas, Qt.Key.Key_PageUp)
     assert win.doc.floor == f.id
+
+
+def test_locked_content_keeps_its_rack(win, monkeypatch):
+    s = with_house(win)
+    ns, sw = win.canvas.place_device("rack", 100, 100), win.canvas.place_device("switch", 200, 100)
+    win.doc.put_in_rack([sw], ns)
+    win.doc.set_locked([sw.id], True)
+    told = []
+    win.doc.told.connect(told.append)
+    monkeypatch.setattr(win.inspector, "_ask_contents", lambda inside: False)
+    win.doc.select([ns.id])
+    win.inspector.delete()
+    assert {ns.id, sw.id} <= {d.id for d in s.devices} and sw.name in told[-1]
+    win.doc.take_out([sw])
+    assert sw.rack == ns.id
+
+
+def test_locked_device_does_not_move_into_a_rack(win):
+    with_house(win)
+    ns, sw = win.canvas.place_device("rack", 100, 100), win.canvas.place_device("switch", 200, 100)
+    win.doc.set_locked([sw.id], True)
+    win.doc.put_in_rack([sw], ns)
+    assert not sw.rack and sw.x == 200
+
+
+def test_drawing_on_a_locked_layer_says_so(win):
+    with_house(win)
+    win.doc.set_locked([layers.key("", "video")], True)
+    told = []
+    win.doc.told.connect(told.append)
+    win.canvas.place_device("cam_bullet", 100, 100)
+    assert told and "gesperrt" in told[-1]

@@ -282,10 +282,16 @@ class Canvas(QWidget):
     def _hit(self, pos):
         return next(iter(self.hits(pos)), None)
 
+    def _holds(self, found: list, pos) -> bool:
+        """Gilt ein Griff an dieser Stelle dem schon Gewählten? Ein Gerät über einer gewählten Fläche geht vor, außer nach dem Durchklicken."""
+        chosen = [h.id in self.doc.selection for h in found]
+        through = self._last is not None and (pos - self._last).manhattanLength() <= 4
+        return any(chosen) and (chosen[0] or through or picking.inside(found[0], *self.to_img(pos), self.u))
+
     def look(self, pos) -> None:
         """Merkt sich für das Kontextmenü, was an dieser Stelle liegt, und wählt das oberste."""
         self.here, self.here_locked = self.hits(pos), self.hits(pos, locked=True)
-        if self.here and not any(h.id in self.doc.selection for h in self.here):
+        if self.here and not self._holds(self.here, pos):
             self.doc.select([self.here[0].id])
 
     # --- Maus ---
@@ -366,7 +372,7 @@ class Canvas(QWidget):
         if multi:
             self.doc.select(self.doc.selection ^ {top.id})
         else:
-            self._press, self._held = found, any(h.id in self.doc.selection for h in found)
+            self._press, self._held = found, self._holds(found, pos)
             if not self._held:
                 if picking.inside(top, *self.to_img(pos), self.u):  # erst Gewähltes lässt sich in der Fläche ziehen
                     self._drag = ("rubber", pos, None)

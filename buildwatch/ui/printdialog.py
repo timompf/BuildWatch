@@ -229,7 +229,7 @@ class PrintDialog(QDialog):
         if whole:
             parts += ["Blattverzeichnis"] * (self.pr.toc and len(plansets.leaves(self.doc.project, self.pr)) > 1) + ["Listen"] * bool(self.pr.lists)
         else:
-            parts += [f"{n} {'Datei' if n == 1 else 'Dateien'}, ohne Listen"]
+            parts += [f"{n} {'Datei' if n == 1 else 'Dateien'}", "ohne Listen" + (", Notizen als Text im Plan" if self.pr.out == "pngs" else "")]
         self.count.setText(fault or (", ".join(parts) if n else "Kein Blatt gewählt"))
         self.ok.setEnabled(n > 0)
         self._label()
@@ -255,7 +255,10 @@ class PrintDialog(QDialog):
         s, ratio = self.shots[self.at], self.devicePixelRatioF()
         w, h = report.paper_size(self.pr.paper, s.wide)
         k = min(VIEW_W / w, VIEW_H / h) * ratio
-        img = report.shot_image(self.doc, s, self.opt, self.pr, k, self.at + 1, len(self.shots), self.notes.currentData())
+        how = self.notes.currentData()
+        if self.pr.out == "pngs":
+            how = report.image_mode(self.doc.project, how)
+        img = report.shot_image(self.doc, s, self.opt, self.pr, k, self.at + 1, len(self.shots), how)
         img.setDevicePixelRatio(ratio)
         self.view.setPixmap(QPixmap.fromImage(img))
 

@@ -89,3 +89,31 @@ def test_text_is_picked_before_the_area_below(yard):
     win, s = yard
     s.notes.append(Note(text="Hinweis", x=440, y=390))
     assert win.canvas._hit(win.canvas.to_win(445, 395)) is s.notes[0]
+
+
+def test_a_camera_above_the_selected_area_wins(win, qtbot):
+    s = with_house(win)
+    zone = Zone(points=[(50, 50), (300, 50), (300, 280), (50, 280)], name="Hof")
+    s.zones.append(zone)
+    cam = win.canvas.place_device("cam_bullet", 150, 150)
+    win.doc.select([zone.id])
+    win.canvas.look(win.canvas.to_win(150, 150))
+    assert win.doc.selection == {cam.id}
+    win.doc.select([zone.id])
+    drag(qtbot, win, (150, 150), (200, 180))
+    assert cam.x == pytest.approx(200, abs=3) and zone.points[0] == (50, 50)
+
+
+def test_after_clicking_through_the_lower_one_moves(win, qtbot):
+    s = with_house(win)
+    zone = Zone(points=[(50, 50), (300, 50), (300, 280), (50, 280)], name="Hof")
+    s.zones.append(zone)
+    cam = win.canvas.place_device("cam_bullet", 150, 150)
+    win.doc.select([])
+    drag(qtbot, win, (150, 150), (150, 150))
+    drag(qtbot, win, (150, 150), (150, 150))
+    assert win.doc.selection == {zone.id}
+    win.canvas.look(win.canvas.to_win(150, 150))
+    assert win.doc.selection == {zone.id}
+    drag(qtbot, win, (150, 150), (200, 150))
+    assert cam.x == 150 and zone.points[0][0] == pytest.approx(100, abs=3)
