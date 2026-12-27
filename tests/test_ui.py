@@ -471,7 +471,7 @@ def test_filters_are_remembered_per_place(win, qtbot):
     assert v.chips["außen"].isChecked() and v.limits["min_mp"].currentData() == 5 and v.forms["dome"].isChecked()
     assert v.sort.currentData() == "ir" and v.flip.isChecked()
     assert v.angle[0].value() == 90 and v.zones[500].value() == 5 and b.search.text() == ""
-    assert v.more_btn.text() == "Filter (5)" and not v.clear_btn.isHidden()
+    assert v.more_btn.text() == "Filter (5)" and v.clear_all.isEnabled()
     side = DevicePanel([])
     qtbot.addWidget(side)
     assert side.catalog.list.count() == 141  # linke Liste hat eigene Filter
@@ -725,3 +725,81 @@ def test_cut_buildings_from_a_zone(win, qtbot, tmp_path):
     report.write_pdf(win.doc, str(tmp_path / "a.pdf"), win.canvas.opt)
     win.doc.undo()
     assert win.doc.sheet.zones[0].cut == []
+
+
+def test_reset_single_filter_fields_and_all(win):
+    from buildwatch.ui.widgets import FieldReset
+    view = win.devices.catalog
+
+    def x(field):
+        return field.findChild(FieldReset)
+    fields = [*view.limits.values(), view.series, *view.angle, *view.zones.values()]
+    assert all(x(f).isHidden() for f in fields) and not view.clear_all.isEnabled()
+    for f in fields:
+        f.setCurrentIndex(1) if hasattr(f, "setCurrentIndex") else f.setValue(5)
+    assert not any(x(f).isHidden() for f in fields)
+    for i, f in enumerate(fields):  # jedes leert nur sich selbst
+        x(f).click()
+        assert x(f).isHidden() and not any(x(g).isHidden() for g in fields[i + 1:])
+    assert not view._active() and view.list.count() == 141
+    for f in fields:
+        f.setCurrentIndex(1) if hasattr(f, "setCurrentIndex") else f.setValue(5)
+    for b in (*view.lines.values(), *view.forms.values(), *view.chips.values()):
+        b.setChecked(True)
+    view.reach[62.5] = 7  # gemerkt für die andere Norm
+    win.devices.search.setText("P32")
+    view.sort.setCurrentIndex(3)
+    view.clear_all.click()
+    assert not view._active() and not view.reach and win.devices.search.text() == "" and view.sort.currentIndex() == 3
+    assert view.list.count() == 141 and all(x(f).isHidden() for f in fields) and not view.clear_all.isEnabled()
+
+
+def test_exclude_criteria(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    view = win.devices.catalog
+    everything = listed(view)
+    dome = view.forms["dome"]
+    dome.click()
+    only = listed(view)
+    dome.click()  # zweiter Klick schließt aus
+    assert dome.banned and not dome.isChecked() and dome.isEnabled() and dome.n == len(only)
+    assert listed(view) == [p for p in everything if p.form != "dome"]
+    view.lines["Q"].click()
+    view.lines["Q"].click()
+    view.chips["innen"].click()
+    view.chips["innen"].click()
+    left = listed(view)
+    assert left == [p for p in everything if p.form != "dome" and p.line != "Q" and p.outdoor]
+    assert all(b.n >= 0 for b in view.forms.values()) and view.forms["bullet"].n == sum(p.form == "bullet" for p in left)
+    assert [b.text() for b in view.tags.items] == ["ohne Q-Linie  ×", "ohne Dome  ×", "ohne Innen  ×"]
+    again = CatalogView("liste")
+    qtbot.addWidget(again)
+    assert listed(again) == left  # bleibt gespeichert
+    view.tags.items[1].click()
+    assert not dome.banned and any(p.form == "dome" for p in listed(view))
+    view.chips["außen"].click()  # hebt den Ausschluss des Gegenstücks auf
+    assert not view.chips["innen"].banned
+    view.clear_all.click()
+    assert listed(view) == everything and not view._active()
+    view.series.setCurrentIndex(view.series.findData("P32"))
+    view.series_out.setChecked(True)
+    assert listed(view) == [p for p in everything if p.series != "P32"] and view.tags.items[0].text() == "ohne Serie P32  ×"
+    assert view.lines["P"].n == sum(p.line == "P" and p.series != "P32" for p in everything)
+    view.series.setCurrentIndex(0)
+    assert listed(view) == everything and not view.series_out.isChecked() and not view.series_out.isEnabled()
+    QSettings().setValue("katalog/liste", '{"forms": ["dome"], "out": {"forms": ["dome", "alt"], "chips": 3}}')
+    assert len(listed(CatalogView("liste"))) == 141
+    QSettings().setValue("katalog/liste", '{"forms": ["dome"], "out": {"forms": ["dome", "alt"]}}')
+    assert {p.form for p in listed(CatalogView("liste"))} == {"dome"}
+
+
+def test_model_dialog_resets_in_the_filter_panel(win):
+    from buildwatch.ui.devices import ProductDialog
+    from buildwatch.ui.widgets import FieldReset
+    d = ProductDialog(win, "")
+    d.show()
+    d.view.zones[500].setValue(8)
+    assert d.view.clear_btn.isHidden() and d.view.clear_all.isEnabled()
+    d.view.zones[500].findChild(FieldReset).click()
+    assert d.view.zones[500].value() == 0 and not d.view.clear_all.isEnabled()
+    d.close()
