@@ -212,6 +212,9 @@ def _tool(p: QPainter, name: str, c: QColor) -> None:
         p.drawEllipse(QPointF(4, 19), 2, 2), p.drawEllipse(QPointF(20, 5), 2, 2)
     elif name == "note":
         p.drawPolygon(_poly((4, 4), (20, 4), (20, 16), (12, 16), (8, 20), (8, 16), (4, 16))), L(8, 8, 16, 8), L(8, 12, 13, 12)
+    elif name == "memo":
+        p.drawEllipse(QPointF(12, 12), 8.5, 8.5)
+        p.drawPolyline(_poly((9.8, 9.6), (12.4, 7.8), (12.4, 16)))
     elif name == "night":
         path = QPainterPath()
         path.addEllipse(QPointF(12, 12), 8.5, 8.5)

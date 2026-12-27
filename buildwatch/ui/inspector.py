@@ -199,6 +199,7 @@ class Inspector(QScrollArea):
         f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
         box.addLayout(f)
         details.sign(self)
+        details.notes_fold(self)
         box = self._fold("Projekt", lambda: p.name, True)
         f = self._form([p])
         f.text("Name", "name")
@@ -247,6 +248,7 @@ class Inspector(QScrollArea):
                 details.identity(self, sel)
             if len(sel) == 1:
                 details.photos(self, d)
+        details.note(self, sel)
         powered = d.type != "sign"
         box = self._fold("Technik und Kosten" if powered else "Kosten", lambda: ", ".join(t for t in (
             f"{num(d.poe_w, 0 if d.poe_w % 1 == 0 else 1)} W" if powered else "", f"{num(d.price, 2)} €" if d.price else "") if t) or "offen", not camera)
@@ -256,7 +258,6 @@ class Inspector(QScrollArea):
         if powered and not camera:
             f.number("Leistung am Netz", "mains_w", 0, 5000, 5, 0, "W", tip="Ohne die Geräte, die über PoE versorgt werden")
         f.number("Preis", "price", 0, 99999, 10, 2, "€")
-        f.long_text("Notiz", "note")
         box.addLayout(f)
 
     def _move_inside(self, sel):
@@ -501,10 +502,15 @@ class Inspector(QScrollArea):
         self._refresh.append(show)
 
     def _note(self, sel):
-        self.box.addWidget(label("Text", "heading"))
+        head = label("", "heading")
+        self.box.addWidget(head)
         f = self._form(sel[:1])
         f.long_text("Inhalt", "text")
+        f.check("Notiz mit Nummer", "numbered", tip="Mit Haken: Notiz, bei der Ausgabe wahlweise im Anhang. Ohne: Beschriftung, steht immer im Plan")
         self.box.addLayout(f)
+        self._refresh.append(lambda: head.setText("Notiz" if sel[0].numbered else "Text"))
+        if any(n.numbered for n in sel[:1]):
+            details.note_output(self, self.box)
 
 
 def zone_text(doc, z, r, sheet=None) -> str:

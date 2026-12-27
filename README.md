@@ -49,6 +49,8 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 - Geschosse: `buildwatch/floors.py` baut für jedes Geschoss die Umgebung, `coverage.py` rechnet damit wie bisher. Elemente tragen die Geschoss-ID in `floor`, leer ist die unterste Ebene. Neue Elementarten brauchen das Feld ebenfalls.
 
+- Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
+
 ## Gestaltung
 
 - **Festes Raster:** Geänderte Werte verschieben nichts, `tests/test_raster.py` prüft das. Dafür gilt:

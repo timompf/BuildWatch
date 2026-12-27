@@ -1,6 +1,7 @@
 """Abschnitte der rechten Seite für Aufgabe, Anschluss, Zubehör, Ausführung und Projektstand."""
 from __future__ import annotations
 
+import re
 from datetime import date
 from html import escape
 from pathlib import Path
@@ -10,7 +11,7 @@ from PySide6.QtGui import QIcon, QImage, QImageReader, QPainter, QPalette, QPixm
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
                                QListWidgetItem, QMenu, QMessageBox, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import calc, catalog, hardware, importer, products, signs
+from .. import calc, catalog, hardware, importer, notes, products, signs
 from ..calc import _num, days_text
 from ..docs.engine import Book
 from ..docs.forms import LAENDER
@@ -83,13 +84,13 @@ def recording(i, box: QVBoxLayout, sel: list[Device]):
 
 
 class _Values:
-    """Macht die Angaben zum Schild für ein Formular zugänglich. Lesen ändert das Projekt nicht."""
+    """Macht Angaben der Dokumente für ein Formular zugänglich. Lesen ändert das Projekt nicht."""
 
     def __init__(self, project):
         object.__setattr__(self, "project", project)
 
     def __getattr__(self, key):
-        return {"schild.nutzung": signs.use, "ds.land": signs.land, "schild.wer": signs.who}[key](self.project)
+        return {"schild.nutzung": signs.use, "ds.land": signs.land, "schild.wer": signs.who, "plan.notizen": notes.mode}[key](self.project)
 
     def __setattr__(self, key, value):
         Book(self.project).values[key] = value
@@ -108,6 +109,41 @@ def sign(i):
     box.addWidget(_result(i, lambda: ("Nutzung wählen, dann steht hier, ob ein Schild vorgeschrieben ist.", True) if signs.duty(p) is None
                           else ("Ein Schild ist vorgeschrieben.", False) if signs.duty(p) and signs.who(p) == signs.WER[2]
                           else (("Vorgeschrieben. " if signs.duty(p) else "Nicht vorgeschrieben. ") + signs.reason(p), True), 4))
+
+
+def note(i, sel):
+    """Notiz am Gerät. Ihre Nummer steht am Symbol."""
+    d, p = sel[0], i.doc.project
+    text = lambda: d.note.strip().replace("\n", " ")
+    box = i._fold("Notiz", lambda: (f"Nr. {notes.numbers(p).get(d.id, '')}" if text() else "keine"), bool(text()))
+    f = i._form(sel)
+    f.long_text("Inhalt", "note")
+    box.addLayout(f)
+    note_output(i, box)
+
+
+def note_output(i, box):
+    f = i._form([_Values(i.doc.project)])
+    f.choice("Ausgabe", "plan.notizen", [(m, m) for m in notes.MODES], tip="Gilt für alle Notizen des Projekts, in Plänen und Dokumenten")
+    box.addLayout(f)
+
+
+def notes_fold(i):
+    p = i.doc.project
+
+    def count():
+        n = len(notes.items(p))
+        return "keine" if not n else "1 Notiz" if n == 1 else f"{n} Notizen"
+    box = i._fold("Notizen", count)
+    note_output(i, box)
+    lst = label("", wrap=True)
+    box.addWidget(lst)
+
+    def show():
+        got = notes.items(p)
+        lst.setText("\n".join(f"{x.nr}  {x.ref}: {' '.join(x.text.split())[:80]}" for x in got[:30]) + (f"\nund {len(got) - 30} weitere" if len(got) > 30 else "")
+                    or "Notiz an einer Kamera: Kamera auswählen, Abschnitt „Notiz“. Frei im Plan: Werkzeug „Notiz“.")
+    i._refresh.append(show)
 
 
 def lpr(i, sel):
@@ -514,6 +550,21 @@ def next_index(old: list[str]) -> str:
     return s
 
 
+def next_variant(p) -> str:
+    """Nach der höchsten vergebenen: Variante A, B, … Z, AA, AB."""
+    def value(letters):
+        n = 0
+        for c in letters:
+            n = n * 26 + ord(c) - 64
+        return n
+    used = [value(m[1]) for x in (p.variant, *(v.name for v in p.variants)) if (m := re.fullmatch(r"Variante ([A-Z]{1,2})", x.strip()))]
+    n, out = max(used, default=1) + 1, ""  # der erste Stand gilt auch umbenannt als A
+    while n:
+        n, r = divmod(n - 1, 26)
+        out = chr(65 + r) + out
+    return f"Variante {out}"
+
+
 def variants(i):
     p = i.doc.project
     box = i._fold("Varianten", lambda: p.variant if p.variants else "keine")
@@ -536,7 +587,7 @@ def variants(i):
         box.addLayout(cells(name, button("Öffnen", lambda v=v: i.doc.use_variant(v.id)), button("Löschen", drop)))
 
     def new():
-        t, ok = QInputDialog.getText(i, "Neue Variante", "Der jetzige Stand bleibt erhalten. Name der Kopie:", text=f"Variante {len(p.variants) + 2}")
+        t, ok = QInputDialog.getText(i, "Neue Variante", "Der jetzige Stand bleibt erhalten. Name der Kopie:", text=next_variant(p))
         if ok and t.strip():
             i.doc.store_variant(t.strip())
             i.rebuild()

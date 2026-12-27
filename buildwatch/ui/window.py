@@ -15,7 +15,8 @@ from PySide6.QtWidgets import (QApplication, QDockWidget, QFileDialog, QFrame, Q
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar, QTableWidget,
                                QTableWidgetItem, QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, __version__, catalog, detect, geo, importer, products, scale, store
+from .. import APP_NAME, __version__, catalog, detect, geo, importer, notes, products, scale, store
+from ..docs.engine import Book
 from ..model import Note, Obstacle, Project, new_id
 from . import details, icons, render, report, theme, zonehelp
 from .canvas import Canvas
@@ -31,7 +32,7 @@ PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf 
 
 TOOLS = [("select", "Auswahl", "V"), ("scale", "Maßstab", "M"), ("measure", "Messen", "L"), None,
          ("wall", "Wand", "W"), ("glass", "Glas", "G"), ("hedge", "Hecke", "H"), ("building", "Gebäude", "B"), ("area", "Fläche", "F"), None,
-         ("watch", "Zone", "Z"), ("private", "Privat", "P"), ("cable", "Kabel", "K"), ("note", "Text", "T")]
+         ("watch", "Zone", "Z"), ("private", "Privat", "P"), ("cable", "Kabel", "K"), ("note", "Text", "T"), ("memo", "Notiz", "O")]
 
 
 class _Signals(QObject):
@@ -250,7 +251,7 @@ class MainWindow(QMainWindow):
     def _fit_rail(self):
         """In niedrigen Fenstern nur Symbole, damit alle Werkzeuge sichtbar bleiben."""
         s = Qt.ToolButtonStyle
-        style = s.ToolButtonTextUnderIcon if self.canvas.height() >= 700 else s.ToolButtonIconOnly
+        style = s.ToolButtonTextUnderIcon if self.canvas.height() >= 760 else s.ToolButtonIconOnly
         if self.rail.toolButtonStyle() != style:
             self.rail.setToolButtonStyle(style)
             side = 22 if style == s.ToolButtonTextUnderIcon else 18
@@ -374,7 +375,7 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         self.a_night = self._act("Nacht", self._night, "N", "night", check=True, menu=m)
         self.layers = m.addMenu("Ebenen")
-        for text, attr in (("Sichtbereiche", "coverage"), ("Beschriftungen", "labels"), ("Zonen", "zones"), ("Lücken in Zonen", "gaps"),
+        for text, attr in (("Sichtbereiche", "coverage"), ("Beschriftungen", "labels"), ("Notizen", "notes"), ("Zonen", "zones"), ("Lücken in Zonen", "gaps"),
                            ("Hindernisse", "obstacles"), ("Kabel", "cables"), ("Weitere Gewerke", "other"), ("Legende", "legend")):
             a = self._act(text, lambda on, attr=attr: (setattr(self.canvas.opt, attr, on), self.canvas.update()), check=True, menu=self.layers)
             a.setChecked(True)
@@ -592,6 +593,8 @@ class MainWindow(QMainWindow):
             m.addAction("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24))
             m.addAction("Löschen", self.delete)
             sel = self.doc.selected()
+            if len(sel) == 1 and hasattr(sel[0], "bearing"):
+                m.addAction("Notiz …", lambda: self.edit_device_note(sel[0]))
             if len(sel) == 1 and hasattr(sel[0], "bearing") and catalog.get(sel[0].type).coverage == "camera":
                 m.addSeparator()
                 m.addAction("Axis-Modell wählen …", self.pick_product)
@@ -633,13 +636,21 @@ class MainWindow(QMainWindow):
             self._apply_link(m.text())
 
     def edit_note(self, note: Note):
-        text, ok = QInputDialog.getMultiLineText(self, "Text", "Text auf dem Plan:", note.text)
+        text, ok = QInputDialog.getMultiLineText(self, *(("Notiz", "Notiz an dieser Stelle:") if note.numbered else ("Text", "Text auf dem Plan:")), note.text)
         if ok and text.strip():
             note.text = text.strip()
             if self.doc.sheet.find(note.id) is None:
                 self.doc.sheet.notes.append(note)
             self.doc.touch()
             self.doc.commit()
+
+    def edit_device_note(self, d):
+        text, ok = QInputDialog.getMultiLineText(self, "Notiz", f"Notiz zu {d.name or 'diesem Gerät'}:", d.note)
+        if ok and text.strip() != d.note:
+            d.note = text.strip()
+            self.doc.touch()
+            self.doc.commit()
+            self.inspector.rebuild()
 
     # --- Pläne ---
     def import_dialog(self):
@@ -1063,11 +1074,24 @@ class MainWindow(QMainWindow):
         self.devices.set_templates(self.templates)
 
     # --- Ausgabe ---
-    def _export(self, title, ext, flt, write):
+    def ask_notes(self) -> bool:
+        """Fragt vor der Ausgabe, wie die Notizen erscheinen. Falsch: abgebrochen."""
+        if not self.canvas.opt.notes or not notes.items(self.doc.project):
+            return True
+        now = notes.mode(self.doc.project)
+        text, ok = QInputDialog.getItem(self, "Notizen ausgeben", "Notizen an Geräten und im Plan:", list(notes.MODES), notes.MODES.index(now), False)
+        if ok and text != now:
+            Book(self.doc.project).values["plan.notizen"] = text
+            self.doc.touch()
+        return ok
+
+    def _export(self, title, ext, flt, write, ask=True):
         if not self.doc.sheet:
             self.banner.show_text("Es gibt noch keinen Plan zum Ausgeben.", [("Schließen", lambda: None)])
             return
         commit_input()
+        if ask and not self.ask_notes():
+            return
         self.doc.commit()
         f = self._ask_file(title, self.doc.project.name + ext, flt, ext)
         if not f:
@@ -1116,7 +1140,7 @@ class MainWindow(QMainWindow):
         self._export("Plan als Bild ausgeben", ".png", "PNG (*.png)", write)
 
     def export_csv(self):
-        self._export("Gerätelisten ausgeben", ".csv", "CSV (*.csv)", lambda f: report.write_csv(self.doc, f))
+        self._export("Gerätelisten ausgeben", ".csv", "CSV (*.csv)", lambda f: report.write_csv(self.doc, f), ask=False)
 
     # --- Hilfe ---
     def help(self):
@@ -1143,4 +1167,5 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.
 <p><b>Hinweisschild</b><br>Ohne Auswahl zeigt die rechte Seite „Hinweisschild“: Nutzung und Bundesland wählen, dann steht dort, ob ein Schild vorgeschrieben ist. „Übernimmt: Betreiber“ übergibt die Aufgabe im Übergabeprotokoll. Das Gerät „Hinweisschild“ markiert die Standorte im Plan.
+<p><b>Notizen</b><br>An einer Kamera: Rechtsklick und „Notiz …“, oder rechts bei den Eigenschaften. Frei im Plan: Werkzeug „Notiz“ (O). Bei der Ausgabe wählst du, ob der Text im Plan steht oder dort nur eine Nummer und der Text im Anhang. „Text“ ist eine Beschriftung und steht immer im Plan.
 <p><b>Verdeckung</b><br>Wände, Hecken und Gebäude werfen Sichtschatten nach ihrer Höhe. Glas ist am Tag durchsichtig und sperrt nachts, weil es das IR-Licht spiegelt."""
