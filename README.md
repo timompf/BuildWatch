@@ -50,6 +50,11 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 ## Gestaltung
 
+- **Festes Raster:** Geänderte Werte verschieben nichts, `tests/test_raster.py` prüft das. Dafür gilt:
+  - Veränderlicher Text kommt in einen `Slot` mit fester Zeilenzahl, das Wichtigste zuerst. Zu langer Text endet mit „…“ und steht ganz im Hinweis.
+  - Knöpfe stehen in gleich breiten Spalten (`cells`, `Raster`), Reiter mit Zahlen in `Tabs`. Nichts bricht um.
+  - Was gerade nicht gilt, wird gesperrt statt ausgeblendet. Muss es verschwinden, hält `keep_space` den Platz frei.
+  - Rollbalken über `fixed_scroll`. Zustände ändern Farbe und Fläche, nie Schriftstärke oder Rand.
 - Farben, Abstände (4, 8, 12, 16) und Rundungen (5, Karten 8) stehen nur in `buildwatch/ui/theme.py`.
 - Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Auswahl, Liste, Auswertung.
 - Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.

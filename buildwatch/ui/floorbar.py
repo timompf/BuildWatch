@@ -2,11 +2,42 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QButtonGroup, QCheckBox, QHBoxLayout, QMenu, QMessageBox, QWidget
+from PySide6.QtWidgets import QButtonGroup, QCheckBox, QHBoxLayout, QMenu, QMessageBox, QSizePolicy, QWidget
 
 from .. import floors
 from .doc import Doc
-from .widgets import button, label
+from .widgets import Trimmed, button, keep_space, label
+
+
+class _Cells(QWidget):
+    """Gleich breite Zellen. Ein neues Geschoss kommt rechts dazu, die übrigen bleiben stehen, solange Platz ist."""
+    WIDE, GAP, HIGH = 112, 8, 24
+
+    def __init__(self):
+        super().__init__()
+        self.items: list[QWidget] = []
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.setFixedHeight(self.HIGH)
+
+    def fill(self, items: list[QWidget]):
+        for b in self.items:
+            b.hide()
+            b.deleteLater()
+        self.items = items
+        for b in items:
+            b.setParent(self)
+            b.show()
+        self._place()
+
+    def _place(self):
+        n = max(len(self.items), 1)
+        w = min(self.WIDE, max((self.width() + self.GAP) // n - self.GAP, 16))
+        for i, b in enumerate(self.items):
+            b.setGeometry(i * (w + self.GAP), 0, w, self.HIGH)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._place()
 
 
 class FloorBar(QWidget):
@@ -18,21 +49,22 @@ class FloorBar(QWidget):
         self.setObjectName("floors")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         row = QHBoxLayout(self)
-        row.setContentsMargins(12, 5, 12, 5)
-        row.setSpacing(6)
+        row.setContentsMargins(12, 0, 12, 0)
+        row.setSpacing(8)
+        self.setFixedHeight(40)
         row.addWidget(label("Geschoss", "muted"))
-        self.chips = QHBoxLayout()
-        self.chips.setSpacing(6)
-        row.addLayout(self.chips)
+        self.chips = _Cells()
+        row.addWidget(self.chips, 1)
         self.add = button("+ Geschoss", self._menu)
         self.add.setProperty("link", True)
         self.add.setToolTip("Innenraum, Etage, Balkon oder Dach auf demselben Plan anlegen")
-        row.addWidget(self.add)
-        row.addStretch()
-        self.others = QCheckBox("Andere Geschosse zeigen")
+        self.others = QCheckBox("Andere zeigen")
+        self.others.setToolTip("Geräte und Wände der anderen Geschosse blass mitzeichnen")
+        keep_space(self.others)
         self.others.setChecked(True)
         self.others.toggled.connect(self.others_toggled)
         row.addWidget(self.others)
+        row.addWidget(self.add)
         self.group = QButtonGroup(self)
         self.buttons: dict = {}
         self._state = None
@@ -43,27 +75,28 @@ class FloorBar(QWidget):
 
     def sync(self):
         s = self.doc.sheet
-        self.setVisible(s is not None)
+        self.setEnabled(s is not None)  # die Leiste behält ihren Platz auch ohne Plan
         if not s:
+            self.chips.fill([])
+            self.buttons, self._state = {}, None
+            self.others.hide()
             return
         items = [("", s.ground)] + [(f.id, f.name) for f in s.floors]
         if items != self._state:
             self._state = items
             for b in self.buttons.values():
                 self.group.removeButton(b)
-                self.chips.removeWidget(b)
-                b.hide()
-                b.deleteLater()
             self.buttons = {}
             for id_, name in items:
-                b = button(name or "Ohne Namen", lambda id_=id_: self.doc.set_floor(id_))
+                b = Trimmed(name or "Ohne Namen", lambda id_=id_: self.doc.set_floor(id_))
+                b.setToolTip(name)
                 b.setProperty("chip", True)
                 b.setCheckable(True)
                 b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
                 b.customContextMenuRequested.connect(lambda _, id_=id_, b=b: self._context(id_, b))
                 self.group.addButton(b)
-                self.chips.addWidget(b)
                 self.buttons[id_] = b
+            self.chips.fill(list(self.buttons.values()))
         self.buttons[self.doc.floor].setChecked(True)
         self.others.setVisible(bool(s.floors))
 

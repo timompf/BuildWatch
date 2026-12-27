@@ -24,7 +24,7 @@ from .doc import Doc
 from .floorbar import FloorBar
 from .inspector import Inspector, zone_text
 from .render import num
-from .widgets import Spin, button, commit_input, label
+from .widgets import Spin, button, commit_input, fixed_scroll, keep_space, label
 
 FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
 PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf *.dxf *.dwg);;Alle Dateien (*)"
@@ -138,6 +138,8 @@ class MainWindow(QMainWindow):
         self.statusBar().setSizeGripEnabled(False)
         self.pos_label, self.scale_label = QLabel(), QLabel()
         self.statusBar().addWidget(self.pos_label, 1)
+        self.scale_label.setFixedWidth(168)
+        self.scale_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.statusBar().addPermanentWidget(self.scale_label)
         self.zoom_box = QWidget()
         z = QHBoxLayout(self.zoom_box)
@@ -150,9 +152,10 @@ class MainWindow(QMainWindow):
             b.setText(text or "")
             b.setToolTip(tip)
             b.setAccessibleName(tip)
-            b.setMinimumWidth(28 if text else 58)
+            b.setFixedWidth(28 if text else 64)
             b.clicked.connect(lambda _=0, slot=slot: slot())
             z.addWidget(b)
+        keep_space(self.zoom_box)
         self.statusBar().addPermanentWidget(self.zoom_box)
         self.canvas.zoomed.connect(lambda: self.zoom_btn.setText(f"{self.canvas.zoom * 100:.0f} %"))
         self.doc.changed.connect(self._sync)
@@ -190,6 +193,8 @@ class MainWindow(QMainWindow):
         self.tabs.currentChanged.connect(lambda i: self.doc.set_index(i))
         self.tabs.tabCloseRequested.connect(self.close_sheet)
         self.tabs.tabBarDoubleClicked.connect(self.rename_sheet)
+        self.tabs.setElideMode(Qt.TextElideMode.ElideRight)
+        self.tabs.setFixedHeight(40)  # auch ohne Plan, sonst rückt beim ersten alles nach unten
         box.addWidget(self.tabs)
         self.floorbar = FloorBar(self.doc)
         self.floorbar.others_toggled.connect(lambda on: (setattr(self.canvas.opt, "others", on), self.canvas.update()))
@@ -264,7 +269,7 @@ class MainWindow(QMainWindow):
     def _docks(self):
         self.devices = DevicePanel(self.templates)
         self.devices.chosen.connect(self._choose_device)
-        self.left = self._dock("Geräte", self.devices, Qt.DockWidgetArea.LeftDockWidgetArea, 272)
+        self.left = self._dock("Geräte", self.devices, Qt.DockWidgetArea.LeftDockWidgetArea, theme.LEFT_W)
 
         self.inspector = Inspector(self.doc)
         self.inspector.save_template.connect(self.save_template)
@@ -284,19 +289,21 @@ class MainWindow(QMainWindow):
         self.table.setColumnWidth(0, 68)
         self.table.setColumnWidth(1, 176)
         self.table.itemSelectionChanged.connect(self._table_select)
+        fixed_scroll(self.table)
         self.report_view = QTextBrowser()
+        fixed_scroll(self.report_view)
         self.report_view.document().setDocumentMargin(14)
         self.report_view.setOpenLinks(False)
         self.report_view.anchorClicked.connect(lambda u: self.show_device(u.toString().removeprefix("geraet:")))
         self.side = QTabWidget()
         self.side.setDocumentMode(True)
         self.side.tabBar().setDrawBase(False)
+        self.side.tabBar().setExpanding(True)
         self.side.addTab(self.inspector, "Eigenschaften")
         self.side.addTab(self.table, "Liste")
         self.side.addTab(self.report_view, "Auswertung")
         self.side.currentChanged.connect(lambda _: self._sync())
-        self.right = self._dock("Eigenschaften", self.side, Qt.DockWidgetArea.RightDockWidgetArea, 340)
-        self.resizeDocks([self.left, self.right], [272, 372], Qt.Orientation.Horizontal)
+        self.right = self._dock("Eigenschaften", self.side, Qt.DockWidgetArea.RightDockWidgetArea, theme.RIGHT_W)
         self.doc.selection_changed.connect(self._selection)
         self.doc.floor_changed.connect(lambda: self.doc.selection or self.side.setCurrentIndex(0))
 
@@ -306,7 +313,7 @@ class MainWindow(QMainWindow):
         d.setTitleBarWidget(QWidget())
         d.setFeatures(QDockWidget.DockWidgetFeature.NoDockWidgetFeatures)
         d.setWidget(w)
-        w.setMinimumWidth(width)
+        w.setFixedWidth(width)  # Inhalte dürfen die Spalte nicht verbreitern
         self.addDockWidget(area, d)
         return d
 
@@ -438,11 +445,7 @@ class MainWindow(QMainWindow):
 
     def _style(self):
         app = QApplication.instance()
-        docks = [self.left, self.right]
-        widths = [d.width() for d in docks]
         t = theme.apply(app, self.settings.value("ansicht/farben", "auto"))
-        if self.isVisible():  # der neue Stil soll die Aufteilung nicht verschieben
-            self.resizeDocks(docks, widths, Qt.Orientation.Horizontal)
         for a in self.icon_actions:
             if getattr(a, "icon_name", None):
                 a.setIcon(icons.tool_icon(a.icon_name, t["accent_text" if getattr(a, "on_accent", False) else "text"], t["accent"], t["disabled"]))
@@ -485,7 +488,6 @@ class MainWindow(QMainWindow):
             self.tabs.addTab(s.name)
         self.tabs.setCurrentIndex(self.doc.index)
         self.tabs.blockSignals(False)
-        self.tabs.setVisible(self.tabs.count() > 0)
 
     def _fill_table(self):
         s = self.doc.sheet

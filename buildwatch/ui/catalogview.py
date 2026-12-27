@@ -6,12 +6,12 @@ import json
 from PySide6.QtCore import QMimeData, QPoint, QRect, QSettings, QSize, Qt, Signal
 from PySide6.QtGui import QDrag, QFont, QIcon, QPalette
 from PySide6.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QStackedLayout,
-                               QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar, QToolButton, QVBoxLayout, QWidget)
+                               QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QVBoxLayout, QWidget)
 
 from .. import catalog, products
-from . import icons
+from . import icons, theme
 from .render import num
-from .widgets import Combo, Flow, Option, OptionalSpin, button, label
+from .widgets import Combo, Option, OptionalSpin, Raster, Slot, Tabs, Trimmed, button, fixed_scroll, keep_space, label
 from .zonehelp import ZoneHelp, swatch
 
 MIME = "application/x-buildwatch-device"
@@ -165,7 +165,7 @@ class CatalogView(QWidget):
     picked = Signal(object)
     reset = Signal()
     filled = Signal()
-    TAGS = 6  # so viele gesetzte Filter stehen über der Liste, der Rest als Zahl
+    TAGS = 6  # Zellen für gesetzte Filter über der Liste. Sind es mehr, nennt die letzte den Rest
 
     def __init__(self, key: str = "liste", norm: str = "iec", beside: bool = False):
         """`key`: Unter diesem Namen bleiben Filter und Sortierung auch nach dem Beenden gespeichert.
@@ -184,6 +184,7 @@ class CatalogView(QWidget):
         self.more_btn = QPushButton("Filter")
         self.more_btn.setAutoDefault(False)
         self.more_btn.setProperty("filter", True)
+        self.more_btn.setFixedWidth(84)
         self.more_btn.clicked.connect(self._show_more)
         self.sort = Combo()
         self.sort.setAccessibleName("Sortieren nach")
@@ -194,12 +195,15 @@ class CatalogView(QWidget):
         self.flip = QToolButton()
         self.flip.setCheckable(True)
         self.flip.setProperty("flip", True)
+        self.flip.setFixedSize(32, 32)
         self.flip.toggled.connect(lambda _: self._sorted())
         self.count = label("", "muted")
         self.clear_btn = button("Zurücksetzen", self.clear)
         self.clear_btn.setProperty("link", True)
         self.clear_btn.setAutoDefault(False)
-        self.tags = Flow()
+        keep_space(self.clear_btn)
+        columns = 3 if beside else 2
+        self.tags = Raster(columns, self.TAGS // columns, 24, "Kein Filter gesetzt")
         head = QHBoxLayout()
         head.addWidget(self.count, 1)
         head.addWidget(self.clear_btn)
@@ -207,6 +211,7 @@ class CatalogView(QWidget):
                           "Schlagwörter wie „4K“, „außen“, „IR“, „8 MP“, „P-Serie“ oder „Vandalismus“.", "muted", True)
         self.none.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.list = _List()
+        fixed_scroll(self.list)
         self.list.template = self.template
         self.list.setItemDelegate(_Row(self.list))
         self.list.setUniformItemSizes(True)
@@ -238,8 +243,10 @@ class CatalogView(QWidget):
         box.addLayout(tools)
         box.addWidget(self.tags)
         box.addLayout(head)
-        box.addWidget(self.list, 1)
-        box.addWidget(self.none, 1)
+        self.hits = QStackedLayout()  # Liste und Hinweis auf derselben Fläche
+        self.hits.addWidget(self.list)
+        self.hits.addWidget(self.none)
+        box.addLayout(self.hits, 1)
         self.apply_state(self._saved())
 
     # --- Aufbau der Filter ---
@@ -271,11 +278,10 @@ class CatalogView(QWidget):
         box.setContentsMargins(16, 6, 16, 12)
         box.setSpacing(0)
         self.pages.addWidget(page)
-        self.tabs = QTabBar()
-        self.tabs.setDrawBase(False)
+        self.tabs = Tabs(" (0)")
         self.tabs.setExpanding(True)
         self.sheets = QStackedLayout()
-        for name, build in (("Modell", self._model_page), ("Bild und Reichweite", self._image_page), ("Ausstattung", self._equip_page)):
+        for name, build in (("Modell", self._model_page), ("Bild, Reichweite", self._image_page), ("Ausstattung", self._equip_page)):
             self.tabs.addTab(name)
             sheet = QWidget()
             col = QVBoxLayout(sheet)
@@ -301,7 +307,7 @@ class CatalogView(QWidget):
     @staticmethod
     def _name(text: str):
         w = label(text)
-        w.setMinimumWidth(100)  # Felder aller Seiten an einer Kante
+        w.setFixedWidth(theme.LABEL_W)  # Felder aller Seiten an einer Kante
         return w
 
     def _model_page(self, box):
@@ -324,14 +330,14 @@ class CatalogView(QWidget):
         box.addSpacing(4)
         box.addLayout(row)
         self._title(box, "Bauform")
-        flow = Flow()
+        flow = Raster(2)
         for k, v in products.FORMS.items():
             self.forms[k] = b = Option(v)
             b.toggled.connect(lambda _: self._edited())
             flow.add(b)
         box.addWidget(flow)
         self._title(box, "Einsatzort")
-        flow = Flow()
+        flow = Raster(2)
         for c in PLACE:
             flow.add(self._chip(*c))
         box.addWidget(flow)
@@ -354,7 +360,7 @@ class CatalogView(QWidget):
             row.addWidget(label(name, "muted"))
             row.addWidget(s)
         box.addLayout(row)
-        flow = Flow()
+        flow = Raster(3)
         for c in IMAGE:
             flow.add(self._chip(*c))
         box.addWidget(flow)
@@ -379,7 +385,7 @@ class CatalogView(QWidget):
     def _equip_page(self, box):
         for i, (title, chips) in enumerate(EQUIP):
             self._title(box, title, not i)
-            flow = Flow()
+            flow = Raster(2, cell=26)
             for c in chips:
                 flow.add(self._chip(*c))
             box.addWidget(flow)
@@ -402,7 +408,7 @@ class CatalogView(QWidget):
         for r, v in enumerate(reversed(catalog.levels(self.norm))):
             s = OptionalSpin(9999, " m")
             s.setAccessibleName(f"Reichweite {v.name}")
-            s.setFixedWidth(130)
+            s.setFixedWidth(128)
             s.setValue(int(self.reach.get(v.px_m, 0)))
             s.valueChanged.connect(lambda m, px=v.px_m: self._zone(px, m))
             name = label(f"{swatch(v.color)} {v.name}")
@@ -422,6 +428,7 @@ class CatalogView(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        fixed_scroll(scroll)
         scroll.setWidget(ZoneHelp(self.norm))
         box.addWidget(scroll, 1)
         box.addWidget(back, 0, Qt.AlignmentFlag.AlignLeft)
@@ -484,7 +491,7 @@ class CatalogView(QWidget):
         self._page(0)
         for w in (self.more, *self.more.findChildren(QWidget)):
             w.ensurePolished()  # erst mit der Gestaltung stimmt die Höhe
-        self.more.resize(self.more.width(), self.pages.widget(0).heightForWidth(self.more.width()))
+        self.more.resize(self.more.width(), max(self.pages.widget(0).heightForWidth(self.more.width()), self.more.minimumSizeHint().height()))
         at = self.more_btn.mapToGlobal(self.more_btn.rect().topLeft())
         # Am Fenster ausrichten: Wayland verrät nicht, wo es auf dem Bildschirm liegt
         area = QRect(self.window().mapToGlobal(QPoint(0, 0)), self.window().size())
@@ -630,20 +637,22 @@ class CatalogView(QWidget):
         self.more_btn.setProperty("active", bool(active))
         self.more_btn.style().unpolish(self.more_btn)
         self.more_btn.style().polish(self.more_btn)
-        for i, name in enumerate(("Modell", "Bild und Reichweite", "Ausstattung")):
+        for i, name in enumerate(("Modell", "Bild, Reichweite", "Ausstattung")):
             n = sum(page == i for page, *_ in active)
             self.tabs.setTabText(i, f"{name} ({n})" if n else name)
         self.tags.clear()
-        for page, text, undo in active[:self.TAGS]:
-            b = button(f"{text}  ×", undo)
+        shown = active if len(active) <= self.TAGS else active[:self.TAGS - 1]
+        for page, text, undo in shown:
+            b = Trimmed(f"{text}  ×", undo)
             b.setProperty("tag", True)
-            b.setAutoDefault(False)
             b.setToolTip(f"Filter „{text}“ entfernen")
             b.setAccessibleName(b.toolTip())
             self.tags.add(b)
-        if len(active) > self.TAGS:
-            self.tags.add(label(f"und {len(active) - self.TAGS} weitere", "muted"))
-        self.tags.setVisible(bool(active))
+        if rest := active[len(shown):]:
+            w = Slot(1, align=Qt.AlignmentFlag.AlignVCenter)
+            w.setText(f"und {len(rest)} weitere")
+            w.setToolTip("\n".join(text for _, text, _ in rest))
+            self.tags.add(w)
         self.clear_btn.setVisible(bool(active or self.text))
 
     def set_text(self, text: str) -> int:
@@ -680,8 +689,7 @@ class CatalogView(QWidget):
                 self.list.setCurrentItem(it)
         self.count.setText("1 Modell" if len(hits) == 1 else f"{len(hits)} Modelle")
         self.more_count.setText(self.count.text())
-        self.list.setVisible(bool(hits))
-        self.none.setVisible(not hits)
+        self.hits.setCurrentWidget(self.list if hits else self.none)
         self.filled.emit()
         return len(hits)
 

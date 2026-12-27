@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from PySide6.QtCore import QUrl
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import QCheckBox, QLineEdit, QMessageBox
 
@@ -102,10 +103,10 @@ def test_missing_camera_link(win, qtbot):
     d = next(d for d in win.doc.project.devices() if d.name == "K01")
     d.purpose = ""
     win.open("anforderungen")
-    note = next(x for x in win.scroll.widget().findChildren(docwindow.label("").__class__) if "K01: Zweck fehlt" in x.text())
+    note = next(x for x in win.scroll.widget().findChildren(docwindow.Note) if "K01: Zweck fehlt" in x.toPlainText())
     with qtbot.waitSignal(win.show_device) as s:
-        note.linkActivated.emit(d.id)
-    assert s.args == [d.id] and d.id in note.text()
+        note.anchorClicked.emit(QUrl(d.id))
+    assert s.args == [d.id] and d.id in note.html
 
 
 def test_service_records(win):

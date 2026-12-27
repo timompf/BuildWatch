@@ -9,15 +9,15 @@ from PySide6.QtCore import QBuffer, QByteArray, QDate, QIODevice, QLocale, QRect
 from PySide6.QtGui import QColor, QImage, QKeySequence, QPainter, QPalette, QShortcut
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDateEdit, QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QHBoxLayout, QHeaderView,
                                QInputDialog, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QScrollArea,
-                               QSplitter, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
+                               QSizePolicy, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem, QTextBrowser, QToolButton, QVBoxLayout, QWidget)
 
 from .. import signs
 from ..docs import auto, engine
 from ..docs.engine import Book, Context
 from ..docs.forms import BY_KEY, DOCUMENTS, Document, F, Section
-from . import pages
+from . import pages, theme
 from .doc import Doc
-from .widgets import Combo, button, label
+from .widgets import Combo, Slot, button, fixed_scroll, label
 
 WHOLE = "gesamt"
 GROUPS = ("Kundendokumentation", "Protokolle", "Datenschutz")
@@ -53,24 +53,22 @@ def use_profile(book: Book) -> bool:
 
 # --- Eingaben ---
 class LongText(QPlainTextEdit):
-    """Wächst mit dem Text."""
+    """Mehrzeiliges Feld mit fester Höhe. Längerer Text rollt im Feld, damit beim Tippen nichts darunter wandert."""
+    LINES = 3
 
     def __init__(self, text: str, slot):
         super().__init__(text)
         self.setTabChangesFocus(True)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        fixed_scroll(self)
         self.textChanged.connect(lambda: slot(self.toPlainText()))
-        self.document().documentLayout().documentSizeChanged.connect(self._grow)
-        self._grow()
+        self._size()
 
-    def _grow(self, *_):
-        n = min(max(int(self.document().size().height()), 2), 14)
-        self.setFixedHeight(n * self.fontMetrics().lineSpacing() + 20)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded if n == 14 else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    def _size(self):
+        self.setFixedHeight(self.LINES * self.fontMetrics().lineSpacing() + 20)
 
     def showEvent(self, e):
         super().showEvent(e)
-        self._grow()
+        self._size()  # erst mit der Gestaltung stimmt die Schrift
 
 
 class DateField(QWidget):
@@ -88,8 +86,14 @@ class DateField(QWidget):
         self.edit.wheelEvent = lambda e: e.ignore()
         self.set_btn = button("Datum eintragen", self._today)
         self.del_btn = button("Entfernen", self._clear)
-        for w in (self.edit, self.del_btn, self.set_btn):
-            row.addWidget(w)
+        empty = QLineEdit(placeholderText="offen", enabled=False)
+        # Beide Zustände teilen sich dieselben zwei Zellen
+        self.cells = [QStackedWidget(), QStackedWidget()]
+        for s, on, off, w in zip(self.cells, (self.edit, self.del_btn), (empty, self.set_btn), (136, 144)):
+            s.addWidget(off)
+            s.addWidget(on)
+            s.setFixedSize(w, theme.ROW)
+            row.addWidget(s)
         row.addStretch()
         d = QDate.fromString(value, "yyyy-MM-dd")
         self.edit.setDate(d if d.isValid() else QDate.currentDate())
@@ -97,7 +101,8 @@ class DateField(QWidget):
         self.edit.dateChanged.connect(lambda d: self.slot(d.toString("yyyy-MM-dd")))
 
     def _show(self, on):
-        self.edit.setVisible(on), self.del_btn.setVisible(on), self.set_btn.setVisible(not on)
+        for s in self.cells:
+            s.setCurrentIndex(int(on))
 
     def _today(self):
         self._show(True)
@@ -107,6 +112,29 @@ class DateField(QWidget):
     def _clear(self):
         self._show(False)
         self.slot("")
+
+
+class Note(QTextBrowser):
+    """Hinweis mit Verweisen. Die Höhe steht mit dem ersten Text fest, danach rollt er im Feld."""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("note")
+        self.setOpenLinks(False)
+        self.document().setDocumentMargin(0)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.rows = 0
+        self.html = ""
+
+    def show_lines(self, html: str):
+        if html == self.html:
+            return
+        self.html = html
+        self.setHtml(html)
+        if not self.rows:
+            self.rows = min(html.count("<br>") + 1, 5)
+            self.setFixedHeight(self.rows * self.fontMetrics().lineSpacing() + 4)
 
 
 def combo(options, value, slot) -> Combo:
@@ -122,7 +150,12 @@ def combo(options, value, slot) -> Combo:
 
 
 class Grid(QTableWidget):
-    """Tabelle ohne eigenen Rollbalken."""
+    """Tabelle ohne eigenen Rollbalken.
+
+    Nur die Spalten in `fixed` (feste Texte) bestimmen die Zeilenhöhe. Eingaben enden mit „…“ und stehen ganz im Hinweis.
+    """
+    ROW = 34
+    fixed: tuple[int, ...] = ()
 
     def __init__(self, heads, widths):
         super().__init__(0, len(heads))
@@ -149,10 +182,24 @@ class Grid(QTableWidget):
         self.fit()
 
     def fit(self):
-        self.resizeRowsToContents()
+        fm = self.fontMetrics()
+        for r in range(self.rowCount()):
+            need = self.ROW
+            for c in self.fixed:
+                if (it := self.item(r, c)) and self.columnSpan(r, c) == 1:
+                    room = self.columnWidth(c) - (44 if it.flags() & Qt.ItemFlag.ItemIsUserCheckable else 20)
+                    need = max(need, fm.boundingRect(0, 0, max(room, 40), 9999, Qt.TextFlag.TextWordWrap, it.text()).height() + 12)
+            if self.rowHeight(r) != need:
+                self.setRowHeight(r, need)
         h = self.horizontalHeader().sizeHint().height() + sum(self.rowHeight(i) for i in range(self.rowCount())) + 4
         if h != self.height():
             self.setFixedHeight(h)
+
+
+def _tip(it: QTableWidgetItem):
+    it.tableWidget().blockSignals(True)
+    it.setToolTip(it.text())
+    it.tableWidget().blockSignals(False)
 
 
 class RowsField(QWidget):
@@ -183,7 +230,8 @@ class RowsField(QWidget):
                 if options and options != ("",):
                     g.setCellWidget(r, c, combo([("", "")] + [(o, o) for o in options], v, lambda x, r=r, key=key: self._put(r, key, x)))
                 else:
-                    g.setItem(r, c, QTableWidgetItem(engine.german_date(v)))
+                    g.setItem(r, c, it := QTableWidgetItem(engine.german_date(v)))
+                    it.setToolTip(it.text())
             if r < len(self.rows):
                 b = QToolButton()
                 b.setText("×")
@@ -200,6 +248,7 @@ class RowsField(QWidget):
 
     def _edited(self, it):
         if it.column() < len(self.f.cols):
+            _tip(it)
             self._put(it.row(), self.f.cols[it.column()][0], it.text())
 
     def _put(self, r, key, value):
@@ -224,12 +273,14 @@ class RowsField(QWidget):
 class ResultsField(Grid):
     """Prüfpunkte mit Ergebnis. rows: (Kennung, Text, Soll, Pflicht, Gruppe)"""
 
-    def __init__(self, rows, values: dict, answers, slot, measure: bool = False, hidden=(), on_hide=None):
+    def __init__(self, rows, values: dict, answers, slot, measure: bool = False, hidden=(), on_hide=None, off=()):
+        """`off`: Punkte, die nicht gelten. Sie behalten ihre Zeile, lassen sich aber nicht ausfüllen."""
         self.cols = ["text"] + (["soll", "w"] if measure else []) + ["r", "n"]
         heads = ["Prüfpunkt"] + (["Soll", "Ist"] if measure else []) + ["Ergebnis", "Bemerkung"]
         super().__init__(heads, [27, 25, 13, 16, 19] if measure else [48, 18, 34])
         self.data = {k: dict(v) for k, v in values.items() if isinstance(v, dict)}
         self.slot, self.on_hide = slot, on_hide
+        self.fixed = tuple(i for i, k in enumerate(self.cols) if k in ("text", "soll"))
         self.setAccessibleName("Prüfpunkte")
         ro = Qt.ItemFlag.ItemIsEnabled
         last = ""
@@ -253,7 +304,9 @@ class ResultsField(Grid):
             v = self.data.get(id_, {})
             for c, k in enumerate(self.cols):
                 if k == "r":
-                    self.setCellWidget(r, c, combo(answers, str(v.get("r", "")), lambda x, id_=id_: self._put(id_, "r", x)))
+                    w = combo(answers, str(v.get("r", "")), lambda x, id_=id_: self._put(id_, "r", x))
+                    w.setEnabled(id_ not in off)
+                    self.setCellWidget(r, c, w)
                     continue
                 it = QTableWidgetItem({"text": text, "soll": soll}.get(k, str(v.get(k, ""))))
                 it.setData(Item, id_)
@@ -263,6 +316,10 @@ class ResultsField(Grid):
                     it.setFlags(ro | Qt.ItemFlag.ItemIsUserCheckable)
                     it.setCheckState(Qt.CheckState.Unchecked if id_ in hidden else Qt.CheckState.Checked)
                     it.setToolTip("Haken entfernen, dann entfällt der Punkt im Dokument")
+                if k in ("w", "n"):
+                    it.setToolTip(it.text())
+                if id_ in off:
+                    it.setFlags(Qt.ItemFlag.NoItemFlags)
                 self.setItem(r, c, it)
         self.itemChanged.connect(self._edited)
         self.fit()
@@ -272,8 +329,8 @@ class ResultsField(Grid):
         if k == "text":
             self.on_hide(it.data(Item), it.checkState() == Qt.CheckState.Unchecked)
         elif k in ("w", "n"):
+            _tip(it)
             self._put(it.data(Item), k, it.text())
-            self.fit()
 
     def _put(self, id_, k, v):
         self.data.setdefault(id_, {})[k] = v
@@ -353,12 +410,15 @@ class DocWindow(QWidget):
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.setMinimumWidth(430)
+        fixed_scroll(self.scroll)
+        fixed_scroll(self.list)
         self.view = PagesView()
         self.preview = QScrollArea()
         self.preview.setObjectName("preview")
         self.preview.setWidgetResizable(True)
         self.preview.setWidget(self.view)
         self.preview.setMinimumWidth(220)
+        fixed_scroll(self.preview)
         for w, n in ((self.list, 260), (self.scroll, 620), (self.preview, 560)):
             self.split.addWidget(w)
         self.split.setSizes([260, 620, 560])
@@ -386,10 +446,10 @@ class DocWindow(QWidget):
         row = QHBoxLayout(w)
         row.setContentsMargins(16, 8, 12, 8)
         row.setSpacing(8)
-        self.head = label("", "heading")
-        row.addWidget(self.head)
-        self.state = label("", "muted")
-        row.addWidget(self.state, 1)
+        self.head = Slot(1, "heading", Qt.AlignmentFlag.AlignVCenter)
+        self.state = Slot(1, align=Qt.AlignmentFlag.AlignVCenter)
+        for t in (self.head, self.state):
+            row.addWidget(t, 1)
         self.blank = QCheckBox("Leere Felder als Formular")
         self.blank.setToolTip("Druckt auch leere Wahlfelder mit Schreiblinien, zum Ausfüllen vor Ort")
         self.blank.toggled.connect(lambda _: self.timer.start(0))
@@ -637,8 +697,6 @@ class DocWindow(QWidget):
         more.setMenu(m)
         row.addWidget(more)
         self.box.addLayout(row)
-        if not on:
-            return
         if s.intro:
             self.box.addWidget(label(s.intro, "muted", True))
         g = QGridLayout()
@@ -646,12 +704,12 @@ class DocWindow(QWidget):
         g.setHorizontalSpacing(12)
         g.setVerticalSpacing(8)
         for f in s.fields:
-            if f.kind == "sign" or not book.applies(f, self.run):
-                continue
-            self._field(g, d, s, f, book)
+            if f.kind != "sign":
+                self._field(g, d, s, f, book, on and book.applies(f, self.run))
         self.box.addLayout(g)
 
-    def _field(self, g: QGridLayout, d: Document, s: Section, f: F, book: Book):
+    def _field(self, g: QGridLayout, d: Document, s: Section, f: F, book: Book, active: bool = True):
+        """Abgewählte und nicht zutreffende Felder bleiben an ihrem Platz und sind gesperrt."""
         r = g.rowCount()
         shown = f.must or not book.hidden(d, f.key)
         wide = f.kind in ("table", "checks", "auto")
@@ -668,6 +726,7 @@ class DocWindow(QWidget):
                 c.setChecked(shown)
                 c.setToolTip("Haken entfernen, dann entfällt der Punkt. Leere Punkte entfallen von selbst.")
                 c.setAccessibleName(f"{f.label} drucken")
+                c.setEnabled(active)
                 c.toggled.connect(lambda v: (self.book.set_hidden(d, f.key, not v), self._changed(), self.stale.start(0)))
                 cell.addWidget(c, 0, Qt.AlignmentFlag.AlignTop)
                 if not wide:
@@ -682,11 +741,10 @@ class DocWindow(QWidget):
                 x.clicked.connect(lambda _=0: self.remove_own(d, f.key, f.label))
                 cell.addWidget(x, 0, Qt.AlignmentFlag.AlignTop)
             g.addLayout(cell, r, 0, 1, 2 if wide else 1, Qt.AlignmentFlag.AlignTop)
-        if not shown:
-            return
         w = self._editor(d, f, book)
         if w is None:
             return
+        w.setEnabled(active and shown)
         if f.help:
             w.setToolTip(f.help) if not isinstance(w, QLineEdit | QPlainTextEdit) else w.setPlaceholderText(f.help)
         if not isinstance(w, QWidget) or not w.accessibleName():
@@ -759,6 +817,7 @@ class DocWindow(QWidget):
         if k.startswith("pruef_"):
             ts = [t for t in auto.tests(book) if t.group == k]
             aus = book.layout(d.key)["aus"]
+            off = []
             if k == "pruef_kameras":
                 kinds = dict((t.id.split(".")[-1], t.text) for t in ts if not t.must)
                 if kinds:
@@ -771,10 +830,10 @@ class DocWindow(QWidget):
                         row.addWidget(c)
                     row.addStretch()
                     box.addLayout(row)
-                ts = [t for t in ts if t.must or t.id.split(".")[-1] not in aus]
+                off = [t.id for t in ts if not t.must and t.id.split(".")[-1] in aus]
             if ts:
                 box.addWidget(ResultsField([(t.id, t.text, t.soll, t.must, t.head) for t in ts], auto.results(book), RESULTS,
-                                           store("pruefung.punkte"), True, aus, hide))
+                                           store("pruefung.punkte"), True, aus, hide, off))
             else:
                 box.addWidget(label("Noch nichts geplant.", "muted"))
             return w
@@ -787,23 +846,22 @@ class DocWindow(QWidget):
             box.addWidget(ResultsField([(x, BY_KEY[x].title, "", True, "") for x in auto.handover_docs(book)],
                                        auto._dict(book.values.get("uebergabe.unterlagen")), ANSWERS, store("uebergabe.unterlagen")))
             return w
-        note = label("", "muted", True)
-        note.setTextFormat(Qt.TextFormat.RichText)
-        note.linkActivated.connect(self.show_device.emit)
+        note = Note()
+        note.anchorClicked.connect(lambda u: self.show_device.emit(u.toString()))
         box.addWidget(note)
 
         def show():
             from html import escape
             b = self.book
             if not f.must and not b.filled(f, self.run):
-                note.setText("Kommt aus der Planung. Noch leer, entfällt deshalb.")
+                note.show_lines("Kommt aus der Planung. Noch leer, entfällt deshalb.")
                 return
             miss = auto.missing(b, f.key, self.run) if f.must else []
             t = "Kommt aus der Planung."
             if miss:
                 t += "".join("<br>" + (f"<a href='{dev}'>{escape(m)}</a>" if dev else escape(m)) for m, dev in miss[:12])
                 t += f"<br>und {len(miss) - 12} weitere" if len(miss) > 12 else ""
-            note.setText(t)
+            note.show_lines(t)
         self.notes.append(show)
         return w
 

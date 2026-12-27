@@ -1,10 +1,12 @@
 """Kleine Bausteine für Formulare."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter, QPalette, QPen
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QLineEdit, QPlainTextEdit,
-                               QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtCore import QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette, QPen, QTextLayout, QTextOption
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QLabel, QLineEdit,
+                               QPlainTextEdit, QPushButton, QScrollBar, QSizePolicy, QSpinBox, QTabBar, QToolTip, QVBoxLayout, QWidget)
+
+from . import theme
 
 
 def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
@@ -22,6 +24,112 @@ def button(text: str, slot, primary: bool = False) -> QPushButton:
     if primary:
         b.setProperty("primary", True)
     return b
+
+
+class Slot(QLabel):
+    """Text auf festem Platz: immer `lines` Zeilen hoch, egal wie lang der Text ist.
+
+    Was nicht passt, endet mit „…“ und steht ganz im Hinweis und nach einem Klick. `text()` liefert immer den ganzen Text.
+    """
+
+    def __init__(self, lines: int = 1, name: str = "muted", align=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop):
+        super().__init__()
+        self.lines, self.full, self.cut = lines, "", False
+        self.setObjectName(name)
+        self.setIndent(0)
+        self.setAlignment(align)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+
+    def text(self) -> str:
+        return self.full
+
+    def setText(self, text: str):
+        if text != self.full:
+            self.full = text
+            self.setAccessibleName(text)
+            self._lay()
+
+    def sizeHint(self):
+        return QSize(40, self.lines * self.fontMetrics().lineSpacing())
+
+    minimumSizeHint = sizeHint
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._lay()
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() in (e.Type.FontChange, e.Type.StyleChange):
+            self._lay()
+
+    def _wrapped(self) -> list[str]:
+        opt = QTextOption()
+        opt.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        out = []
+        for part in self.full.split("\n") if self.full else []:
+            lay = QTextLayout(part, self.font())
+            lay.setTextOption(opt)
+            lay.beginLayout()
+            while (line := lay.createLine()).isValid():
+                line.setLineWidth(max(self.width(), 20))
+                out.append(part[line.textStart():line.textStart() + line.textLength()].rstrip())
+            lay.endLayout()
+        return out
+
+    def _lay(self):
+        rows = self._wrapped()
+        self.cut = len(rows) > self.lines
+        if self.cut:
+            last = f"{rows[self.lines - 1]} …"
+            if self.fontMetrics().horizontalAdvance(last) > self.width():
+                last = self.fontMetrics().elidedText(rows[self.lines - 1] + " " + rows[self.lines], Qt.TextElideMode.ElideRight, self.width())
+            rows = [*rows[:self.lines - 1], last]
+        super().setText("\n".join(rows))
+        self.setToolTip(self.full if self.cut else "")
+
+    def mousePressEvent(self, e):
+        if self.cut:
+            QToolTip.showText(e.globalPosition().toPoint(), self.full, self)
+        else:
+            super().mousePressEvent(e)
+
+
+class _Bar(QScrollBar):
+    """Hält seinen Platz frei und zeichnet sich nur, wenn es etwas zu rollen gibt."""
+
+    def paintEvent(self, e):
+        if self.maximum() > self.minimum():
+            super().paintEvent(e)
+
+
+def fixed_scroll(area) -> None:
+    """Der Rollbalken darf die Breite des Inhalts nicht ändern, wenn er erscheint oder verschwindet."""
+    area.setVerticalScrollBar(_Bar(area))
+    area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+
+
+def keep_space(w: QWidget) -> None:
+    """Ausgeblendet bleibt der Platz frei."""
+    p = w.sizePolicy()
+    p.setRetainSizeWhenHidden(True)
+    w.setSizePolicy(p)
+
+
+def cells(*widgets, columns: int = 0) -> QGridLayout:
+    """Zeile aus gleich breiten Spalten. `None` lässt eine Spalte frei."""
+    g = QGridLayout()
+    g.setContentsMargins(0, 0, 0, 0)
+    g.setSpacing(8)
+    for c in range(columns or len(widgets)):
+        g.setColumnStretch(c, 1)
+        g.setColumnMinimumWidth(c, 1)
+    for c, w in enumerate(widgets):
+        if w is not None:
+            w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            g.addWidget(w, 0, c)
+    return g
 
 
 class _Head(QPushButton):
@@ -50,13 +158,13 @@ class Fold(QWidget):
         self.head.setCheckable(True)
         self.head.setChecked(QSettings().value(self.key, open_, bool))
         self.head.toggled.connect(self._toggle)
-        self.info = label("", "muted")
-        self.info.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.info = Slot(1, align=Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         row = QVBoxLayout(self.head)
-        row.setContentsMargins(90, 2, 18, 0)
+        bold = QFont(self.font())
+        bold.setWeight(QFont.Weight.DemiBold)
+        row.setContentsMargins(QFontMetrics(bold).horizontalAdvance(title) + 16, 2, 18, 0)
         row.addWidget(self.info)
         self.info.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.info.setMinimumWidth(1)
         self.body = QWidget()
         self.box = QVBoxLayout(self.body)
         self.box.setContentsMargins(0, 0, 0, 8)
@@ -132,77 +240,110 @@ class Option(QPushButton):
             p.drawText(r, mid | Qt.AlignmentFlag.AlignRight, str(self.n))
 
 
-class Flow(QWidget):
-    """Reiht Bausteine nebeneinander und bricht um."""
-    GAP = 6
+class Raster(QWidget):
+    """Feste Zahl gleich breiter Spalten. Jeder Baustein behält seine Zelle, nichts bricht um.
 
-    def __init__(self):
+    Mit `rows` steht auch die Höhe fest, `hint` füllt dann die leere Fläche.
+    """
+    GAP = 4
+
+    def __init__(self, columns: int, rows: int = 0, cell: int = 28, hint: str = ""):
         super().__init__()
+        self.columns, self.rows, self.cell, self.hint = columns, rows, cell, hint
         self.items: list[QWidget] = []
-        sp = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        sp.setHeightForWidth(True)
-        self.setSizePolicy(sp)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
     def add(self, w: QWidget):
         w.setParent(self)
         self.items.append(w)
         w.show()
-        self._changed()
+        self._place()
+        self.updateGeometry()
 
     def clear(self):
         for w in self.items:
             w.hide()
             w.deleteLater()
         self.items = []
-        self._changed()
-
-    def _changed(self):
-        self._place(self.width())
         self.updateGeometry()
+        self.update()
 
-    def _place(self, width: int, apply: bool = True) -> int:
-        x = y = row = 0
-        for w in self.items:
-            w.ensurePolished()
-            s = w.sizeHint()
-            if x and x + s.width() > width:
-                x, y, row = 0, y + row + self.GAP, 0
-            if apply:
-                w.setGeometry(QRect(QPoint(x, y), QSize(min(s.width(), max(width, 1)), s.height())))
-            x += s.width() + self.GAP
-            row = max(row, s.height())
-        return y + row
+    def _rect(self, i: int) -> QRect:
+        w = self.width() + self.GAP
+        r, c = divmod(i, self.columns)
+        left, right = w * c // self.columns, w * (c + 1) // self.columns - self.GAP
+        return QRect(left, r * (self.cell + self.GAP), max(right - left, 1), self.cell)
+
+    def _place(self):
+        for i, w in enumerate(self.items):
+            w.setGeometry(self._rect(i))
 
     def resizeEvent(self, e):
-        self._place(self.width())
-        self.updateGeometry()
+        super().resizeEvent(e)
+        self._place()
 
-    def hasHeightForWidth(self):
-        return True
-
-    def heightForWidth(self, width):
-        return self._place(width, False)
+    def paintEvent(self, _):
+        if self.hint and not self.items:
+            p = QPainter(self)
+            p.setPen(self.palette().color(QPalette.ColorRole.PlaceholderText))
+            p.drawText(QRect(0, 0, self.width(), self.cell), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.hint)
 
     def sizeHint(self):
-        return QSize(120, self._place(max(self.width(), 120), False))
+        n = self.rows or -(-len(self.items) // self.columns)
+        return QSize(120, max(n * (self.cell + self.GAP) - self.GAP, 0))
 
     def minimumSizeHint(self):
-        return QSize(60, self._place(max(self.width(), 60), False))
+        return QSize(60, self.sizeHint().height())
+
+
+class Trimmed(QPushButton):
+    """Knopf in einer festen Zelle. Zu langer Text endet mit „…“, `text()` bleibt vollständig."""
+
+    def __init__(self, text: str, slot):
+        super().__init__()
+        self.full = text
+        self.setAccessibleName(text)
+        self.setAutoDefault(False)
+        self.clicked.connect(lambda: slot())
+
+    def text(self) -> str:
+        return self.full
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.ensurePolished()
+        super().setText(self.fontMetrics().elidedText(self.full, Qt.TextElideMode.ElideRight, max(self.width() - 18, 8)))
+
+
+class Tabs(QTabBar):
+    """Reiter mit fester Breite. `reserve` ist der längste Zusatz, der hinter einem Titel stehen kann."""
+
+    def __init__(self, reserve: str = ""):
+        super().__init__()
+        self.reserve = reserve
+        self.setDrawBase(False)
+        self.setElideMode(Qt.TextElideMode.ElideNone)
+
+    def tabSizeHint(self, i: int) -> QSize:
+        fm = self.fontMetrics()
+        return QSize(fm.horizontalAdvance(self.tabText(i).split(" (")[0] + self.reserve) + 20, super().tabSizeHint(i).height())
+
+    minimumTabSizeHint = tabSizeHint
 
 
 class Levels(QWidget):
-    """Reichweite je Qualitätsstufe als Balken."""
+    """Reichweite je Qualitätsstufe als Balken. Jede Stufe behält ihre Zeile, ohne Reichweite steht dort ein Strich."""
     ROW = 22
 
     def __init__(self):
         super().__init__()
-        self.rows: list[tuple[str, str, float]] = []
+        self.rows: list[tuple[str, str, float | None]] = []
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def set_rows(self, rows):
         if rows != self.rows:
             self.rows = rows
-            self.setAccessibleName(", ".join(f"{n} bis {_num(m)} m" for n, _, m in rows))
+            self.setAccessibleName(", ".join(f"{n} bis {_num(m)} m" if m else f"{n} nicht erreicht" for n, _, m in rows))
             self.updateGeometry()
             self.update()
 
@@ -216,18 +357,20 @@ class Levels(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         fm = p.fontMetrics()
         left = max((fm.horizontalAdvance(n) for n, _, _ in self.rows), default=0) + 12
-        right = max((fm.horizontalAdvance(f"{_num(m)} m") for _, _, m in self.rows), default=0) + 10
-        far = max((m for _, _, m in self.rows), default=1)
+        right = fm.horizontalAdvance("0000,0 m") + 10
+        far = max((m for _, _, m in self.rows if m), default=1)
         text, line = self.palette().color(QPalette.ColorRole.WindowText), self.palette().color(QPalette.ColorRole.Window)
         w = max(self.width() - left - right, 10)
         for i, (name, color, m) in enumerate(self.rows):
             y = i * self.ROW
             p.setPen(text)
             p.drawText(QRectF(0, y, left, self.ROW), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, name)
-            p.drawText(QRectF(self.width() - right, y, right, self.ROW), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, f"{_num(m)} m")
+            p.drawText(QRectF(self.width() - right, y, right, self.ROW), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, f"{_num(m)} m" if m else "–")
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(line)
             p.drawRoundedRect(QRectF(left, y + 7, w, 8), 4, 4)
+            if not m:
+                continue
             p.setBrush(QColor(color))
             p.drawRoundedRect(QRectF(left, y + 7, max(w * m / far, 8), 8), 4, 4)
 
@@ -272,6 +415,7 @@ class OptionalSpin(_Quiet, QSpinBox):
         self.setSpecialValueText("beliebig")
         self.setSingleStep(5)
         self.setMinimumWidth(84)
+        self.setFixedHeight(theme.ROW)
 
     def focusInEvent(self, e):
         super().focusInEvent(e)
@@ -303,6 +447,7 @@ class Form(QFormLayout):
         self._sync = []
         self.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        self.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
         self.setHorizontalSpacing(8)
         self.setVerticalSpacing(8)
         self.setContentsMargins(0, 0, 0, 0)
@@ -338,7 +483,10 @@ class Form(QFormLayout):
     def row(self, title: str, w: QWidget):
         """Beschriftung mit fester Breite, damit die Felder aller Abschnitte an einer Kante stehen."""
         lab = QLabel(title)
-        lab.setMinimumWidth(112)
+        lab.setFixedWidth(theme.LABEL_W)
+        if not isinstance(w, QPlainTextEdit):  # Beschriftung und Feld auf einer Linie
+            lab.setFixedHeight(theme.ROW)
+            w.setFixedHeight(theme.ROW)
         lab.setBuddy(w)
         self.addRow(lab, w)
 
@@ -380,7 +528,7 @@ class Form(QFormLayout):
 
     def long_text(self, title, attr):
         w = QPlainTextEdit()
-        w.setFixedHeight(64)
+        w.setFixedHeight(72)
         w.setTabChangesFocus(True)
         self._bind(w, attr, w.setPlainText, title, None, "")
         w.textChanged.connect(lambda: self._set(attr, w.toPlainText(), None))

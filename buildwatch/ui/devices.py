@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLineEdit, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLineEdit, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from .. import catalog
 from . import icons
 from .catalogview import ROLE, CatalogView, facts, start_drag  # noqa: F401
-from .widgets import label
+from .widgets import Slot, Tabs, fixed_scroll, label
 
 
 class Palette(QTreeWidget):
@@ -83,8 +83,10 @@ class DevicePanel(QWidget):
         self.palette = Palette()
         self.catalog = CatalogView()
         self.tabs = QTabWidget()
+        self.tabs.setTabBar(Tabs(" (000)"))  # die Trefferzahl darf die Reiter nicht verschieben
         self.tabs.setDocumentMode(True)
         self.tabs.tabBar().setDrawBase(False)
+        fixed_scroll(self.palette)
         self.tabs.addTab(self.palette, "Allgemein")
         self.tabs.addTab(self.catalog, "Axis-Katalog")
         box = QVBoxLayout(self)
@@ -120,8 +122,7 @@ class ProductDialog(QDialog):
         self.search = QLineEdit(placeholderText="Modell oder Schlagwort, z. B. P32, Kuppel, 4K, außen, Vandalismus", clearButtonEnabled=True)
         self.search.setAccessibleName("Axis-Katalog durchsuchen")
         self.view = CatalogView("modellwechsel", norm, beside=True)
-        self.missing = label("", "muted", True)
-        self.missing.hide()
+        self.missing = Slot(2, align=Qt.AlignmentFlag.AlignVCenter)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.ok = bb.button(QDialogButtonBox.StandardButton.Ok)
         self.ok.setText("Modell übernehmen")
@@ -137,14 +138,16 @@ class ProductDialog(QDialog):
         box.setContentsMargins(16, 16, 16, 16)
         box.setSpacing(8)
         box.addWidget(self.search)
-        box.addWidget(self.missing)
         box.addWidget(self.view, 1)
         box.addWidget(label("Daten: Axis-Produktvergleichstabellen DACH, Q4 2026. Vor der Bestellung im Datenblatt prüfen.", "muted", True))
-        box.addWidget(bb)
+        foot = QHBoxLayout()
+        foot.addWidget(self.missing, 1)
+        foot.addWidget(bb)
+        box.addLayout(foot)
         self.current = current
         self.view.filled.connect(self._note)
         self._note()
-        if current and not self.missing.isHidden():  # nicht heimlich ein anderes Modell vorschlagen
+        if current and self.missing.text():  # nicht heimlich ein anderes Modell vorschlagen
             self.ok.setEnabled(False)
         elif self.view.list.count():
             self.view.select(current)
@@ -155,8 +158,7 @@ class ProductDialog(QDialog):
         """Sagt, warum das bisherige Modell nicht in der Liste steht."""
         rows = range(self.view.list.count())
         gone = bool(self.current) and not self.view.text and all(self.view.list.item(i).data(ROLE).name != self.current for i in rows)
-        self.missing.setText(f"{self.current} passt nicht zu den eingestellten Filtern und steht deshalb nicht in der Liste.")
-        self.missing.setVisible(gone)
+        self.missing.setText(f"{self.current} passt nicht zu den eingestellten Filtern und steht deshalb nicht in der Liste." if gone else "")
 
     def _find(self, text: str):
         if self.view.set_text(text) and not self.view.product():

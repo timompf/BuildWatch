@@ -6,16 +6,16 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon, QImage, QImageReader, QPixmap
+from PySide6.QtGui import QIcon, QImage, QImageReader, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
-                               QListWidgetItem, QMenu, QMessageBox, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
+                               QListWidgetItem, QMenu, QMessageBox, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from .. import calc, catalog, hardware, importer, products, signs
 from ..calc import _num, days_text
 from ..docs.engine import Book
 from ..docs.forms import LAENDER
 from ..model import Device, Photo, Revision
-from .widgets import button, label
+from .widgets import Slot, button, cells, fixed_scroll, label
 
 IMAGES = "Bilder (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff)"
 
@@ -28,14 +28,13 @@ def _pick(i, kinds) -> list[tuple[str, str]]:
     return [("", "Nicht zugeordnet")] + [(d.id, d.name + (f", {d.product}" if d.product else "")) for d in i.doc.project.devices() if d.type in kinds]
 
 
-def _result(i, make):
-    """Zeile, die sich mit jeder Änderung neu berechnet. make() liefert (Text, in Ordnung)."""
-    w = label("", wrap=True)
+def _result(i, make, lines: int = 2):
+    """Ergebnis auf festem Platz, rechnet mit jeder Änderung neu. make() liefert (Text, in Ordnung), das Wichtigste zuerst."""
+    w = Slot(lines)
 
     def show():
         text, ok = make()
         w.setText(text)
-        w.setVisible(bool(text))
         w.setObjectName("muted" if ok else "bad")
         w.style().polish(w)
     i._refresh.append(show)
@@ -108,7 +107,7 @@ def sign(i):
     box.addLayout(f)
     box.addWidget(_result(i, lambda: ("Nutzung wählen, dann steht hier, ob ein Schild vorgeschrieben ist.", True) if signs.duty(p) is None
                           else ("Ein Schild ist vorgeschrieben.", False) if signs.duty(p) and signs.who(p) == signs.WER[2]
-                          else (("Vorgeschrieben. " if signs.duty(p) else "Nicht vorgeschrieben. ") + signs.reason(p), True)))
+                          else (("Vorgeschrieben. " if signs.duty(p) else "Nicht vorgeschrieben. ") + signs.reason(p), True), 4))
 
 
 def lpr(i, sel):
@@ -124,11 +123,11 @@ def lpr(i, sel):
 
     def check():
         if not d.lpr:
-            return "", True
+            return "Erfassung ist aus.", True
         x = calc.plate(d)
         t = ("" if x.px < x.need else f"{x.px:.0f} px breit, nötig {x.need}. ") + f"Winkel {x.angle:.0f}°. Belichtung höchstens 1/{1 / x.shutter:.0f} s."
-        return "\n".join([t, *x.problems]), not x.problems
-    box.addWidget(_result(i, check))
+        return "\n".join([*x.problems, t]), not x.problems
+    box.addWidget(_result(i, check, 4))
 
 
 def connection(i, sel, camera: bool):
@@ -158,7 +157,7 @@ def connection(i, sel, camera: bool):
         if d.switch and d.port and any(x.switch == d.switch and x.port == d.port and x.id != d.id for x in p.devices()):
             return f"Anschluss {d.port} ist doppelt belegt.", False
         return "", True
-    box.addWidget(_result(i, problems))
+    box.addWidget(_result(i, problems, 1))
 
 
 def site(i, sel):
@@ -174,9 +173,9 @@ def site(i, sel):
 def accessories(i, sel):
     d = sel[0]
     box = i._fold("Zubehör", lambda: "1 Teil" if len(d.accessories) == 1 else f"{len(d.accessories)} Teile" if d.accessories else "keins")
-    lst = label("", wrap=True)
+    lst = Slot(3, "")
     box.addWidget(lst)
-    i._refresh.append(lambda: (lst.setText("\n".join(d.accessories)), lst.setVisible(bool(d.accessories))))
+    i._refresh.append(lambda: lst.setText("\n".join(d.accessories) or "Kein Zubehör gewählt."))
 
     def choose():
         dlg = AccessoryDialog(i, d)
@@ -185,7 +184,7 @@ def accessories(i, sel):
                 x.accessories = dlg.chosen()
             i.doc.touch()
             i.doc.commit()
-    box.addWidget(button("Zubehör wählen …", choose), 0, Qt.AlignmentFlag.AlignLeft)
+    box.addWidget(button("Zubehör wählen …", choose))
 
 
 class AccessoryDialog(QDialog):
@@ -286,16 +285,28 @@ def read_photo(path: str) -> tuple[bytes, str] | None:
     return importer.jpeg(img), "jpg"
 
 
+class _Photos(QListWidget):
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if not self.count():
+            p = QPainter(self.viewport())
+            p.setPen(self.palette().color(QPalette.ColorRole.PlaceholderText))
+            p.drawText(self.viewport().rect(), Qt.AlignmentFlag.AlignCenter, "Noch keine Fotos")
+
+
 def photos(i, d: Device | None):
     """Bilder zu einem Gerät, ohne Gerät zur Begehung."""
     p = i.doc.project
     own = lambda: [f for f in p.photos if f.device == (d.id if d else "")]
     box = i._fold("Fotos" if d else "Fotos der Begehung", lambda: str(len(own())) if own() else "keine")
-    lst = QListWidget()
+    lst = _Photos()
     lst.setObjectName("photos")
     lst.setIconSize(QSize(96, 64))
     lst.setAccessibleName("Fotos")
     lst.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    lst.setTextElideMode(Qt.TextElideMode.ElideRight)
+    lst.setFixedHeight(2 * 70 + 4)
+    fixed_scroll(lst)
     kinds = catalog.PHOTO_KINDS if d else {"ort": "Foto"}
 
     def fill():
@@ -307,9 +318,9 @@ def photos(i, d: Device | None):
             it = QListWidgetItem(QIcon(QPixmap.fromImage(QImage.fromData(f.image or b"").scaled(192, 128, Qt.AspectRatioMode.KeepAspectRatio))),
                                  f.caption or kinds.get(f.kind, ""))
             it.setData(Qt.ItemDataRole.UserRole, f.id)
+            it.setToolTip(it.text())
+            it.setSizeHint(QSize(0, 70))
             lst.addItem(it)
-        lst.setFixedHeight(min(len(ph), 4) * 70 + 4)
-        lst.setVisible(bool(ph))
     i._refresh.append(fill)
     box.addWidget(lst)
 
@@ -339,7 +350,6 @@ def photos(i, d: Device | None):
             p.photos.remove(f)
             i.doc.touch()
             i.doc.commit()
-    row = QHBoxLayout()
     b = QToolButton()
     b.setText("Hinzufügen")
     b.setProperty("box", True)
@@ -348,16 +358,11 @@ def photos(i, d: Device | None):
         m.addAction(t + " …", lambda k=k: add(k))
     b.setMenu(m)
     b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-    row.addWidget(b)
-    row.addStretch()
-    box.addLayout(row)
-    more = QWidget()
-    row = QHBoxLayout(more)
-    row.setContentsMargins(0, 0, 0, 0)
-    row.addWidget(button("Beschriften …", rename)), row.addWidget(button("Entfernen", drop))
-    row.addStretch()
-    box.addWidget(more)
-    i._refresh.append(lambda: more.setVisible(bool(own())))
+    name, out = button("Beschriften …", rename), button("Entfernen", drop)
+    box.addWidget(b)
+    b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+    box.addLayout(cells(name, out))
+    i._refresh.append(lambda: [x.setEnabled(bool(own())) for x in (name, out)])
     lst.itemDoubleClicked.connect(lambda _: rename())
 
 
@@ -365,7 +370,6 @@ def photos(i, d: Device | None):
 def hardware_box(i, sel):
     d, p = sel[0], i.doc.project
     if d.type in ("nvr", "switch"):
-        row = QHBoxLayout()
         b = QToolButton()
         b.setText("Axis-Modell wählen")
         b.setProperty("box", True)
@@ -375,8 +379,8 @@ def hardware_box(i, sel):
                 m.addAction(h.name, lambda h=h: ([hardware.apply(h, x) for x in sel], i.doc.touch(), i.doc.commit(), i.rebuild()))
         b.setMenu(m)
         b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        row.addWidget(b), row.addStretch()
-        i.box.addLayout(row)
+        b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        i.box.addWidget(b)
     if d.type == "nvr":
         i._section("Rekorder")
         f = i._form(sel)
@@ -392,9 +396,9 @@ def hardware_box(i, sel):
             x = calc.recorder_load(p, d)
             if not x.members:
                 return "Noch keine Kamera zugeordnet. Kameras markieren und unter „Anschluss“ den Rekorder wählen.", True
-            t = f"{_names(i, x.members)}\n{_num(x.need_tb, 2)} TB nötig, {_num(x.usable_tb, 1)} TB nutzbar, {_num(x.mbit)} Mbit/s"
-            return "\n".join([t, *x.problems]), not x.problems
-        i.box.addWidget(_result(i, load))
+            t = f"{_num(x.need_tb, 2)} TB nötig, {_num(x.usable_tb, 1)} TB nutzbar, {_num(x.mbit)} Mbit/s\n{_names(i, x.members)}"
+            return "\n".join([*x.problems, t]), not x.problems
+        i.box.addWidget(_result(i, load, 4))
         assign(i, d, "recorder", lambda x: catalog.is_camera(x))
     if d.type in ("switch", "nvr"):
         i._section("Anschlüsse")
@@ -407,9 +411,9 @@ def hardware_box(i, sel):
             x = calc.switch_load(p, d)
             if not x.members:
                 return ("Noch kein Gerät angeschlossen." if d.type == "switch" else ""), True
-            t = f"{_names(i, x.members)}\n{_num(x.poe_w)} W von {_num(d.poe_budget)} W" + (f", {len(x.members)} von {d.ports} Anschlüssen" if d.ports else "")
-            return "\n".join([t, *x.problems]), not x.problems
-        i.box.addWidget(_result(i, ports))
+            t = f"{_num(x.poe_w)} W von {_num(d.poe_budget)} W" + (f", {len(x.members)} von {d.ports} Anschlüssen" if d.ports else "")
+            return "\n".join([*x.problems, t, _names(i, x.members)]), not x.problems
+        i.box.addWidget(_result(i, ports, 4))
         assign(i, d, "switch", lambda x: x.poe_w > 0 and x.type not in ("switch", "nvr", "ups"))
     if d.type == "ups":
         i._section("Notstrom")
@@ -459,7 +463,7 @@ def assign(i, hub: Device, attr: str, fits):
             set_members(ds, hub, attr, on)
             i.doc.touch()
             i.doc.commit()
-    i.box.addWidget(button("Kameras zuordnen …" if attr == "recorder" else "Geräte zuordnen …", choose), 0, Qt.AlignmentFlag.AlignLeft)
+    i.box.addWidget(button("Kameras zuordnen …" if attr == "recorder" else "Geräte zuordnen …", choose))
 
 
 def set_members(ds, hub, attr, on: set[str]):
@@ -478,9 +482,9 @@ def set_members(ds, hub, attr, on: set[str]):
 def revisions(i):
     p = i.doc.project
     box = i._fold("Änderungsstand", lambda: f"Stand {p.revisions[-1].index}" if p.revisions else "noch keiner")
-    lst = label("", wrap=True)
+    lst = Slot(4, "")
     box.addWidget(lst)
-    i._refresh.append(lambda: (lst.setText("\n".join(f"{r.index}, {r.date}: {r.text}" for r in p.revisions[-6:])), lst.setVisible(bool(p.revisions))))
+    i._refresh.append(lambda: lst.setText("\n".join(f"{r.index}, {r.date}: {r.text}" for r in reversed(p.revisions)) or "Noch kein Stand festgehalten."))
 
     def add():
         nxt = next_index([r.index for r in p.revisions])
@@ -495,12 +499,9 @@ def revisions(i):
             p.revisions.pop()
             i.doc.touch()
             i.doc.commit()
-    row = QHBoxLayout()
-    row.addWidget(button("Neuer Stand …", add))
     b = button("Letzten entfernen", drop)
     i._refresh.append(lambda: b.setEnabled(bool(p.revisions)))
-    row.addWidget(b), row.addStretch()
-    box.addLayout(row)
+    box.addLayout(cells(button("Neuer Stand …", add), b))
 
 
 def next_index(old: list[str]) -> str:
@@ -519,10 +520,12 @@ def variants(i):
     f = i._form([p])
     f.text("Diese Variante", "variant")
     box.addLayout(f)
+    copy = button("Kopie als neue Variante …", lambda: new())  # vor der Liste, damit der Knopf beim Wachsen stehen bleibt
+    copy.setEnabled(bool(p.sheets))
+    box.addWidget(copy)
     for v in p.variants:
-        row = QHBoxLayout()
-        row.addWidget(label(v.name, "", True), 1)
-        row.addWidget(button("Öffnen", lambda v=v: i.doc.use_variant(v.id)))
+        name = Slot(1, "", Qt.AlignmentFlag.AlignVCenter)
+        name.setText(v.name)
 
         def drop(v=v):
             if QMessageBox.question(i, "Variante löschen", f"„{v.name}“ mit allen Plänen löschen?") == QMessageBox.StandardButton.Yes:
@@ -530,17 +533,13 @@ def variants(i):
                 i.doc.touch()
                 i.doc.commit()
                 i.rebuild()
-        row.addWidget(button("Löschen", drop))
-        box.addLayout(row)
+        box.addLayout(cells(name, button("Öffnen", lambda v=v: i.doc.use_variant(v.id)), button("Löschen", drop)))
 
     def new():
         t, ok = QInputDialog.getText(i, "Neue Variante", "Der jetzige Stand bleibt erhalten. Name der Kopie:", text=f"Variante {len(p.variants) + 2}")
         if ok and t.strip():
             i.doc.store_variant(t.strip())
             i.rebuild()
-    b = button("Kopie als neue Variante …", new)
-    b.setEnabled(bool(p.sheets))
-    box.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
 
 
 def prices(i):
@@ -581,7 +580,7 @@ def prices(i):
             p.prices = {k: x for k, x in p.prices.items() if x}
             i.doc.touch()
             i.doc.commit()
-    box.addWidget(button("Preise bearbeiten …", edit), 0, Qt.AlignmentFlag.AlignLeft)
+    box.addWidget(button("Preise bearbeiten …", edit))
 
 
 def issues_html(p, colors: dict) -> str:
