@@ -36,7 +36,14 @@ const js = (expression, ms = 20000) => new Promise((j, n) => {
 });
 /** Element antippen wie ein Finger, an seiner Stelle auf dem Bildschirm. */
 async function tippe(q, dx = .5, dy = .5) {
-  const [x, y] = await js(`(() => { const b = document.querySelector(${JSON.stringify(q)}).getBoundingClientRect(); return [(b.x + b.width * ${dx}) * devicePixelRatio, (b.y + b.height * ${dy}) * devicePixelRatio]; })()`);
+  const lage = () => js(`(() => { const b = document.querySelector(${JSON.stringify(q)}).getBoundingClientRect(); return [(b.x + b.width * ${dx}) * devicePixelRatio, (b.y + b.height * ${dy}) * devicePixelRatio]; })()`);
+  let [x, y] = await lage();
+  for (let n = 0; n < 20; n++) { // Tastatur und Fenster können sich noch bewegen
+    await warte(250);
+    const [a, b] = await lage();
+    if (a === x && b === y) break;
+    [x, y] = [a, b];
+  }
   sh(`input tap ${Math.round(x)} ${Math.round(y + oben)}`);
   await warte(600);
 }
