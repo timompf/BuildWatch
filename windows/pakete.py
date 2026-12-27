@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pefile
 
-MODULES = {"QtCore", "QtGui", "QtWidgets", "QtNetwork"}
+MODULES = {"QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSvg"}
 PLUGINS = {"iconengines", "imageformats", "networkinformation", "platforms", "styles", "tls"}
 SKIP = re.compile(r"qpdf|qdirect2d|qminimal|qcertonly|qopenssl")
 STDLIB = {"test", "idlelib", "tkinter", "turtledemo", "ensurepip", "site-packages", "venv", "pydoc_data", "lib2to3"}

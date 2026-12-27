@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import math
+import re
+from functools import lru_cache
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QByteArray, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtSvg import QSvgRenderer
 
 from .. import catalog
+from ..blockbild import symbols
 from .theme import GROUP_COLORS, font
 
 DIRECTED = {"bullet", "dome", "ptz", "pano", "door", "pir"}
@@ -16,10 +20,45 @@ def _poly(*pts):
     return QPolygonF([QPointF(x, y) for x, y in pts])
 
 
+def svg_plain(svg: str) -> str:
+    """SVG des Prüfbuchs für Qt: `currentColor` eingesetzt, ohne Trefferflächen und Hinweistexte."""
+    svg = re.sub(r'<title>.*?</title>|<path class="treffer"[^>]*/>|<rect[^>]*fill="transparent"[^>]*/>|<!--.*?-->', "", svg, flags=re.S)
+    colors, out = ["#111"], []
+    for part in re.split(r"(<[^>]+>)", svg):
+        if part.startswith("<g"):
+            own = re.search(r'\scolor="([^"]+)"', part)
+            colors.append(own[1] if own else colors[-1])
+        out.append(part.replace("currentColor", colors[-1]))
+        if part.startswith("</g"):
+            colors.pop()
+    return "".join(out)
+
+
+def _drawing(key: str) -> str:
+    """Zeichen nach BHE, ohne eigenes ein beschrifteter Kasten wie beim Anzeigetableau."""
+    return symbols()[key]["svg"] if key in symbols() else symbols()["FAT"]["svg"].replace("FAT", key)
+
+
+@lru_cache(maxsize=256)
+def _symbol(key: str, color: str) -> QSvgRenderer:
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g color="{color}">{_drawing(key)}</g></svg>'
+    return QSvgRenderer(QByteArray(svg_plain(svg).encode()))
+
+
+def _draw_symbol(p: QPainter, key: str, color: QColor, selected: str | None) -> None:
+    """Zeichen nach BHE auf weißem Grund, dieselben wie im Strangschema."""
+    framed = _drawing(key).startswith('<rect x="2" y="2"')  # bringt seinen Rahmen mit
+    p.setPen(QPen(QColor(selected), 3.4) if selected else QPen(QColor("white") if framed else color, 1.4))
+    p.setBrush(QColor("white"))
+    p.drawRoundedRect(QRectF(-14.5, -14.5, 29, 29), 3, 3)
+    _symbol(key, color.name()).render(p, QRectF(-15, -15, 30, 30) if framed else QRectF(-13, -13, 26, 26))
+
+
 def draw_device(p: QPainter, type_key: str, size: float, bearing: float = 90.0, selected: str | None = None) -> None:
     """Symbol um den Ursprung, Durchmesser `size`. Kameras zeigen in Blickrichtung."""
     t = catalog.get(type_key)
     color = QColor(GROUP_COLORS.get(t.group, "#4E5D68"))
+    square = t.group in ("fire", "intrusion") and t.symbol
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.scale(size / 32, size / 32)
@@ -28,11 +67,15 @@ def draw_device(p: QPainter, type_key: str, size: float, bearing: float = 90.0, 
         p.rotate(bearing)
         p.setPen(QPen(QColor("white"), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.setBrush(color)
-        nose = _poly((-7, -11), (0, -21), (7, -11))
+        nose = _poly((-7, -11), (0, -21), (7, -11)).translated(0, -5 if square else 0)
         p.drawPolygon(nose)
         p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(nose)
         p.restore()
+    if square:
+        _draw_symbol(p, t.symbol, color, selected)
+        p.restore()
+        return
     p.setPen(QPen(QColor(selected) if selected else QColor("white"), 3.4 if selected else 2.2))
     p.setBrush(color)
     p.drawEllipse(QPointF(0, 0), 14.5, 14.5)

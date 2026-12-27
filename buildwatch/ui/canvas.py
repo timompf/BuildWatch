@@ -27,7 +27,7 @@ HINTS = {
     "area": "Ecken der freien Fläche anklicken, etwa Innenhof oder Balkon. Doppelklick schließt sie",
     "watch": "Ecken der Überwachungszone anklicken. Doppelklick schließt die Fläche",
     "private": "Ecken des Privatbereichs anklicken. Doppelklick schließt die Fläche",
-    "cable": "Kabelweg anklicken. Doppelklick oder Eingabetaste beendet das Kabel",
+    "cable": "Geräte nacheinander anklicken, jedes wird mit dem vorigen verbunden. Klicks daneben setzen Ecken, Doppelklick oder Eingabetaste beendet",
     "note": "Stelle für den Text anklicken",
     "memo": "Stelle für die Notiz anklicken. Eine Notiz zu einer Kamera steht rechts bei ihren Eigenschaften",
 }
@@ -56,6 +56,7 @@ class Canvas(QWidget):
         self.zoom = 1.0  # Ausgabepunkte je Bildpixel
         self.origin = QPointF(0, 0)  # Lage der Bildecke im Fenster
         self.points: list[tuple[float, float]] = []
+        self._run: list[str] = []  # IDs der Kabel, die seit dem ersten Klick entstanden sind
         self.cursor_pos: tuple[float, float] | None = None
         self.measures: list = []
         self.highlight = None  # Fundstelle eines Maßstabsvorschlags
@@ -150,7 +151,7 @@ class Canvas(QWidget):
 
     # --- Werkzeuge ---
     def set_tool(self, tool: str, template: dict | None = None) -> None:
-        self.points = []
+        self.points, self._run = [], []
         self.tool = tool
         self.device_template = template or {}
         self.setCursor(Qt.CursorShape.ArrowCursor if tool == "select" else Qt.CursorShape.CrossCursor)
@@ -186,10 +187,7 @@ class Canvas(QWidget):
         self.points = []
         if s and len(pts) >= (3 if tool in AREA_TOOLS else 2):
             if tool == "cable":
-                used = {c.name for t in self.doc.project.sheets for c in t.cables}
-                e = Cable(points=pts, floor=self.doc.floor, name=next(n for n in (f"W{i:02d}" for i in range(1, 10000)) if n not in used))
-                calc.attach_cable(s, e, 22 * self.u)
-                s.cables.append(e)
+                e = self._new_cable(pts)
             elif tool in ("watch", "private"):
                 n = sum(z.kind == tool for z in s.zones) + 1
                 e = Zone(kind=tool, points=pts, floor=self.doc.floor, name=f"{'Zone' if tool == 'watch' else 'Privat'} {n}")
@@ -204,7 +202,36 @@ class Canvas(QWidget):
             self.doc.drawn(e)
             self.doc.touch()
             self.doc.commit()
+        if self._run:  # die ganze Kette auswählen: rechts gilt die Kabelart dann für alle
+            self.doc.select([c.id for c in s.cables if c.id in self._run])
+            self._run = []
         self.update()
+
+    def _cable_click(self, x: float, y: float) -> None:
+        """Am Gerät endet ein Kabel und das nächste beginnt, daneben entsteht eine Ecke."""
+        d = self._device_at(x, y)
+        start = self.points and self._device_at(*self.points[0])
+        self.points.append((d.x, d.y) if d else (x, y))
+        if d and len(self.points) > 1 and d is not start:
+            self.doc.drawn(self._new_cable(self._clean(self.points)))
+            self.doc.touch()
+            self.doc.commit()
+            self.points = [(d.x, d.y)]
+
+    def _new_cable(self, pts) -> Cable:
+        used = {c.name for t in self.doc.project.sheets for c in t.cables}
+        c = Cable(points=pts, floor=self.doc.floor, name=next(n for n in (f"W{i:02d}" for i in range(1, 10000)) if n not in used))
+        calc.attach_cable(self.doc.sheet, c, 22 * self.u, guess=True)
+        self.doc.sheet.cables.append(c)
+        self._run.append(c.id)
+        return c
+
+    def _device_at(self, x: float, y: float):
+        """Gerät unter dieser Stelle, an dem ein Kabel enden kann."""
+        s = layers.visible(self.doc.sheet, self.doc.floor)
+        near = [d for d in s.devices if not d.rack and (self.opt.others or d.floor == self.doc.floor) and render._shown(d, self.opt)
+                and math.dist((d.x, d.y), (x, y)) <= render.SYMBOL * 0.62 * self.u]
+        return min(near, key=lambda d: math.dist((d.x, d.y), (x, y)), default=None)
 
     def _clean(self, pts):
         out = []
@@ -220,6 +247,8 @@ class Canvas(QWidget):
             r, a = math.hypot(x - px, y - py), math.atan2(y - py, x - px)
             a = round(a / (math.pi / 4)) * math.pi / 4
             return px + r * math.cos(a), py + r * math.sin(a)
+        if self.tool == "cable" and self.doc.sheet and (d := self._device_at(x, y)):
+            return d.x, d.y
         if self.tool in POLY_TOOLS and self.doc.sheet:  # an vorhandene Ecken heften
             best, dist = None, 9 * self.u
             seen = layers.visible(self.doc.sheet, self.doc.floor)
@@ -349,6 +378,8 @@ class Canvas(QWidget):
                         self.scale_drawn.emit(a, b)
                     else:
                         self.measures.append((a, b))
+        elif self.tool == "cable":
+            self._cable_click(x, y)
         else:
             self.points.append((x, y))
             if len(self.points) > 3 and self.points[-1] == self.points[0]:
@@ -517,7 +548,7 @@ class Canvas(QWidget):
             self.setCursor(Qt.CursorShape.OpenHandCursor)
         elif k == Qt.Key.Key_Escape:
             if self.points:
-                self.points = []
+                self.points, self._run = [], []
             elif self.tool != "select":
                 self.set_tool("select")
             else:
@@ -746,6 +777,11 @@ class Canvas(QWidget):
                     total = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * s.m_per_px
                     text = f"{render.num(seg, 2)} m" + (f", gesamt {render.num(total, 2)} m" if len(pts) > 2 else "")
                     render.plate(p, q[-1].x() + 14, q[-1].y() + 12, text, 1, center=False)
+        if self.tool == "cable" and self.cursor_pos and (d := self._device_at(*self.cursor_pos)):  # hier endet das Kabel
+            p.setPen(QPen(QColor(MARK), 2.2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            r = render.SYMBOL * 0.72
+            p.drawEllipse(self.to_win(d.x, d.y), r, r)
         for v in self.points:
             p.setPen(QPen(QColor(MARK), 2))
             p.setBrush(QColor("white"))

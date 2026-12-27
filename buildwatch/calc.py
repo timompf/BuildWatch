@@ -210,10 +210,21 @@ def plate(sheet: Sheet, d: Device) -> Plate:
 
 
 # --- Kabel ---
-def attach_cable(sheet: Sheet, c: Cable, near: float) -> None:
+def usual_cable(sheet: Sheet, a: Device | None, b: Device | None) -> str:
+    """Übliche Kabelart zwischen zwei Geräten: Meldeleitung in Brand, Einbruch und Zutritt, sonst Netzwerkkabel."""
+    def side(d):
+        if d.type == "rack" and any(x.type == "panel" for x in racks.contents(sheet, d)):
+            return ""  # passt sich dem anderen Ende an
+        return "alarm" if catalog.get(d.type).group in ("fire", "intrusion", "access") else "net"
+    ends = {side(d) for d in (a, b) if d}
+    return "alarm" if "alarm" in ends and "net" not in ends else "cat7"
+
+
+def attach_cable(sheet: Sheet, c: Cable, near: float, guess: bool = False) -> None:
     """Enden mit Geräten verbinden, die höchstens `near` Bildpixel entfernt sind, und den Anschluss übernehmen.
 
-    Endet ein Netzwerkkabel an einem Schrank, führt es zu einem Switch darin.
+    Endet ein Netzwerkkabel an einem Schrank, führt es zu einem Switch darin, eine Meldeleitung zur Zentrale.
+    `guess` wählt die Kabelart nach den Geräten.
     """
     def at(q):
         close = [d for d in sheet.devices if not d.rack and math.dist((d.x, d.y), q) <= near]
@@ -221,6 +232,10 @@ def attach_cable(sheet: Sheet, c: Cable, near: float) -> None:
     a, b = at(c.points[0]), at(c.points[-1])
     if a and b and a.id == b.id:
         b = None
+    if guess:
+        c.kind = usual_cable(sheet, a, b)
+    if c.kind.startswith("alarm"):
+        a, b = (next((x for x in racks.contents(sheet, d) if x.type == "panel"), d) if d and d.type == "rack" else d for d in (a, b))
     if c.kind in ("cat7", "cat6a"):
         used = Counter(d.switch for d in sheet.devices if d.switch)
         a, b = (racks.cable_end(sheet, d, other, used) if d and d.type == "rack" else d for d, other in ((a, b), (b, a)))

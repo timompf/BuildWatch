@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
-MODULES = {"QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtDBus"}
+MODULES = {"QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtSvg", "QtDBus"}
 PLUGINS = {"iconengines", "imageformats", "networkinformation", "platforminputcontexts", "platforms", "platformthemes",
            "tls", "wayland-decoration-client", "wayland-graphics-integration-client", "wayland-shell-integration",
            "xcbglintegrations"}

@@ -1,0 +1,581 @@
+{
+ "WMM": {
+  "name": "Wärmemelder, Maximal-",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M7 6v7a5 5 0 0 0 10 0v-1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M5.8 5h2.4L7 6.8z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "WMD": {
+  "name": "Wärmemelder, Differential-",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M7 6v7a5 5 0 0 0 10 0V6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M5.8 5h2.4L7 6.8zM15.8 5h2.4L17 6.8z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "MWM": {
+  "name": "Wärmemelder, Maximal-, mehrpunktförmig",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M6 6.5L14.4 6.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"1.6 1\"/><path d=\"M17 6.5L14.40 7.67L14.40 5.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M8 12v2.5a4 4 0 0 0 8 0v-1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "MWD": {
+  "name": "Wärmemelder, Differential-, mehrpunktförmig",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M6 6.5L14.4 6.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"1.6 1\"/><path d=\"M17 6.5L14.40 7.67L14.40 5.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M8 11v3.5a4 4 0 0 0 8 0V11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "WLM": {
+  "name": "Wärmemelder, Maximal-, linienförmig",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M6 7.3L14.4 7.3M6 5.7L14.4 5.7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M17 6.5L14.40 7.67L14.40 5.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M8 12v2.5a4 4 0 0 0 8 0v-1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "WLD": {
+  "name": "Wärmemelder, Differential-, linienförmig",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M6 7.3L14.4 7.3M6 5.7L14.4 5.7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M17 6.5L14.40 7.67L14.40 5.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M8 11v3.5a4 4 0 0 0 8 0V11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "ASR": {
+  "name": "Ansaugrauchmelder",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M15 2h7v7zM2 15v7h7z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M5 5L11.878679656440358 11.878679656440358\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M14 14L10.92 12.83L12.83 10.92z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M5 9L13.780179779812169 16.981981618011062\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 19L12.87 17.98L14.69 15.98z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M5 5l9 9M5 9l11 10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "LKM": {
+  "name": "Melder für Lüftungskanäle",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M15 2l7 7M2 15l7 7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M5 6L10.161522368914977 11.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 13L9.33 11.99L10.99 10.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M9 6L15.161522368914977 12.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M17 14L14.33 12.99L15.99 11.33z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "RZ": {
+  "name": "Rauchmelder, zwangsbelüftet",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M15 2h7v7zM2 15v7h7z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M6 8L11.161522368914977 13.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M13 15L10.33 13.99L11.99 12.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M8 6L14.161522368914977 12.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 14L13.33 12.99L14.99 11.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M7 11l4-4M6.5 7.5l1 1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "RMO": {
+  "name": "Rauchmelder, optischer",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M5 6L10.161522368914977 11.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 13L9.33 11.99L10.99 10.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M9 6L15.161522368914977 12.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M17 14L14.33 12.99L15.99 11.33z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "RMI": {
+  "name": "Ionisations-Rauchmelder",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M5 7c2 0 0 3 2 3s0-3 2-3M8 10c2 0 0 3 2 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 13L14.002624673046823 16.335520560872354\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 18L13.25 17.23L14.75 15.44z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "OT": {
+  "name": "Multisensormelder (optisch/Wärme)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M5 6L10.161522368914977 11.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 13L9.33 11.99L10.99 10.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M9 6L15.161522368914977 12.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M17 14L14.33 12.99L15.99 11.33z\" fill=\"currentColor\" stroke=\"none\"/><text x=\"6.5\" y=\"20\" font-size=\"6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ϑ</text>",
+  "quelle": "pruefbuch"
+ },
+ "OTI": {
+  "name": "Multisensormelder (optisch/Wärme/Ionisation)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M5 7c2 0 0 3 2 3s0-3 2-3M8 10c2 0 0 3 2 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 7L15.161522368914977 12.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M17 14L14.33 12.99L15.99 11.33z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M10 13L12.969741095448121 15.375792876358497\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 17L12.24 16.29L13.70 14.46z\" fill=\"currentColor\" stroke=\"none\"/><text x=\"6.5\" y=\"20\" font-size=\"6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ϑ</text>",
+  "quelle": "pruefbuch"
+ },
+ "MKW": {
+  "name": "Multisensormelder (Kohlenmonoxid/Wärme)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"16\" y=\"9\" font-size=\"6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">CO</text><text x=\"6.5\" y=\"20\" font-size=\"6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ϑ</text>",
+  "quelle": "pruefbuch"
+ },
+ "OKW": {
+  "name": "Multisensormelder (optisch/Kohlenmonoxid/Wärme)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M5 5L16.161522368914977 16.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M18 18L15.33 16.99L16.99 15.33z\" fill=\"currentColor\" stroke=\"none\"/><text x=\"16\" y=\"9\" font-size=\"6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">CO</text><text x=\"6.5\" y=\"20\" font-size=\"6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ϑ</text>",
+  "quelle": "pruefbuch"
+ },
+ "FMM": {
+  "name": "Flammenmelder, multifunktional",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"10\" font-size=\"5.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">UV/IR</text><path d=\"M6 14h12v5H6zM6 14l3 5 3-5 3 5 3-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "FMI": {
+  "name": "Flammenmelder, Infrarot",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"10.5\" font-size=\"7\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">IR</text><path d=\"M6 14h12v5H6zM6 14l3 5 3-5 3 5 3-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "FMU": {
+  "name": "Flammenmelder, Ultraviolett",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"10.5\" font-size=\"7\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">UV</text><path d=\"M6 14h12v5H6zM6 14l3 5 3-5 3 5 3-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "RLR": {
+  "name": "Linearer Rauchmelder (Reflektor)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4 11l9 10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 4L8.838477631085023 11.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 13L8.01 10.33L9.67 11.99z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M10 16L17.161522368914977 8.838477631085023\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M19 7L17.99 9.67L16.33 8.01z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "RLS": {
+  "name": "Linearer Rauchmelder (Sender)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4 11l9 10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 13L14.161522368914977 5.8384776310850235\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 4L14.99 6.67L13.33 5.01z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M10 16L17.161522368914977 8.838477631085023\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M19 7L17.99 9.67L16.33 8.01z\" fill=\"currentColor\" stroke=\"none\"/><text x=\"6.5\" y=\"20\" font-size=\"6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">S</text>",
+  "quelle": "pruefbuch"
+ },
+ "RLE": {
+  "name": "Linearer Rauchmelder (Empfänger)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4 11l9 10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 4L8.838477631085023 11.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 13L8.01 10.33L9.67 11.99z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M19 7L11.838477631085023 14.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 16L11.01 13.33L12.67 14.99z\" fill=\"currentColor\" stroke=\"none\"/><text x=\"6.5\" y=\"20\" font-size=\"6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">E</text>",
+  "quelle": "pruefbuch"
+ },
+ "RL": {
+  "name": "Linearer Rauchmelder (Sender/Empfänger)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4 11l9 10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 4L8.838477631085023 11.161522368914977\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 13L8.01 10.33L9.67 11.99z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M10 16L17.161522368914977 8.838477631085023\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M19 7L17.99 9.67L16.33 8.01z\" fill=\"currentColor\" stroke=\"none\"/><text x=\"7\" y=\"20.5\" font-size=\"4.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">SE</text>",
+  "quelle": "pruefbuch"
+ },
+ "NAM": {
+  "name": "Nichtautomatischer Melder (Handfeuermelder)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "MA": {
+  "name": "Externe Melderanzeige",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M12 4l8 16H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"14.5\" cy=\"16\" r=\"2.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12.9 14.4l3.2 3.2M16.1 14.4l-3.2 3.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "SA": {
+  "name": "Signalgeber, akustisch",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M4 9h6l8-5v16l-8-5H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "SO": {
+  "name": "Signalgeber, optisch (Blitzleuchte)",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M8 18v-6a4 4 0 0 1 8 0v6M5 21l3-3h8l3 3zM7 5l.6 1.4M10.4 3.6l.2 1.5M13.6 3.6l-.2 1.5M17 5l-.6 1.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "Sr": {
+  "name": "Sirene",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M3 13L12 5l9 8zM9 13v7M15 13v7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "Sm": {
+  "name": "Summer",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M4 5h16a8 8 0 0 1-16 0zM9 12.6V20M15 12.6V20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "Ki": {
+  "name": "Klingel",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M4 13a8 8 0 0 1 16 0zM9 13v7M15 13v7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "BMZ": {
+  "name": "Brandmelderzentrale",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">BMZ</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "EMZ": {
+  "name": "Einbruchmelderzentrale",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">EMZ</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "KMZ": {
+  "name": "Kombinierte Melderzentrale",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">KMZ</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "ÜG": {
+  "name": "Übertragungsgerät (z. B. ÜE)",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"7.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ÜG</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "STR": {
+  "name": "Steuermodul",
+  "svg": "<path d=\"M12 1.5L22.5 12 12 22.5 1.5 12z\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"13.8\" font-size=\"5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">STR</text>",
+  "quelle": "pruefbuch"
+ },
+ "ADR": {
+  "name": "Adressiermodul",
+  "svg": "<path d=\"M12 1.5L22.5 12 12 22.5 1.5 12z\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"13.8\" font-size=\"5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ADR</text>",
+  "quelle": "pruefbuch"
+ },
+ "ISM": {
+  "name": "Isolatormodul",
+  "svg": "<path d=\"M12 1.5L22.5 12 12 22.5 1.5 12z\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4.5 13H8l2.5-4M13.5 9L16 13h3.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "FK": {
+  "name": "Funkkoppler",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M2 22L22 2M13 4l-3 4h4l-3 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M11 12L8.374329104619733 15.282088619225334\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 17L7.60 14.66L9.15 15.90z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M13 4l.6 2.6-2.4-1.2z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "ANS": {
+  "name": "Anschaltmodul",
+  "svg": "<path d=\"M12 1.5L22.5 12 12 22.5 1.5 12z\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"13.8\" font-size=\"5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ANS</text>",
+  "quelle": "pruefbuch"
+ },
+ "V": {
+  "name": "Verteiler",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M8 6l4 12 4-12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "FAT": {
+  "name": "Feuerwehranzeigetableau",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">FAT</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "FBF": {
+  "name": "Feuerwehrbedienfeld",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">FBF</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "FSD": {
+  "name": "Feuerwehrschlüsseldepot",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"10.5\" font-size=\"7\" font-weight=\"700\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">FSD</text><circle cx=\"7\" cy=\"16.5\" r=\"2.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9.4 16.5H19M16 16.5v2.6M18.6 16.5v2.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "FSE": {
+  "name": "Freischaltelement",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"10.5\" font-size=\"7\" font-weight=\"700\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">FSE</text><circle cx=\"12\" cy=\"15\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"11\" y=\"15.5\" width=\"2\" height=\"4.3\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "SD": {
+  "name": "Schlüsseldepot",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M5 13v-2h9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"16\" cy=\"11\" r=\"1.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "DD": {
+  "name": "Dienstleistungsdepot",
+  "svg": "<circle cx=\"12\" cy=\"12\" r=\"10.5\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M5 13v-2h9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"16\" cy=\"11\" r=\"1.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "SL": {
+  "name": "Schlüsselschalter",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M10 9l2 7M14 6v2h2V6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"12\" cy=\"16.2\" r=\"1.1\" fill=\"currentColor\"/>",
+  "quelle": "pruefbuch"
+ },
+ "FA": {
+  "name": "Feuerwehraufzug",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M3 2v20M21 2v20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M12 7v13M9 6.5l3 1.5 3-1.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "FLA": {
+  "name": "Feuerlöschanlage",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">FLA</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "EST": {
+  "name": "Steuereinrichtung für Löschanlagen, elektrisch",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">EST</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "FSA": {
+  "name": "Feststellanlage",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">FSA</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "STW": {
+  "name": "Strömungswächter",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M6 3h12L6 21h12zM2 12h8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "DRS": {
+  "name": "Druckschalter",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M9 5v15h13V5M15 3v7l3 2M18 12v8M14 12v8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2 13L6.8 13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9 13L6.80 13.99L6.80 12.01z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "THM": {
+  "name": "Türhaltemagnet / Türschließer (BHE: TM, hier THM wegen „Technischer Melder“)",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><rect x=\"2\" y=\"8\" width=\"20\" height=\"8\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.4\" font-size=\"7\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">m</text>",
+  "quelle": "pruefbuch"
+ },
+ "A": {
+  "name": "Aufzug",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M3 2v20M21 2v20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"12\" cy=\"6\" r=\"1.3\" fill=\"currentColor\"/><path d=\"M12 7.5v7M9 10l3 1.5 3-1.5M9 19l3-4.5 3 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "R": {
+  "name": "Rettungsweg",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"5.5\" cy=\"9.3\" r=\".9\" fill=\"currentColor\"/><path d=\"M5.5 10.5l-.5 2.5 2 1.5M5 13l-1.5 2M5.2 11.5l2-.5M5.2 11.5l-1.6 1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9 12L13 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 12L13.00 12.90L13.00 11.10z\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"17\" y=\"9\" width=\"3\" height=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\"/>",
+  "quelle": "pruefbuch"
+ },
+ "SDA": {
+  "name": "FSD-Adapter (Schlüsseldepot-Adapter)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"7.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">SDA</text>",
+  "quelle": "pruefbuch"
+ },
+ "FBL": {
+  "name": "Feuerwehr-Blitzleuchte",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"12\" cy=\"14\" r=\"5.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M8.3 10.3l7.4 7.4M15.7 10.3l-7.4 7.4M12 7.2V4M7.4 8.6L5.6 6.8M16.6 8.6l1.8-1.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "BL": {
+  "name": "Blitzleuchte",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><circle cx=\"12\" cy=\"14\" r=\"6\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.2\"/><path d=\"M7.76 9.76l8.48 8.48M16.24 9.76l-8.48 8.48M12 6.5V3M6.5 8.5l-2-2M17.5 8.5l2-2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "ZKZ": {
+  "name": "Zutrittskontrollzentrale",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ZKZ</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "ÜMZ": {
+  "name": "Überfallmelderzentrale",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ÜMZ</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "ABF": {
+  "name": "Abgesetztes Bedienfeld",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"8\" cy=\"8\" r=\"3.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M5.83 5.83l4.34 4.34M10.17 5.83l-4.34 4.34\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"16\" cy=\"8\" r=\"3.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M13.83 5.83l4.34 4.34M18.17 5.83l-4.34 4.34\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"14\" width=\"4.6\" height=\"4.6\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"13.6\" y=\"14\" width=\"4.6\" height=\"4.6\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "AT": {
+  "name": "Anzeigetableau",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"8\" cy=\"8\" r=\"3.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M5.83 5.83l4.34 4.34M10.17 5.83l-4.34 4.34\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"16\" cy=\"8\" r=\"3.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M13.83 5.83l4.34 4.34M18.17 5.83l-4.34 4.34\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "RE": {
+  "name": "Registriereinrichtung (z. B. Zeitschreiber)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M12 5v6M8.6 12.2h6.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 12.2L10.4 9.6h3.2z\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"7.6\" cy=\"15\" r=\"2.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"16.4\" cy=\"15\" r=\"2.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "EV": {
+  "name": "Energieversorgung",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4.5 12H10M10 6.5v11M14.5 12H19.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"12.2\" y=\"8.6\" width=\"2.3\" height=\"6.8\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "NG": {
+  "name": "Netzgerät",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M2 22L22 2M4.5 7.5c1.6-2.4 3.2 2.4 4.8 0M15 19.5h5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "ÜSE": {
+  "name": "Überspannungsableiter",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M14.5 4.5l-4 6.5h4l-6 7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7.5 20l1-4.2 3.1 2.2z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "pruefbuch"
+ },
+ "L": {
+  "name": "Lampe (z. B. bauseitige Beleuchtung)",
+  "svg": "<circle cx=\"12\" cy=\"12\" r=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M5 5l14 14M19 5L5 19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "LK": {
+  "name": "Lichtkuppel",
+  "svg": "<circle cx=\"12\" cy=\"12\" r=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M8.5 8.5l7 7M15.5 8.5l-7 7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "WB": {
+  "name": "Wertbehältnis",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"15.2\" font-size=\"9\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">WB</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "EX": {
+  "name": "Explosionsgeschützter Bereich",
+  "svg": "<circle cx=\"12\" cy=\"12\" r=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"15\" font-size=\"9\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">EX</text>",
+  "quelle": "pruefbuch"
+ },
+ "RWA": {
+  "name": "Rauch- und Wärmeabzugszentrale",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">RWA</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "ET": {
+  "name": "Entrauchungstableau",
+  "svg": "<rect x=\"1\" y=\"7\" width=\"22\" height=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"14.6\" font-size=\"7.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">ET</text>",
+  "kasten": true,
+  "quelle": "pruefbuch"
+ },
+ "LT": {
+  "name": "Lüftertaster",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M5.5 17l3-10 3 10zM12.5 7l3 10 3-10z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "M=": {
+  "name": "Gleichstrommotor",
+  "svg": "<circle cx=\"12\" cy=\"12\" r=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"11.5\" font-size=\"9\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">M</text><path d=\"M8.5 15h7M8.5 17.5h7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "M~": {
+  "name": "Wechselstrommotor",
+  "svg": "<circle cx=\"12\" cy=\"12\" r=\"10\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"11.5\" font-size=\"9\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">M</text><path d=\"M8 16.5c1.4-2.6 2.6 2.6 4 0s2.6 2.6 4 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "BSK": {
+  "name": "Brandschutzklappe",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><rect x=\"5\" y=\"8\" width=\"14\" height=\"8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\"/><path d=\"M5 8l14 8M2 12h3M19 12h3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "pruefbuch"
+ },
+ "IM": {
+  "name": "Infrarot-Bewegungsmelder",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M4 12L16 5.5M4 12l12 6.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M14 2.5a13 13 0 0 1 0 19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"21\" cy=\"7\" r=\"1.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"21\" cy=\"12\" r=\"1.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"21\" cy=\"17\" r=\"1.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "DU": {
+  "name": "Dualmelder",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M4 12L16 5.5M4 12l12 6.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M14 2.5a13 13 0 0 1 0 19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M18.6 8.6l4.4 1-4.4 1zM23 13.4l-4.4 1 4.4 1z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "IMR": {
+  "name": "Infrarot-Rundummelder (360°)",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M4 12L16 5.5M4 12l12 6.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M14 2.5a13 13 0 0 1 0 19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"21\" cy=\"12\" r=\"1.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "MM": {
+  "name": "Mikrowellen-Bewegungsmelder",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M2 12l3.4-3.6v7.2z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M5 8.5C9 4 13 2.5 18 2.5c3.5 5 3.5 14 0 19C13 21.5 9 20 5 15.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"2.6 1.8\"/>",
+  "quelle": "bhe"
+ },
+ "UM": {
+  "name": "Ultraschall-Bewegungsmelder",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M4 2.5h4.5v19H4zM20 3L9.5 11M20 21L9.5 13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "LS": {
+  "name": "Lichtschranke",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M1.5 8.5h7v7h-7zM15.5 8.5h7v7h-7z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M8.5 12h7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-dasharray=\"1.4 1.2\"/>",
+  "quelle": "bhe"
+ },
+ "LV": {
+  "name": "Lichtschrankenvorhang",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4.5 6h15M4.5 10h15M4.5 14h15M4.5 18h15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "ÖK": {
+  "name": "Öffnungskontakt",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><circle cx=\"12\" cy=\"12\" r=\"8\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "MK": {
+  "name": "Magnetkontakt",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M4.5 4.5h15v15h-15z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "SK": {
+  "name": "Schließblechkontakt (Verschlusskontakt)",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><circle cx=\"12\" cy=\"7\" r=\"4.800000000000001\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M9.75 10h4.5l3.3000000000000003 10.5h-11.100000000000001z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "KK": {
+  "name": "Kombinierter Öffnungs-/Verschlusskontakt",
+  "svg": "<rect x=\"1\" y=\"6.5\" width=\"22\" height=\"11\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"7.5\" cy=\"9.4\" r=\"2.2399999999999998\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M6.45 10.8h2.0999999999999996l1.54 4.8999999999999995h-5.18z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M14 9.5h5v5h-5z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "SPE": {
+  "name": "Sperrelement",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"12\" cy=\"8.35\" r=\"3.3600000000000003\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M10.425 10.45h3.1500000000000004l2.3100000000000005 7.3500000000000005h-7.7700000000000005z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "VK": {
+  "name": "Vibrationskontaktmelder",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M3.5 1.5v21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M3.5 12L20 3.5v17z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "PK": {
+  "name": "Pendelkontakt",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M12 2v13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M6.5 13h11L12 22.5z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "FZK": {
+  "name": "Fadenzugkontakt (BHE: FK, hier FZK wegen „Funkkoppler“)",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M1.5 12h21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 4.5l7 7.5h-7zM12 19.5L5 12h7z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "FÜ": {
+  "name": "Flächenüberwachung (Folie, Draht, Alarmtapete)",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M1.5 12h3v7h4V5h3v14h4V5h3v7h4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "AM": {
+  "name": "Aufbruchmelder",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M12 4l8.5 16h-17z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "DM": {
+  "name": "Druckmelder (z. B. Trittmatte)",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M4.5 2.5h15L12 15.5z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M2 15.5h20M8 16l-5.5 6M13 16l-5.5 6M18 16l-5.5 6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "GMp": {
+  "name": "Glasbruchmelder, passiv",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M6 2.8000000000000007V21.2M3.7 2.8000000000000007h4.6M3.7 21.2h4.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"11.75\" cy=\"12\" r=\"4.14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15.889999999999999 12h4.14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "GMa": {
+  "name": "Glasbruchmelder, aktiv",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M6 2.8000000000000007V21.2M3.7 2.8000000000000007h4.6M3.7 21.2h4.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"11.75\" cy=\"12\" r=\"4.14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15.889999999999999 12h4.14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M8.8 9.1l5.9 5.8M14.7 9.1l-5.9 5.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "GMak": {
+  "name": "Glasbruchmelder, akustisch",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M7.5 5.2V18.8M5.8 5.2h3.4M5.8 18.8h3.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"11.75\" cy=\"12\" r=\"3.06\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M14.809999999999999 12h3.06\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "KM": {
+  "name": "Körperschallmelder",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M8 2v20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"/><path d=\"M8 6l-5.5 5.5M8 11l-5.5 5.5M8 16l-5.5 5.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"12.8\" cy=\"12\" r=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16.8 12h5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "ÜM": {
+  "name": "Überfallmelder",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"12\" cy=\"12\" r=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "Bm": {
+  "name": "Bildermelder",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><circle cx=\"12\" cy=\"13.5\" r=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 9.5V5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "AW": {
+  "name": "Ausweisleser",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M5 6h14c4.5 4 4.5 8 0 12H5c-4.5-4-4.5-8 0-12z\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4.5 12h15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "AWC": {
+  "name": "Ausweisleser mit Codeeingabe",
+  "svg": "<rect x=\"1\" y=\"1\" width=\"22\" height=\"22\" fill=\"#fff\" opacity=\".85\"/><path d=\"M5 6h14c4.5 4 4.5 8 0 12H5c-4.5-4-4.5-8 0-12z\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M3.5 12h9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"16.5\" y=\"15.2\" font-size=\"9\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">?</text>",
+  "quelle": "bhe"
+ },
+ "SG": {
+  "name": "Schalteinrichtung, geistig (Code)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><text x=\"12\" y=\"17.5\" font-size=\"15\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">?</text>",
+  "quelle": "bhe"
+ },
+ "SE": {
+  "name": "Schalteinrichtung mit Schlüssel, Karte oder Transponder",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M10.3 11.5a3.6 3.6 0 1 1 3.4 0l2.3 7.5H8z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "WAM": {
+  "name": "Wassermelder (GWA)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M6.5 4.5h11v1.5h-1.5v6h-2.6V6h-2.8v6H8V6H6.5z\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M4.5 15.5c2.5-1.8 5 1.8 7.5 0s5 1.8 7.5 0M4.5 18.8c2.5-1.8 5 1.8 7.5 0s5 1.8 7.5 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "GAS": {
+  "name": "Gasmelder für brennbare Gase (GWA)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M6 4.5h10v10H6zM16 7h3v5h-3M8 14.5a3 3 0 0 0 6 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"11\" y=\"12.4\" font-size=\"7.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">G</text>",
+  "quelle": "bhe"
+ },
+ "COM": {
+  "name": "Gasmelder für Kohlenmonoxid (GWA)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4.5 4.5h12.5v10H4.5zM17 7h2.5v5H17M8 14.5a3 3 0 0 0 6 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"10.8\" y=\"12\" font-size=\"6.5\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">CO</text>",
+  "quelle": "bhe"
+ },
+ "KBX": {
+  "name": "Kamera (Box)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4 5h10v7H4zM14 8.5l5-3v6z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "KBU": {
+  "name": "Bullet-Kamera",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4 5h10v7H4zM14.5 8.5l5-3v6z\" fill=\"#fff\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "KDO": {
+  "name": "Dome-Kamera (Fix-Dome)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4.5 4h15v6.5a7.5 7.5 0 0 1-15 0z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 7h6.5v5H7zM13.5 9.5l3.5-2v4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+  "quelle": "bhe"
+ },
+ "KPT": {
+  "name": "Speed-Dome (PTZ)",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4.5 4h15v5a7.5 6.5 0 0 1-15 0z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 6h6.5v4.5H7zM13.5 8.2l3.5-2v4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"16.2\" y=\"20.8\" font-size=\"4.6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">360°</text>",
+  "quelle": "bhe"
+ },
+ "SWI": {
+  "name": "Switch",
+  "svg": "<rect x=\"1\" y=\"6\" width=\"22\" height=\"12\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M10.5 10H4.5M10.5 14.5H4.5M13 9h6M13 13h6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M3 10l2.6-1.3v2.6zM3 14.5l2.6-1.3v2.6zM21 9l-2.6-1.3v2.6zM21 13l-2.6-1.3v2.6z\" fill=\"currentColor\" stroke=\"none\"/>",
+  "quelle": "bhe"
+ },
+ "S19": {
+  "name": "Schrank 19 Zoll",
+  "svg": "<rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.3\"/><path d=\"M4 4.5h9v3H4zM4 9h9v11H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M5 13h2v2H5z\" fill=\"currentColor\" stroke=\"none\"/><text x=\"17.3\" y=\"12.5\" font-size=\"6\" font-weight=\"400\" text-anchor=\"middle\" font-family=\"Arial,Helvetica,sans-serif\" fill=\"currentColor\">19″</text>",
+  "quelle": "bhe"
+ }
+}
