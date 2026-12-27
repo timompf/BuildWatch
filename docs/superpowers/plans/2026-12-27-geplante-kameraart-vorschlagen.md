@@ -26,8 +26,8 @@ Nicht enthalten: Die linke Katalogliste bleibt unverändert. Ein grob eingestell
 
 ## Global Constraints
 
-- Beginn erst, wenn 0.7.0 (neue Filterauswahl, Thread „Planungstool für Videoanlagen bauen“) auf `main` liegt. Der Plan ist gegen `bc1be88` (0.5.0) geschrieben. Heißen Filterfelder danach anders, gilt das Verhalten der Tests, nicht der Name des Widgets.
-- Die Knöpfe Außen, Innen, Mit IR, 4K, PTZ und PTRZ wandern in der Modellwahl mit 0.7.0 in die große Filterfläche rechts (Timon, 27.12.2026). Das baut der Thread oben, nicht dieser Plan. Die Zeile „Geplant ist …“ bleibt zwischen Suche und Liste.
+- Grundlage ist 0.7.0 (`7940af7`): Die Katalogansicht liegt in `buildwatch/ui/catalogview.py`, Bauformen sind mehrfach wählbar (`forms`), Laden und Setzen sind schon getrennt (`_saved`, `apply_state`).
+- Alle Filter stehen in der Modellwahl rechts (Timon, 27.12.2026, erledigt in 0.7.0). Die Zeile „Geplant ist …“ bleibt zwischen Suche und Liste.
 - Oberfläche auf Deutsch, ohne Anrede. Farben und Abstände nur aus `buildwatch/ui/theme.py`.
 - Das Repo ist öffentlich: keine Kundendaten. Kein Code nur für Linux.
 - Gespeicherte Filter unter `katalog/modellwechsel` behalten Format und Inhalt.
@@ -52,7 +52,7 @@ Nicht enthalten: Die linke Katalogliste bleibt unverändert. Ein grob eingestell
 **Interfaces:**
 - Consumes: `products.find(name) -> Product | None`, `catalog.get(key).coverage`
 - Produces:
-  - `products.SUGGEST: dict[str, dict]`, Gerätetyp zu Filterstand im Format der gespeicherten Filter (`form`, `chips`)
+  - `products.SUGGEST: dict[str, dict]`, Gerätetyp zu Filterstand im Format der gespeicherten Filter (`forms`, `chips`)
   - `products.planned_type(devices: list[Device]) -> str`, gemeinsamer Gerätetyp oder `""`
 
 - [ ] **Schritt 1: Tests schreiben**
@@ -73,9 +73,9 @@ def test_every_camera_type_has_a_suggestion_except_the_door_station():
     cams = {k for k, t in catalog.TYPES.items() if t.coverage == "camera"}
     assert cams - set(products.SUGGEST) == {"cam_door"}
     for key, state in products.SUGGEST.items():
-        hits = [p for p in products.search(" ".join(state.get("chips", []))) if p.form == state.get("form", p.form)]
+        hits = [p for p in products.search(" ".join(state.get("chips", []))) if p.form in state.get("forms", [p.form])]
         assert hits, key
-    assert products.SUGGEST["cam_dome"] == {"form": "dome"}
+    assert products.SUGGEST["cam_dome"] == {"forms": ["dome"]}
     assert products.SUGGEST["cam_tele"] == {"chips": ["tele"]}
 ```
 
@@ -87,55 +87,69 @@ def test_every_camera_type_has_a_suggestion_except_the_door_station():
 ### Aufgabe 2: Vorschlag in der Katalogansicht
 
 **Files:**
-- Modify: `buildwatch/ui/devices.py` (`CatalogView`: `_edited`, `_restore`)
+- Modify: `buildwatch/ui/catalogview.py` (`CatalogView`: `_edited`)
 - Test: `tests/test_ui.py`
 
 **Interfaces:**
 - Consumes: `products.SUGGEST`
 - Produces, alles in `CatalogView`:
   - `suggest(type_key: str) -> bool`: lädt den Filterstand der Art und füllt die Liste neu. `False` ohne Eintrag in `SUGGEST`, dann bleibt alles unverändert.
-  - `add_saved() -> None`: nimmt die gespeicherten Filter zum Vorschlag dazu. Die Bauform des Vorschlags gewinnt, Chips werden vereinigt.
+  - `add_saved() -> None`: nimmt die gespeicherten Filter zu den gerade gesetzten dazu. Bei Widerspruch gewinnt, was gerade gesetzt ist.
   - `has_saved() -> bool`: mindestens ein gespeicherter Filter ist gesetzt.
 
 - [ ] **Schritt 1: Tests schreiben**
 
 ```python
 def test_suggestion_ignores_and_keeps_saved_filters(win, qtbot):
-    from buildwatch.ui.devices import CatalogView
-    saved = '{"form": "ptz", "chips": ["außen", "4k"], "limits": {"min_mp": 8}, "angle": [0, 0], "reach": {}}'
+    from buildwatch.ui.catalogview import CatalogView
+    saved = '{"forms": ["ptz"], "chips": ["außen", "4k"], "limits": {"min_mp": 8}, "sort": "name", "flip": true}'
     QSettings().setValue("katalog/modellwechsel", saved)
-    v = CatalogView(3, "modellwechsel")
+    v = CatalogView("modellwechsel")
     qtbot.addWidget(v)
-
-    def forms():
-        return [v.list.item(i).data(Qt.ItemDataRole.UserRole).form for i in range(v.list.count())]
-    assert v.has_saved() and set(forms()) == {"ptz"}
+    assert v.has_saved() and {p.form for p in listed(v)} == {"ptz"}
     assert v.suggest("cam_dome")
-    assert forms() == ["dome"] * 56 and not v.chips["außen"].isChecked() and v.limits["min_mp"].currentIndex() == 0
+    assert [p.form for p in listed(v)] == ["dome"] * 56
+    assert v.sort.currentData() == "name" and v.flip.isChecked()  # Sortierung ist kein Filter
     v.add_saved()
-    assert v.form.currentData() == "dome" and v.chips["außen"].isChecked() and v.limits["min_mp"].currentData() == 8
-    assert 0 < len(forms()) < 56 and set(forms()) == {"dome"}
-    v.chips["ir"].setChecked(True)
+    assert v.forms["dome"].isChecked() and not v.forms["ptz"].isChecked()
+    assert v.chips["außen"].isChecked() and v.limits["min_mp"].currentData() == 8
+    assert 0 < v.list.count() < 56 and {p.form for p in listed(v)} == {"dome"}
     v.clear()
     assert v.list.count() == 141
     assert QSettings().value("katalog/modellwechsel") == saved
 
 
-def test_suggestion_for_tele_and_door_station(win, qtbot):
-    from buildwatch.ui.devices import CatalogView
-    v = CatalogView(3, "modellwechsel")
+def test_adding_saved_filters_keeps_what_is_set_now(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    QSettings().setValue("katalog/modellwechsel", '{"chips": ["außen", "ir"], "limits": {"min_mp": 8}, "angle": [90, 0], "reach": {"500": 4}}')
+    v = CatalogView("modellwechsel")
     qtbot.addWidget(v)
+    v.suggest("cam_dome")
+    v.chips["innen"].setChecked(True)
+    v.limits["min_mp"].setCurrentIndex(1)
+    v.zones[125].setValue(3)
+    v.add_saved()
+    assert v.chips["innen"].isChecked() and not v.chips["außen"].isChecked() and v.chips["ir"].isChecked()
+    assert v.limits["min_mp"].currentData() == 4 and v.angle[0].value() == 90
+    assert v.zones[125].value() == 3 and v.zones[500].value() == 4
+
+
+def test_suggestion_for_tele_and_door_station(win, qtbot):
+    from buildwatch.ui.catalogview import CatalogView
+    v = CatalogView("modellwechsel")
+    qtbot.addWidget(v)
+    v.sort.setCurrentIndex(1)
     assert not v.has_saved() and not v.suggest("cam_door") and v.list.count() == 141
     v.chips["außen"].setChecked(True)  # ohne Vorschlag wird weiter gespeichert
     assert v.has_saved()
-    assert v.suggest("cam_tele") and v.form.currentData() == "" and v.chips["tele"].isChecked()
-    assert all(v.list.item(i).data(Qt.ItemDataRole.UserRole).hfov[1] <= 35 for i in range(v.list.count()))
+    assert v.suggest("cam_tele") and v.chips["tele"].isChecked() and not any(b.isChecked() for b in v.forms.values())
+    assert listed(v) and all(p.hfov[1] <= 35 for p in listed(v))
 ```
 
-- [ ] **Schritt 2:** `python -m pytest tests/test_ui.py -q -k suggestion`, erwartet: 2 failed, `AttributeError`
-- [ ] **Schritt 3: `_restore` aufteilen** in `_saved() -> dict` (liest und prüft die Einstellungen, bei Unlesbarem ein leerer Stand) und `_load(state: dict) -> None` (setzt alle Felder ohne Signale, fehlende Schlüssel auf „kein Filter“). `_load` muss auch die Winkelfelder und `reach` leeren, `_restore` tat das nicht, weil es nur einmal lief.
-- [ ] **Schritt 4: `suggest`, `add_saved` und `has_saved` umsetzen.** `self.suggested: dict | None` merkt den Vorschlag. Solange er gesetzt ist, schreibt `_edited` nichts in `QSettings`.
-- [ ] **Schritt 5:** `python -m pytest tests/test_ui.py -q -k "suggestion or filter"`, erwartet: alles passed, darunter `test_filters_are_remembered_per_place`
+- [ ] **Schritt 2:** `python -m pytest tests/test_ui.py -q -k "suggestion or adding"`, erwartet: 3 failed, `AttributeError`
+- [ ] **Schritt 3: `_state() -> dict` aus `_edited` lösen:** der gerade gesetzte Stand im Format von `apply_state`.
+- [ ] **Schritt 4: `suggest`, `add_saved` und `has_saved` umsetzen.** `self.suggested: dict | None` merkt den Vorschlag. Solange er gesetzt ist, schreibt `_edited` nichts in `QSettings`. Die gespeicherte Sortierung gilt auch im Vorschlag.
+- [ ] **Schritt 5:** `python -m pytest tests/test_ui.py -q -k "suggestion or adding or filter"`, erwartet: alles passed, darunter `test_filters_are_remembered_per_place`
 - [ ] **Schritt 6:** `git commit -am "Katalogansicht: Vorschlag ohne gespeicherte Filter"`
 
 ### Aufgabe 3: Vorschlag im Dialog, Hilfe
@@ -163,7 +177,7 @@ Texte:
 ```python
 def test_rough_plan_is_suggested_in_the_model_dialog(win, qtbot, monkeypatch):
     from buildwatch.ui import window
-    QSettings().setValue("katalog/modellwechsel", '{"form": "ptz", "chips": ["außen"]}')
+    QSettings().setValue("katalog/modellwechsel", '{"forms": ["ptz"], "chips": ["außen"]}')
     with_plan(win)
     d = win.canvas.place_device("cam_dome", 300, 300)
     d.product = "Dome Eingang"
@@ -181,9 +195,9 @@ def test_rough_plan_is_suggested_in_the_model_dialog(win, qtbot, monkeypatch):
     assert products.find(d.product).form == "dome"  # erstes Modell ist vorgewählt und wurde übernommen
     dlg.saved_btn.click()
     assert dlg.plan_note.text().endswith("Gespeicherte Filter sind dazugenommen.") and dlg.saved_btn.isHidden()
-    assert dlg.view.form.currentData() == "dome" and dlg.view.chips["außen"].isChecked()
+    assert dlg.view.forms["dome"].isChecked() and dlg.view.chips["außen"].isChecked()
     win.pick_product()  # Modell steht fest: gespeicherte Filter wie bisher
-    assert seen[1].plan_note.isHidden() and seen[1].view.form.currentData() == "ptz"
+    assert seen[1].plan_note.isHidden() and seen[1].view.forms["ptz"].isChecked()
 
 
 def test_model_dialog_for_door_station_and_empty_combination(win, qtbot):
@@ -192,7 +206,7 @@ def test_model_dialog_for_door_station_and_empty_combination(win, qtbot):
     qtbot.addWidget(door)
     assert door.plan_note.text() == "Für „Türstation mit Kamera“ hat der Katalog keine Modelle."
     assert door.saved_btn.isHidden() and door.view.list.count() == 141
-    QSettings().setValue("katalog/modellwechsel", '{"chips": ["ptz"]}')
+    QSettings().setValue("katalog/modellwechsel", '{"chips": ["radar"]}')
     dome = ProductDialog(win, planned="cam_dome")
     qtbot.addWidget(dome)
     assert dome.ok.isEnabled()
@@ -205,7 +219,7 @@ def test_model_dialog_for_door_station_and_empty_combination(win, qtbot):
 - [ ] **Schritt 4: `pick_product` anpassen:** `planned = products.planned_type(sel)`. Ist er gesetzt, `current=""` übergeben, sonst wie bisher `sel[0].product`.
 - [ ] **Schritt 5: Texte ergänzen.** `HELP`, Absatz „Axis-Katalog“, am Ende: „Ist im Plan nur die Art gesetzt, etwa ‚Dome-Kamera‘, schlägt die Modellwahl Modelle dieser Art vor, ohne die gespeicherten Filter.“ README, „Gestaltung“: „Vorschlag zur geplanten Art: `products.SUGGEST`. Neue Kameraarten dort eintragen.“
 - [ ] **Schritt 6:** `python -m pytest -n4 -q`, erwartet: alles passed
-- [ ] **Schritt 7: Ansehen.** Dialog bei 1020 × 720 hell und dunkel als Bild ausgeben. Die neue Zeile darf weder umbrechen noch abgeschnitten sein.
+- [ ] **Schritt 7: Ansehen.** Dialog bei 1040 × 760 hell und dunkel als Bild ausgeben. Die neue Zeile darf weder umbrechen noch abgeschnitten sein.
 - [ ] **Schritt 8:** `git commit -am "Modellwahl schlägt die geplante Kameraart vor"`
 
 Die Versionsnummer, der Eintrag in `metainfo.xml` und die Pakete (Flatpak, MSI) folgen mit der nächsten Auslieferung. Vorher `flatpak/pruefen.sh` laufen lassen.
