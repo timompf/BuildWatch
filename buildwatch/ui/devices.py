@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLineEdit,
 from .. import catalog
 from . import icons
 from .catalogview import ROLE, CatalogView, facts, start_drag  # noqa: F401
-from .widgets import Slot, Tabs, fixed_scroll, label
+from .widgets import Slot, Tabs, button, fixed_scroll, keep_space, label
 
 
 class Palette(QTreeWidget):
@@ -115,13 +115,21 @@ class DevicePanel(QWidget):
 
 
 class ProductDialog(QDialog):
-    def __init__(self, parent, current: str = "", norm: str = "iec"):
+    def __init__(self, parent, current: str = "", norm: str = "iec", planned: str = ""):
+        """`planned`: im Plan nur grob gesetzte Kameraart, siehe `products.planned_type`."""
         super().__init__(parent)
         self.setWindowTitle("Axis-Modell wählen")
         self.resize(1040, 760)
         self.search = QLineEdit(placeholderText="Modell oder Schlagwort, z. B. P32, Kuppel, 4K, außen, Vandalismus", clearButtonEnabled=True)
         self.search.setAccessibleName("Axis-Katalog durchsuchen")
         self.view = CatalogView("modellwechsel", norm, beside=True)
+        self.plan_note = Slot(1, align=Qt.AlignmentFlag.AlignVCenter)  # Zeile steht immer, auch ohne geplante Art
+        self.saved_btn = button("Gespeicherte Filter dazunehmen", self._add_saved)
+        self.saved_btn.setParent(self)
+        self.saved_btn.setProperty("link", True)
+        self.saved_btn.setAutoDefault(False)
+        keep_space(self.saved_btn)
+        self._suggest(planned)
         self.missing = Slot(2, align=Qt.AlignmentFlag.AlignVCenter)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.ok = bb.button(QDialogButtonBox.StandardButton.Ok)
@@ -138,6 +146,10 @@ class ProductDialog(QDialog):
         box.setContentsMargins(16, 16, 16, 16)
         box.setSpacing(8)
         box.addWidget(self.search)
+        row = QHBoxLayout()
+        row.addWidget(self.plan_note, 1)
+        row.addWidget(self.saved_btn)
+        box.addLayout(row)
         box.addWidget(self.view, 1)
         box.addWidget(label("Daten: Axis-Produktvergleichstabellen DACH, Q4 2026. Vor der Bestellung im Datenblatt prüfen.", "muted", True))
         foot = QHBoxLayout()
@@ -147,12 +159,35 @@ class ProductDialog(QDialog):
         self.current = current
         self.view.filled.connect(self._note)
         self._note()
-        if current and self.missing.text():  # nicht heimlich ein anderes Modell vorschlagen
+        self.view.reset.connect(self._plan_text)
+        no_match = bool(planned) and self.view.suggested is None
+        if no_match or current and self.missing.text():  # nicht heimlich ein anderes Modell vorschlagen
             self.ok.setEnabled(False)
         elif self.view.list.count():
             self.view.select(current)
         else:
             self.ok.setEnabled(False)
+
+    def _suggest(self, planned: str):
+        """Modelle der geplanten Art vorschlagen und sagen, was mit den gespeicherten Filtern ist."""
+        self.planned = catalog.get(planned).label if planned else ""
+        if planned:
+            self.view.suggest(planned)
+        self._plan_text()
+
+    def _plan_text(self):
+        found = self.view.suggested is not None
+        saved = found and self.view.has_saved()
+        self.plan_note.setText("" if not self.planned else f"Für „{self.planned}“ hat der Katalog keine Modelle." if not found else
+                               f"Geplant ist „{self.planned}“." + (" Gespeicherte Filter sind aus." if saved else ""))
+        self.saved_btn.setVisible(saved)
+
+    def _add_saved(self):
+        self.view.add_saved()
+        self.plan_note.setText(f"Geplant ist „{self.planned}“. Gespeicherte Filter sind dazugenommen.")
+        self.saved_btn.hide()
+        if self.view.list.count() and not self.view.product():
+            self.view.select()
 
     def _note(self):
         """Sagt, warum das bisherige Modell nicht in der Liste steht."""

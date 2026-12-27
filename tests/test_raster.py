@@ -294,3 +294,21 @@ def test_exclude_and_reset_keep_layout(win, qtbot):  # noqa: F811
     assert v.series_out.isChecked() and not moved(before, places(dlg), True)
     v.clear_all.click()
     assert not moved(before, places(dlg), True)
+
+
+def test_planned_type_line_keeps_layout(win, qtbot):  # noqa: F811
+    from buildwatch.ui.devices import ProductDialog
+    dlg = ProductDialog(win, "Axis P3288-LVE")
+    qtbot.addWidget(dlg)
+    dlg.show()
+    dlg.view.chips["außen"].click()  # gespeicherter Filter
+    place = lambda d: (d.view.geometry(), d.search.geometry(), d.plan_note.geometry())
+    plain = place(dlg)
+    dlg.close()
+    dlg = ProductDialog(win, planned="cam_dome")
+    qtbot.addWidget(dlg)
+    dlg.show()
+    before = places(dlg)
+    assert dlg.saved_btn.isVisible() and place(dlg) == plain
+    dlg.saved_btn.click()
+    assert not dlg.saved_btn.isVisible() and not moved(before, places(dlg), True)

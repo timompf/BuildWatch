@@ -177,6 +177,7 @@ class CatalogView(QWidget):
         self.text = ""
         self.beside = beside
         self.key, self.norm = f"katalog/{key}", norm
+        self.suggested: dict | None = None  # Vorschlag zur geplanten Art, solange er gilt, wird nichts gespeichert
         self.reach: dict[float, float] = {}  # px/m: Mindestentfernung in m, auch für Zonen der anderen Norm
         self.lines: dict[str, Option] = {}
         self.forms: dict[str, Option] = {}
@@ -540,14 +541,17 @@ class CatalogView(QWidget):
         self.reset.emit()
 
     # --- Merken ---
-    def _edited(self):
+    def _state(self) -> dict:
+        """Gerade gesetzte Filter und Sortierung, im Format von `apply_state`."""
         on = lambda group: [k for k, b in group.items() if b.isChecked()]
-        state = {"lines": on(self.lines), "series": self.series.currentData(), "forms": on(self.forms), "chips": on(self.chips),
-                 "limits": {k: c.currentData() for k, c in self.limits.items() if c.currentIndex() > 0},
-                 "angle": [s.value() for s in self.angle], "reach": {str(px): m for px, m in self.reach.items() if m},
-                 "sort": self.sort.currentData(), "flip": self.flip.isChecked()}
-        state["out"] = self._out()
-        QSettings().setValue(self.key, json.dumps(state))
+        return {"lines": on(self.lines), "series": self.series.currentData(), "forms": on(self.forms), "chips": on(self.chips),
+                "limits": {k: c.currentData() for k, c in self.limits.items() if c.currentIndex() > 0},
+                "angle": [s.value() for s in self.angle], "reach": {px: m for px, m in self.reach.items() if m},
+                "sort": self.sort.currentData(), "flip": self.flip.isChecked(), "out": self._out()}
+
+    def _edited(self):
+        if self.suggested is None:
+            QSettings().setValue(self.key, json.dumps(self._state()))
         self.fill()
 
     def _out(self) -> dict:
@@ -597,6 +601,48 @@ class CatalogView(QWidget):
         self._fill_series(v.get("series", ""))
         self._fill_zones()
         self.fill()
+
+    # --- Vorschlag zur geplanten Art ---
+    def has_saved(self) -> bool:
+        """Gibt es gespeicherte Filter, die hier etwas ändern? Nicht dazu zählen Sortierung und Bauformen, wenn der Vorschlag eine vorgibt."""
+        v = self._saved()
+        if not v:
+            return False
+        no, free = v["out"], not (self.suggested or {}).get("forms")
+        return bool(v["lines"] or v["series"] or v["chips"] or no["lines"] or no["chips"] or free and (v["forms"] or no["forms"])
+                    or any(v["limits"].values()) or any(v["angle"]) or any(v["reach"].values()))
+
+    def suggest(self, type_key: str) -> bool:
+        """Nur Modelle der geplanten Art zeigen, ohne die gespeicherten Filter und ohne sie zu ändern."""
+        state = products.SUGGEST.get(type_key)
+        if not state:
+            return False
+        self.suggested, v = state, self._saved()
+        self.apply_state({**state, "sort": v.get("sort", ""), "flip": v.get("flip", False)})
+        return True
+
+    def add_saved(self):
+        """Gespeicherte Filter dazunehmen. Bei Widerspruch gewinnt, was gerade gesetzt ist, dann die geplante Art."""
+        v, now, plan = self._saved(), self._state(), self.suggested or {}
+        if not v:
+            return
+        no, old = now["out"], v["out"]
+        allowed = lambda key, words: [w for w in words if w not in no[key]]
+        forms = now["forms"] or allowed("forms", plan.get("forms", []))
+        chips = list(dict.fromkeys([*now["chips"], *allowed("chips", plan.get("chips", []))]))
+        pairs = lambda words: set().union(*(e for e in EITHER if e & set(words)))  # außen/innen und mit/ohne Mikrofon
+        picked = bool(now["series"]) and not no["series"]  # eine gewählte Serie verträgt keine andere Linie
+        self.apply_state({
+            **now, "chips": chips + [w for w in allowed("chips", v["chips"]) if w not in pairs(chips)],
+            "forms": forms or allowed("forms", v["forms"]),
+            "lines": now["lines"] or ([] if picked else allowed("lines", v["lines"])),
+            "series": now["series"] or v["series"],
+            "limits": {**v["limits"], **now["limits"]}, "reach": {**v["reach"], **now["reach"]},
+            "angle": now["angle"] if any(now["angle"]) else v["angle"],
+            # Was gesetzt ist, gilt in apply_state vor einem Ausschluss
+            "out": {"forms": no["forms"] + ([] if forms else old["forms"]), "lines": no["lines"] + ([] if picked else old["lines"]),
+                    "chips": no["chips"] + [w for w in old["chips"] if w not in pairs(no["chips"])],
+                    "series": no["series"] if now["series"] else old["series"]}})
 
     # --- Treffer ---
     def _limits_set(self) -> dict:
