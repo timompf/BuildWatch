@@ -342,7 +342,7 @@ export default {
    "bereich": false
   },
   "panel": {
-   "name": "Alarmzentrale",
+   "name": "Einbruchmelderzentrale",
    "gruppe": "intrusion",
    "bereich": false
   },
@@ -356,18 +356,93 @@ export default {
    "gruppe": "intrusion",
    "bereich": true
   },
+  "pir_long": {
+   "name": "Streckenmelder",
+   "gruppe": "intrusion",
+   "bereich": true
+  },
+  "dual": {
+   "name": "Dual-Bewegungsmelder",
+   "gruppe": "intrusion",
+   "bereich": true
+  },
+  "ceiling": {
+   "name": "Decken-Bewegungsmelder 360°",
+   "gruppe": "intrusion",
+   "bereich": true
+  },
+  "barrier": {
+   "name": "Lichtschranke, Lichtvorhang",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
   "contact": {
-   "name": "Öffnungskontakt",
+   "name": "Magnetkontakt, Öffnung",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "bolt": {
+   "name": "Riegelkontakt",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "shutter": {
+   "name": "Rolltorkontakt",
    "gruppe": "intrusion",
    "bereich": false
   },
   "glassbreak": {
-   "name": "Glasbruchmelder",
+   "name": "Glasbruchmelder, akustisch",
    "gruppe": "intrusion",
    "bereich": true
   },
+  "glass_sensor": {
+   "name": "Glasbruchsensor, Scheibe",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "seismic": {
+   "name": "Körperschallmelder",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "holdup": {
+   "name": "Überfallmelder",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "mat": {
+   "name": "Trittmatte",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "water": {
+   "name": "Wassermelder",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "gas": {
+   "name": "Gasmelder",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "co": {
+   "name": "Kohlenmonoxidmelder",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
   "siren": {
    "name": "Sirene mit Blitz",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "siren_out": {
+   "name": "Sirene ohne Blitz",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "siren_in": {
+   "name": "Innensirene",
    "gruppe": "intrusion",
    "bereich": false
   },
@@ -376,13 +451,173 @@ export default {
    "gruppe": "intrusion",
    "bereich": false
   },
+  "arming": {
+   "name": "Schalteinrichtung, Blockschloss",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "arm_reader": {
+   "name": "Leser zum Scharfschalten",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "lock_element": {
+   "name": "Sperrelement",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "intrusion_module": {
+   "name": "Meldergruppen- und Busmodul",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "intrusion_psu": {
+   "name": "Netzteil Einbruchmeldetechnik",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "dialer": {
+   "name": "Übertragungseinrichtung Einbruch",
+   "gruppe": "intrusion",
+   "bereich": false
+  },
+  "fire_panel": {
+   "name": "Brandmelderzentrale",
+   "gruppe": "fire",
+   "bereich": false
+  },
   "smoke": {
-   "name": "Rauchmelder",
+   "name": "Rauchmelder, optisch",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "heat_max": {
+   "name": "Wärmemelder, Maximal",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "heat_diff": {
+   "name": "Wärmemelder, Differential",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "multi": {
+   "name": "Mehrfachsensormelder",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "multi_co": {
+   "name": "Mehrfachsensor mit CO",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "duct": {
+   "name": "Lüftungskanalmelder",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "aspirating": {
+   "name": "Ansaugrauchmelder",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "beam": {
+   "name": "Linienförmiger Rauchmelder",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "line_heat": {
+   "name": "Linienförmiger Wärmemelder",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "flame": {
+   "name": "Flammenmelder",
    "gruppe": "fire",
    "bereich": false
   },
   "callpoint": {
    "name": "Handfeuermelder",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fire_sounder": {
+   "name": "Signalgeber, akustisch",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fire_strobe": {
+   "name": "Signalgeber, optisch",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fire_combi": {
+   "name": "Signalgeber, Ton und Blitz",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "remote_led": {
+   "name": "Melder-Parallelanzeige",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fire_module": {
+   "name": "Ein-/Ausgabemodul (Koppler)",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fire_psu": {
+   "name": "Netzteil Brandmeldetechnik",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fire_operator": {
+   "name": "Abgesetztes Bedienfeld",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fibs": {
+   "name": "FIBS, Informations- und Bediensystem",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fat": {
+   "name": "FAT, Feuerwehr-Anzeigetableau",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fbf": {
+   "name": "FBF, Feuerwehr-Bedienfeld",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fsd": {
+   "name": "FSD, Feuerwehr-Schlüsseldepot",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "sda": {
+   "name": "SDA, Schlüsseldepot-Adapter",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fse": {
+   "name": "FSE, Freischaltelement",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fbl": {
+   "name": "Feuerwehr-Blitzleuchte",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "plan_box": {
+   "name": "Laufkartendepot",
+   "gruppe": "fire",
+   "bereich": false
+  },
+  "fire_ue": {
+   "name": "Übertragungseinrichtung Brand",
    "gruppe": "fire",
    "bereich": false
   },
