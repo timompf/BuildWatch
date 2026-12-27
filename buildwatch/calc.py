@@ -5,7 +5,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import catalog, floors, hardware, limits, optics, signs
+from . import catalog, floors, hardware, limits, optics, racks, signs
 from .model import Cable, Device, Project, Sheet
 
 # Bit je Pixel und Bild, Richtwerte für bewegte Szenen am Tag. H.265 bei 4 MP und 15 B/s: rund 3 Mbit/s.
@@ -211,13 +211,19 @@ def plate(sheet: Sheet, d: Device) -> Plate:
 
 # --- Kabel ---
 def attach_cable(sheet: Sheet, c: Cable, near: float) -> None:
-    """Enden mit Geräten verbinden, die höchstens `near` Bildpixel entfernt sind, und den Anschluss übernehmen."""
+    """Enden mit Geräten verbinden, die höchstens `near` Bildpixel entfernt sind, und den Anschluss übernehmen.
+
+    Endet ein Netzwerkkabel an einem Schrank, führt es zu einem Switch darin.
+    """
     def at(q):
-        close = [d for d in sheet.devices if math.dist((d.x, d.y), q) <= near]
+        close = [d for d in sheet.devices if not d.rack and math.dist((d.x, d.y), q) <= near]
         return min(close, key=lambda d: (d.floor != c.floor, math.dist((d.x, d.y), q)), default=None)
     a, b = at(c.points[0]), at(c.points[-1])
     if a and b and a.id == b.id:
         b = None
+    if c.kind in ("cat7", "cat6a"):
+        used = Counter(d.switch for d in sheet.devices if d.switch)
+        a, b = (racks.cable_end(sheet, d, other, used) if d and d.type == "rack" else d for d, other in ((a, b), (b, a)))
     c.start, c.end = a.id if a else c.start, b.id if b else c.end
     if not (a and b) or c.kind not in ("cat7", "cat6a"):
         return

@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
-from .. import calc, catalog, coverage, notes, products
+from .. import calc, catalog, coverage, notes, products, racks
 from ..model import Cable, Note, Obstacle, Zone, floors_of
 from . import render
 from .doc import Doc
@@ -60,6 +60,8 @@ class Canvas(QWidget):
         self.measures: list = []
         self.highlight = None  # Fundstelle eines Maßstabsvorschlags
         self._drag = None
+        self._moving = False
+        self._target = None  # Schrank, in den das Gezogene beim Loslassen kommt
         self._fit_sheet = None
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
@@ -143,7 +145,10 @@ class Canvas(QWidget):
             setattr(d, k, v)
         d.name = catalog.next_name(self.doc.project, type_key)
         d.floor = self.doc.floor
+        rack = self._rack_at(x, y) if racks.fits(d) else None
         self.doc.sheet.devices.append(d)
+        if rack:
+            racks.put(self.doc.sheet, [d], rack)
         self.doc.touch()
         self.doc.commit()
         self.doc.select([d.id])
@@ -201,6 +206,21 @@ class Canvas(QWidget):
         return x, y
 
     # --- Treffer ---
+    def _rack_at(self, x: float, y: float):
+        """Netzwerkschrank an dieser Stelle, in den sich ein Gerät ablegen lässt."""
+        near = [r for r in racks.all_racks(self.doc.sheet) if (self.opt.others or r.floor == self.doc.floor) and render._shown(r, self.opt)
+                and math.dist((r.x, r.y), (x, y)) <= render.SYMBOL * 0.62 * self.u]
+        return min(near, key=lambda r: math.dist((r.x, r.y), (x, y)), default=None)
+
+    def _drop_rack(self, pos):
+        """Schrank unter dem Mauszeiger, wenn gerade nur einbaubare Geräte gezogen werden."""
+        if not self._drag or self._drag[0] != "move" or not self._moving:
+            return None
+        sel = self.doc.selected()
+        if not sel or not all(hasattr(d, "rack") and racks.fits(d) and not d.rack for d in sel):
+            return None
+        return self._rack_at(*self.to_img(pos))
+
     def _handles(self):
         """Griffe der einzelnen ausgewählten Sache: (Art, Fensterposition, Zusatz)."""
         sel = self.doc.selected()
@@ -374,7 +394,7 @@ class Canvas(QWidget):
         if kind == "rubber":
             self.update()
             return
-        if (pos - start).manhattanLength() < 4 and not getattr(self, "_moving", False):
+        if (pos - start).manhattanLength() < 4 and not self._moving:
             return
         self._moving = True
         x, y = self.to_img(pos)
@@ -382,6 +402,7 @@ class Canvas(QWidget):
             dx, dy = (pos.x() - start.x()) / self.zoom, (pos.y() - start.y()) / self.zoom
             for el, p0 in extra:
                 _move_to(el, p0, dx, dy)
+            self._target = self._drop_rack(pos)
         else:
             sel = self.doc.selected()
             if len(sel) != 1:
@@ -407,7 +428,8 @@ class Canvas(QWidget):
         if not self._drag:
             return
         kind, start, _ = self._drag
-        self._drag = None
+        rack = self._target  # der Schrank, der zuletzt hervorgehoben war
+        self._drag = self._target = None
         self._moving = False
         if kind == "pan":
             self.setCursor(Qt.CursorShape.OpenHandCursor if self._space else
@@ -416,9 +438,11 @@ class Canvas(QWidget):
             r = QRectF(QPointF(*self.to_img(start)), QPointF(*self.to_img(e.position()))).normalized()
             if r.width() * self.zoom > 5 or r.height() * self.zoom > 5:
                 ids = {d.id for d in self.doc.sheet.elements()
-                       if self.doc.floor in floors_of(d) and all(r.contains(QPointF(*q)) for q in (d.points if hasattr(d, "points") else [(d.x, d.y)]))}
+                       if self.doc.floor in floors_of(d) and not getattr(d, "rack", "") and all(r.contains(QPointF(*q)) for q in (d.points if hasattr(d, "points") else [(d.x, d.y)]))}
                 self.doc.select(ids | (self.doc.selection if e.modifiers() else set()))
         else:
+            if rack:
+                self.doc.put_in_rack(self.doc.selected(), rack)
             self.doc.commit()
         self.update()
 
@@ -540,7 +564,7 @@ class Canvas(QWidget):
         opt = replace(self.opt, zone_labels=not (len(sel) == 1 and hasattr(sel[0], "bearing")),
                       floor=self.doc.floor)
         render.paint_sheet(p, s, self.doc.project.settings, self.doc.coverages(), self.u, self.doc.background(s),
-                           opt, self.doc.selection, self.doc.zone_results, view, (self._note_mode(), notes.numbers(self.doc.project)))
+                           opt, self._marked(s, sel), self.doc.zone_results, view, (self._note_mode(), notes.numbers(self.doc.project)))
         p.restore()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._paint_selection(p, s)
@@ -562,6 +586,10 @@ class Canvas(QWidget):
             hint = f"{catalog.get(self.tool[7:]).label} setzen: anklicken und in Blickrichtung ziehen. Strg setzt mehrere"
         if hint:
             render.plate(p, self.width() / 2, self.height() - 74, hint, 1, bg="#1A2A37", fg="#FFFFFF", px=13)
+
+    def _marked(self, s, sel) -> set[str]:
+        """Hervorgehoben: die Auswahl, bei Eingebautem dessen Schrank, beim Ziehen der Schrank unter dem Mauszeiger."""
+        return self.doc.selection | {racks.host(s, e).id for e in sel if getattr(e, "rack", "")} | ({self._target.id} if self._target else set())
 
     def _note_mode(self) -> str:
         """Beim Planen bleiben Notizen sichtbar, auch wenn die Ausgabe sie weglässt."""
