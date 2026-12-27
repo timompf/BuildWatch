@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from dataclasses import dataclass, replace
 from datetime import date
+from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QIODevice, QMarginsF, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
@@ -198,6 +200,14 @@ class Shot:
     def title(self) -> str:
         kind = plansets.KINDS[self.leaf.kind]
         return f"{self.leaf.sheet.title(self.leaf.floor)}, {kind}" + (f", Teil {self.tile[0]}" if self.tile[0] else "")
+
+
+    @property
+    def short(self) -> str:
+        """Das Wichtigste zuerst: Planart, Teil, Geschoss."""
+        s, f = self.leaf.sheet, self.leaf.floor
+        where = s.name if not s.floors else f"{'alle Geschosse' if f is None else s.floor_name(f)}, {s.name}"
+        return plansets.KINDS[self.leaf.kind] + (f" {self.tile[0]}" if self.tile[0] else "") + f", {where}"
 
 
 def shots(project, prints: PrintSet | None = None) -> list[Shot]:
@@ -411,9 +421,9 @@ class Page:
                 self.text(QRectF(r.x(), r.center().y() - 4, r.width(), 9), n, 6.5, flags=Qt.AlignmentFlag.AlignHCenter)
         p.setBrush(Qt.BrushStyle.NoBrush)
 
-    def shot(self, shot: Shot, opt, pr: PrintSet):
+    def shot(self, shot: Shot, opt, pr: PrintSet, how: str | None = None):
         leaf = shot.leaf
-        self.plan(leaf.sheet, replace(opt, hidden=not pr.hidden), leaf.floor, kind=leaf.kind, ghost=pr.ghost, ratio=pr.ratio, tile=shot.tile)
+        self.plan(leaf.sheet, replace(opt, hidden=not pr.hidden), leaf.floor, how, kind=leaf.kind, ghost=pr.ghost, ratio=pr.ratio, tile=shot.tile)
 
 
 class _Pdf(Page):
@@ -552,6 +562,23 @@ def _count(doc: Doc, pr: PrintSet, draw) -> int:
         pdf.p.end()
 
 
+def shot_image(doc: Doc, shot: Shot, opt, pr: PrintSet, k: float, page: int, total: int, how: str | None = None) -> QImage:
+    """Ein Planblatt als Bild mit `k` Bildpunkten je Punkt."""
+    w, h = paper_size(pr.paper, shot.wide)
+    img = QImage(max(round(w * k), 1), max(round(h * k), 1), QImage.Format.Format_RGB32)
+    if img.isNull():
+        raise OSError("Das Blatt ist als Bild zu groß.")
+    img.fill(0xFFFFFFFF)
+    p = QPainter(img)
+    try:
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.scale(k, k)
+        Page(doc, p, w, h, page, total).shot(shot, opt, pr, how)
+    finally:
+        p.end()
+    return img
+
+
 def write_pdf(doc: Doc, path: str, opt, prints: PrintSet | None = None) -> None:
     """Alle gewählten Pläne und Listen in eine Datei. Ohne `prints` gilt die Auswahl im Projekt."""
     pr = prints or doc.project.prints
@@ -573,6 +600,42 @@ def write_pdf(doc: Doc, path: str, opt, prints: PrintSet | None = None) -> None:
         _lists(pdf, listed, pr)
     finally:
         pdf.p.end()
+
+
+def names(project, ext: str) -> list[str]:
+    """Dateinamen für die Ausgabe je Blatt, in jedem Dateisystem gültig. Die Nummer hält sie eindeutig."""
+    out = []
+    for i, s in enumerate(shots(project), 1):
+        title = s.title.removesuffix(f", {plansets.KINDS['all']}")
+        name = re.sub(r'[/\\:*?"<>|\x00-\x1f]', "-", f"{project.name or APP_NAME} {i:02} {title}")
+        out.append(name[:120].strip(" .") + ext)
+    return out
+
+
+def write_each(doc: Doc, folder: str, opt) -> list[Path]:
+    """Jedes Planblatt als eigene PDF oder als Bild mit 200 dpi. Fertige Dateien bleiben, wenn ein späteres Blatt scheitert."""
+    pr = doc.project.prints
+    sheets = shots(doc.project, pr)
+    if not sheets:
+        raise OSError("Es ist kein Blatt gewählt.")
+    done = []
+    for i, (s, name) in enumerate(zip(sheets, names(doc.project, ".png" if pr.out == "pngs" else ".pdf")), 1):
+        path = Path(folder) / name
+        try:
+            if pr.out == "pngs":
+                if not shot_image(doc, s, opt, pr, 200 / 72, i, len(sheets)).save(str(path)):
+                    raise OSError("Datei nicht schreibbar")
+            else:
+                pdf = _Pdf(doc, str(path), pr.paper, s.wide, len(sheets))
+                try:
+                    pdf.page = i
+                    pdf.shot(s, opt, pr)
+                finally:
+                    pdf.p.end()
+        except OSError as e:
+            raise OSError(f"„{name}“: {e.strerror or e} Fertig sind {len(done)} von {len(sheets)} Blättern.") from e
+        done.append(path)
+    return done
 
 
 def summary_rows(doc: Doc) -> list[list[str]]:

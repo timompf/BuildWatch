@@ -1,9 +1,11 @@
 """PDF-Ausgabe mit Blattauswahl, Planarten und Maßstab."""
 import pypdfium2
 import pytest
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from buildwatch import notes, plansets
+from buildwatch import plansets
 from buildwatch.ui import render, report
+from buildwatch.ui.printdialog import PrintDialog
 from test_ui import win, with_house  # noqa: F401
 
 
@@ -123,3 +125,54 @@ def test_portrait_puts_the_legend_below(floors3):
     win, s = floors3  # 1000 x 800 Bildpunkte
     s.m_per_px = None
     assert report.fit(s, "A4", "hoch")[1] > 0.5
+
+
+def test_one_file_per_sheet(floors3, tmp_path):
+    win, s = floors3
+    s.floors[0].name = s.floors[1].name = "EG/Halle"
+    for out, ext in (("pdfs", ".pdf"), ("pngs", ".png")):
+        win.doc.project.prints.out = out
+        got = report.write_each(win.doc, str(tmp_path), win.canvas.opt)
+        assert len({p.name.lower() for p in got}) == 4 and all(p.suffix == ext and p.stat().st_size > 1000 for p in got)
+        assert any("EG-Halle" in p.name for p in got)
+
+
+def test_existing_files_are_not_replaced_unasked(floors3, tmp_path, monkeypatch):
+    win, s = floors3
+    win.doc.project.prints.out = "pdfs"
+    first = tmp_path / report.names(win.doc.project, ".pdf")[0]
+    first.write_text("alt")
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: str(tmp_path))
+    monkeypatch.setattr(PrintDialog, "exec", lambda self: 1)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
+    win.export_pdf()
+    assert first.read_text() == "alt" and len(list(tmp_path.glob("*.pdf"))) == 1
+
+
+def test_a_failing_sheet_is_named_and_the_rest_stays(floors3, tmp_path):
+    win, s = floors3
+    win.doc.project.prints.out = "pdfs"
+    names = report.names(win.doc.project, ".pdf")
+    (tmp_path / names[2]).mkdir()  # dort lässt sich keine Datei anlegen
+    with pytest.raises(OSError, match="1. Etage"):
+        report.write_each(win.doc, str(tmp_path), win.canvas.opt)
+    assert (tmp_path / names[1]).is_file() and not (tmp_path / names[3]).exists()
+
+
+def test_long_and_odd_names_become_valid_files(floors3):
+    win, s = floors3
+    win.doc.project.name, s.name = 'A:B*?"<>|\\\n', "x" * 300
+    for n in report.names(win.doc.project, ".pdf"):
+        assert len(n) <= 124 and not set(n) & set('/\\:*?"<>|\n')
+
+
+def test_one_pdf_goes_through_the_window(floors3, tmp_path, monkeypatch):
+    win, s = floors3
+    asked = []
+    monkeypatch.setattr(PrintDialog, "exec", lambda self: asked.append(1) or 0)
+    win.export_pdf()
+    assert asked and not list(tmp_path.iterdir())
+    monkeypatch.setattr(PrintDialog, "exec", lambda self: 1)
+    monkeypatch.setattr(win, "_ask_file", lambda *a: str(tmp_path / "a.pdf"))
+    win.export_pdf()
+    assert len(read(tmp_path / "a.pdf")) == 5

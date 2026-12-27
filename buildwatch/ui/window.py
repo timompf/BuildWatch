@@ -25,6 +25,7 @@ from .doc import Doc
 from .floorbar import FloorBar
 from .inspector import Inspector, zone_text
 from .layertree import LayerTree
+from .printdialog import PrintDialog
 from .render import num
 from .widgets import CheckMenu, Spin, button, commit_input, fixed_scroll, keep_space, label
 
@@ -1212,21 +1213,40 @@ class MainWindow(QMainWindow):
         if ask and not self.ask_notes():
             return
         self.doc.commit()
-        f = self._ask_file(title, self.doc.project.name + ext, flt, ext)
-        if not f:
-            return
+        if f := self._ask_file(title, self.doc.project.name + ext, flt, ext):
+            self._output(title, lambda: write(f), f)
+
+    def _output(self, title: str, write, where: str):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            write(f)
+            write()
         except OSError as e:
             QApplication.restoreOverrideCursor()
             QMessageBox.warning(self, title, f"Ausgabe nicht möglich: {e.strerror or e}")
             return
         QApplication.restoreOverrideCursor()
-        self.statusBar().showMessage(f"Ausgegeben: {f}", 6000)
+        self.statusBar().showMessage(f"Ausgegeben: {where}", 6000)
 
     def export_pdf(self):
-        self._export("Als PDF ausgeben", ".pdf", "PDF (*.pdf)", lambda f: report.write_pdf(self.doc, f, self.canvas.opt))
+        title = "Als PDF ausgeben"
+        if self.doc.sheet:
+            commit_input()
+            dlg = PrintDialog(self, self.doc, self.canvas.opt)
+            ok = dlg.exec()
+            dlg.deleteLater()
+            if not ok:
+                return
+        out = self.doc.project.prints.out
+        if out == "pdf" or not self.doc.sheet:
+            self._export(title, ".pdf", "PDF (*.pdf)", lambda f: report.write_pdf(self.doc, f, self.canvas.opt), ask=False)
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Ordner für die Blätter", self.settings.value("ordner/projekt", "") or str(Path.home()))
+        if not folder:
+            return
+        there = [n for n in report.names(self.doc.project, ".png" if out == "pngs" else ".pdf") if (Path(folder) / n).exists()]
+        if there and QMessageBox.question(self, title, f"{len(there)} Dateien gibt es dort schon, z. B. „{there[0]}“. Ersetzen?") != QMessageBox.StandardButton.Yes:
+            return
+        self._output(title, lambda: report.write_each(self.doc, folder, self.canvas.opt), folder)
 
     def open_docs(self, key: str = ""):
         from .docwindow import DocWindow
@@ -1277,6 +1297,7 @@ class MainWindow(QMainWindow):
 HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“. „Filter“ grenzt nach Produktlinie, Serie, Bauform, Öffnungswinkel, Reichweite je Zone und Ausstattung ein. Die Zahl hinter jeder Auswahl nennt die Treffer, ein Klick auf „×“ über der Liste oder im Feld löst einen Filter, „Alle zurücksetzen“ leert alles auf einmal. Ein zweiter Klick auf eine Auswahl schließt sie aus, etwa alle Dome-Kameras, ein dritter hebt sie auf. Daneben wählst du, wonach sortiert wird. Alles bleibt gespeichert, links und beim Modellwechsel getrennt. Ist im Plan nur die Art gesetzt, etwa „Dome-Kamera“, schlägt die Modellwahl Modelle dieser Art vor, ohne die gespeicherten Filter. Ein Klick nimmt sie dazu, Änderungen gelten dann nur in diesem Fenster.
 <p><b>Zonen</b><br>Was Überblicken bis Begutachten bedeutet, steht unter „Hilfe“, „Zonen der Bildqualität“.
 <p><b>Ebenen</b><br>Kleine Flächen liegen über großen. Noch ein Klick auf dieselbe Stelle wählt das nächste Element darunter, Rechtsklick und „Hier auswählen“ zeigt alle. Zonen und Gebäude lassen sich in der Fläche erst verschieben, wenn sie gewählt sind, am Rand immer. Rechts im Reiter „Ebenen“ steht alles nach Geschoss und Ebene. Das Auge blendet aus, das Schloss sperrt, jeweils für ein Element, eine Ebene oder ein ganzes Geschoss. Doppelklick benennt um, Ziehen legt auf ein anderes Geschoss. Ausgeblendetes fehlt im Plan, im PDF und im Bild, zählt aber weiter in der Berechnung und steht in den Dokumenten. Kürzel: Strg+L sperrt, Strg+H blendet aus, mit Umschalt wird alles frei oder sichtbar. Bild auf und Bild ab wechselt das Geschoss.
+<p><b>PDF ausgeben</b><br>Strg+P öffnet die Blattauswahl. Jede Zeile ist ein Geschoss, jede Spalte eine Planart, jeder Haken ein Blatt. „Alles mit Inhalt“ wählt alles, was nicht leer ist. Mit festem Maßstab verteilt sich ein großer Plan auf mehrere Blätter, die sich 10 mm überlappen. Schnittmarken und eine kleine Übersicht zeigen, wie sie zusammengehören. „Ausgabe“ schreibt eine PDF oder je Blatt eine Datei. Die Auswahl steht im Projekt.
 <p><b>Zonen der Sichtbereiche ausblenden</b><br>Ein Klick auf eine Zone in der Legende blendet sie aus oder ein. Rechtsklick blendet ab dieser Zone alles aus, was weiter weg oder näher liegt. Dasselbe steht unter „Ebenen“, „Zonen der Sichtbereiche“. PDF, Bild und Dokumente zeigen dieselbe Auswahl, die Berechnung bleibt gleich.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.

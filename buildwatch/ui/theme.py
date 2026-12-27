@@ -137,7 +137,9 @@ QComboBox::down-arrow { image: url("%(data)s/down.svg"); width: 12px; height: 12
 QComboBox QAbstractItemView { background: %(field)s; border: 1px solid %(line)s; selection-background-color: %(soft)s; selection-color: %(text)s; }
 QCheckBox { spacing: 8px; }
 QCheckBox::indicator { width: 15px; height: 15px; border: 1px solid %(edge)s; border-radius: 4px; background: %(field)s; }
-QCheckBox::indicator:checked { background: #1D4F91; border-color: %(accent)s; image: url("%(data)s/check.svg"); }
+QScrollArea#sheets { background: %(panel)s; border: 1px solid %(line)s; border-radius: 8px; } QWidget#sheetsIn { background: transparent; }
+QCheckBox[empty="true"]::indicator { background: transparent; border-color: %(line)s; }
+QCheckBox::indicator:checked, QCheckBox[empty="true"]::indicator:checked { background: #1D4F91; border-color: %(accent)s; image: url("%(data)s/check.svg"); }
 
 QPushButton { background: %(field)s; border: 1px solid %(line)s; border-radius: 5px; padding: 4px 14px; min-height: 22px; }
 QPushButton:hover { background: %(hover)s; border-color: %(edge)s; } QPushButton:disabled { color: %(disabled)s; }
