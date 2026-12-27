@@ -50,7 +50,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Merkmale für Filter: `buildwatch/data/axis-merkmale.txt`, eine Zeile je Modell, bei Bedarf je Variante.
 - Weitere Hersteller: Datei im selben Format ablegen und in `products.py` unter `FILES` eintragen.
 
-- Geschosse: `buildwatch/floors.py` baut für jedes Geschoss die Umgebung, `coverage.py` rechnet damit wie bisher. Elemente tragen die Geschoss-ID in `floor`, leer ist die unterste Ebene. Neue Elementarten brauchen das Feld ebenfalls. Gilt ein Element auch für andere Geschosse, stehen deren IDs in `also`: Abfragen daher immer über `floors_of`. Zonen haben je Geschoss ein eigenes Ergebnis (`ZoneResult.floor`, `Sheet.zone_pairs`).
+- Geschosse: `buildwatch/floors.py` baut für jedes Geschoss die Umgebung, `coverage.py` rechnet damit wie bisher. Elemente tragen die Geschoss-ID in `floor`, leer ist die unterste Ebene. Neue Elementarten brauchen das Feld ebenfalls. Gilt ein Element auch für andere Geschosse, stehen deren IDs in `also`: Abfragen daher immer über `floors_of`. Zonen haben je Geschoss ein eigenes Ergebnis (`ZoneResult.floor`, `Sheet.zone_pairs`). Kameras offener Geschosse sehen auch auf tiefere: `floors.downward` liefert deren Umgebung mit Unterkanten (`Raised.base`), `Coverage.below` die Flächen je Geschoss.
 
 - Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
 

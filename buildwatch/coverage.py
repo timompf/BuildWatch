@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 import shapely
+from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
@@ -49,6 +50,7 @@ class Coverage:
     reach: float = 0.0
     tilt: float = 0.0
     at: object = EMPTY  # Standort in Metern
+    below: dict = field(default_factory=dict)  # Geschoss-ID: Sichtbereich auf einem tieferen Geschoss
     _without: dict = field(default_factory=dict, repr=False, compare=False)
 
     def without(self, gone: tuple[int, ...]):
@@ -168,23 +170,26 @@ def _origin(sheet: Sheet, d: Device, blockers: list[Obstacle], mpp: float) -> tu
 
 
 def _shadows(x, y, h, t, reach, blockers, mpp):
-    """Flächen, die ein Hindernis aus Sicht von (x, y) verdeckt."""
+    """Flächen, die ein Hindernis aus Sicht von (x, y) verdeckt. `base`: Unterkante, falls es nicht am Boden steht."""
     o = np.array([x, y])
     far = 4 * reach + 1
     out = []
     for ob in blockers:
         hh = ob.height
+        base = getattr(ob, "base", 0.0)
         k1, k2 = 1.0, math.inf
         if h > t:
-            if hh <= t:
+            if hh <= t or base >= h:
                 continue
+            if base > t:  # schwebt über der Zielhöhe, der Schatten beginnt weiter draußen
+                k1 = (h - t) / (h - base)
             if hh < h:
                 k2 = (h - t) / (h - hh)
         elif hh <= h:
             continue
         elif hh < t:
             k1 = (t - h) / (hh - h)
-        for ring in _rings(ob, mpp):
+        for ring in _rings(ob, mpp) if hh > base else ():
             a, b = ring[:-1] - o, ring[1:] - o
             cross = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
             length = np.hypot(*(b - a).T)
@@ -212,7 +217,8 @@ def _shadows(x, y, h, t, reach, blockers, mpp):
                 polys[bad] = shapely.convex_hull(polys[bad])
             out.extend(polys)
         if ob.solid:  # auch die Mauer selbst ist nicht einsehbar
-            out.append(polygon(ob.points, mpp, ob.holes))
+            body = polygon(ob.points, mpp, ob.holes)
+            out.append(body if k1 == 1 or h <= t else affinity.scale(body, k1, k1, origin=(x, y)))
     return out
 
 
@@ -222,15 +228,28 @@ def _blockers(sheet: Sheet, st: Settings) -> list[Obstacle]:
 
 def compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
     sc, d = floors.settle(floors.scene(sheet, d.floor), sheet, d)
-    return _device(sc.sheet, d, st, sc.clip)
+    cov = _device(sc.sheet, d, st, sc.clip)
+    if cov and catalog.get(d.type).coverage == "camera" and (lower := floors.downward(sheet, d.floor)):
+        at = _origin(sc.sheet, d, _blockers(sc.sheet, st), sheet.m_per_px)
+        masks = [z for z in sc.sheet.zones if z.kind == "private" and z.masked]
+        for floor, drop, low in lower:
+            # dieselbe Kamera in derselben Neigung, nur höher über dem Boden
+            down = replace(d, height=d.height + drop, tilt=cov.tilt, tilt_auto=False)
+            # was auf dem eigenen Geschoss maskiert ist, deckt im Bild auch zu, was dahinter tiefer liegt
+            level = drop + st.target_h
+            low.sheet.obstacles += [floors.Raised(points=z.points, closed=True, solid=True, height=level, base=level) for z in masks]
+            c = _device(low.sheet, down, st, low.clip, at)
+            if c and not c.visible.is_empty:
+                cov.below[floor] = c
+    return cov
 
 
-def _device(sheet: Sheet, d: Device, st: Settings, clip) -> Coverage | None:
+def _device(sheet: Sheet, d: Device, st: Settings, clip, at=None) -> Coverage | None:
     if len(d.heads) <= 1 or catalog.get(d.type).coverage != "camera":
-        return _compute(sheet, d, st, clip=clip)
+        return _compute(sheet, d, st, at, clip)
     if not sheet.m_per_px:
         return None
-    at = _origin(sheet, d, _blockers(sheet, st), sheet.m_per_px)  # alle Köpfe sitzen an derselben Stelle
+    at = at or _origin(sheet, d, _blockers(sheet, st), sheet.m_per_px)  # alle Köpfe sitzen an derselben Stelle
     parts = [_compute(sheet, replace(d, heads=[0.0], bearing=(d.bearing + a) % 360), st, at, clip) for a in d.heads]
     # Überlappen sich Köpfe, zählt die bessere Stufe
     bands, better = [], EMPTY
@@ -317,7 +336,7 @@ def analyse_zones(sheet: Sheet, coverages: dict[str, Coverage | None], st: Setti
     mpp = sheet.m_per_px
     top = len(catalog.levels(st.norm)) - 1
     cams = {d.id: coverages.get(d.id) for d in sheet.devices if catalog.get(d.type).coverage == "camera"}
-    cams = {k: v for k, v in cams.items() if v and not v.visible.is_empty}
+    cams = {k: v for k, v in cams.items() if v and (v.below or not v.visible.is_empty)}
     level = {d.id: d.floor for d in sheet.devices}
     out = []
     for z, floor in ((z, f) for z in sheet.zones for f in floors_of(z)):
@@ -329,7 +348,9 @@ def analyse_zones(sheet: Sheet, coverages: dict[str, Coverage | None], st: Setti
         if area.is_empty or area.area <= 0.01 * bool(gone):
             out.append(ZoneResult(z.id, ok=bool(gone), area=0.0, floor=floor, **cut))
             continue
-        parts = {k: common(area, v.visible) for k, v in cams.items() if level[k] == floor}
+        here = {k: v if level[k] == floor else v.below.get(floor) for k, v in cams.items()}  # auch Kameras höherer Geschosse
+        here = {k: v for k, v in here.items() if v}
+        parts = {k: common(area, v.visible) for k, v in here.items()}
         seen_by = [k for k, p in parts.items() if p.area > 0.01]
         seen = merge(list(parts.values())) if parts else EMPTY
         r = ZoneResult(z.id, ok=False, area=area.area, area_seen=seen.area, devices=seen_by,
@@ -337,7 +358,7 @@ def analyse_zones(sheet: Sheet, coverages: dict[str, Coverage | None], st: Setti
         if z.kind == "private":
             r.ok = z.masked or not seen_by
         else:
-            good = merge([common(area, v.at_least(min(z.level, top))) for k, v in cams.items() if k in parts] or [EMPTY])
+            good = merge([common(area, v.at_least(min(z.level, top))) for v in here.values()] or [EMPTY])
             r.share = good.area / area.area
             r.gap = minus(area, good)
             r.ok = r.share >= 0.95

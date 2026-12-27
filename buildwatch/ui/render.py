@@ -134,7 +134,7 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
 
     show_notes = opt.notes and marks[0] != notes.AUS
     if not sheet.floors:
-        _layer(p, sheet, sheet, st, covs, u, opt, selection, zones, full)
+        _layer(p, sheet, sheet, "", st, covs, u, opt, selection, zones, full)
         if show_notes:
             _notes(p, sheet, u, opt, selection, marks)
         return
@@ -153,7 +153,7 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
         p.save()
         if opt.floor is not None and f != opt.floor:
             p.setOpacity(0.45)
-        _layer(p, sheet, parts[f], st, covs, u, opt, selection, zones, full)
+        _layer(p, sheet, parts[f], f, st, covs, u, opt, selection, zones, full)
         p.restore()
     if inner and opt.obstacles:  # Außenwände des Gebäudes begrenzen auch dieses Geschoss
         for o in outside.obstacles:
@@ -167,7 +167,7 @@ def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, b
         p.restore()
 
 
-def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, full):
+def _layer(p, whole: Sheet, sheet: Sheet, floor: str, st, covs, u, opt, selection, zones, full):
     """Alles, was auf einem Geschoss steht."""
     mpp = sheet.m_per_px
     res = {}  # Ergebnisse je Zone: auf dem gewählten Geschoss nur seines, sonst alle
@@ -178,13 +178,19 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
         for z in sheet.zones:
             r = next((r for r in res.get(z.id, []) if r.cut), None)
             _zone(p, z, st, u, z.id in selection, to_path(r.rest, mpp) if r and mpp else None)
+    above = []
     if opt.coverage and mpp:
-        seen = [d for d in sheet.devices if d.show_area and covs.get(d.id) and _shown(d, opt)]
-        focus = any(d.id in selection for d in seen)  # die übrigen treten dann zurück
+        seen = [(d, covs[d.id]) for d in sheet.devices if d.show_area and covs.get(d.id) and _shown(d, opt)]
+        if opt.floor is None and floor and not any(o.kind == "area" and floor in floors_of(o) for o in whole.obstacles):
+            seen = [(d, c) for d, c in seen if not c.below]  # ohne eigenen Boden zählt in der Übersicht, was sie unten sehen
+        above = [(d, covs[d.id].below[floor]) for d in whole.devices
+                 if d.show_area and covs.get(d.id) and floor in covs[d.id].below and _shown(d, opt)]
+        seen += above
+        focus = any(d.id in selection for d, _ in seen)  # die übrigen treten dann zurück
         p.save()
         p.setClipRect(full, Qt.ClipOperation.IntersectClip)
-        for d in sorted(seen, key=lambda d: d.id in selection):
-            _coverage(p, d, covs[d.id], st, mpp, u, d.id in selection, focus and d.id not in selection)
+        for d, cov in sorted(seen, key=lambda s: s[0].id in selection):
+            _coverage(p, d, cov, st, mpp, u, d.id in selection, focus and d.id not in selection)
         p.restore()
     if opt.gaps and opt.zones and zones and mpp:
         for rs in res.values():
@@ -206,16 +212,15 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
             p.setPen(_pen(MARK if c.id in selection else CABLE_COLORS.get(c.kind, "#C05A00"), 2.4 * u,
                           Qt.PenStyle.DashLine if c.kind == "fiber" else Qt.PenStyle.SolidLine))
             p.drawPolyline(pts)
-    for d in sheet.devices:
-        if not _shown(d, opt):
-            continue
+    if floor == opt.floor and not opt.others:  # wer von oben hereinsieht, bleibt blass erkennbar
         p.save()
-        p.translate(d.x, d.y)
-        p.scale(u, u)
-        icons.draw_device(p, d.type, SYMBOL, d.bearing, MARK if d.id in selection else None)
+        p.setOpacity(0.45)
+        for d, _ in above:
+            _device(p, d, u, opt, selection)
         p.restore()
-        if opt.labels and d.name:
-            plate(p, d.x, d.y + SYMBOL * 0.62 * u, d.name, u)
+    for d in sheet.devices:
+        if _shown(d, opt):
+            _device(p, d, u, opt, selection)
     if opt.zones and opt.labels and opt.zone_labels:
         for z in sheet.zones:
             if len(z.points) < 3:
@@ -246,6 +251,16 @@ def _layer(p, whole: Sheet, sheet: Sheet, st, covs, u, opt, selection, zones, fu
                 continue
             plate(p, n.x, n.y, n.text or "Text", u, bg="#FFF6CC", px=13, center=False,
                   fg=MARK if n.id in selection else "#1A2A37")
+
+
+def _device(p, d, u, opt, selection):
+    p.save()
+    p.translate(d.x, d.y)
+    p.scale(u, u)
+    icons.draw_device(p, d.type, SYMBOL, d.bearing, MARK if d.id in selection else None)
+    p.restore()
+    if opt.labels and d.name:
+        plate(p, d.x, d.y + SYMBOL * 0.62 * u, d.name, u)
 
 
 def _notes(p, sheet: Sheet, u, opt, selection, marks):
