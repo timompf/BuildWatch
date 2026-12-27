@@ -142,3 +142,12 @@ def test_reveal_moves_the_plan_only_when_needed(win):
     win.canvas.origin += QPoint(5000, 0)
     win.canvas.reveal(d.id)
     assert win.canvas.rect().contains(win.canvas.to_win(d.x, d.y).toPoint())
+
+
+def test_only_this_keeps_the_rack_around_a_device(win):
+    s = with_house(win)
+    ns, sw = win.canvas.place_device("rack", 100, 100), win.canvas.place_device("switch", 200, 100)
+    cam = win.canvas.place_device("cam_bullet", 300, 100)
+    win.doc.put_in_rack([sw], ns)
+    win.tree.only(sw.id)
+    assert {d.id for d in layers.visible(s, "").devices} == {ns.id, sw.id} and cam.id in s.hidden

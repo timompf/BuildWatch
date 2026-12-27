@@ -1,8 +1,10 @@
 """Fenster „Ausgeben“: Blattauswahl mit Vorschau."""
 import pytest
+from PySide6.QtWidgets import QPushButton
 
 from buildwatch import plansets
 from buildwatch.ui.printdialog import PrintDialog
+from buildwatch.ui.widgets import Slot, Trimmed
 from test_print import floors3  # noqa: F401
 from test_raster import moved, places
 from test_ui import win  # noqa: F401
@@ -76,3 +78,14 @@ def test_window_fits_a_small_screen(dlg):
     win, s, d = dlg
     d.show()
     assert d.width() <= 1240 and d.height() <= 680 and d.minimumSizeHint().height() <= 680
+
+
+def test_long_names_end_with_an_ellipsis(floors3, qtbot):
+    win, s = floors3
+    s.name, s.floors[0].name = "Lageplan " * 30, "Etage " * 30
+    d = PrintDialog(win, win.doc, win.canvas.opt)
+    qtbot.addWidget(d)
+    d.show()
+    slot = next(w for w in d.findChildren(Slot) if w.text() == s.name)
+    assert slot.cut
+    assert any(isinstance(b, Trimmed) and b.full == s.floors[0].name for b in d.findChildren(QPushButton))

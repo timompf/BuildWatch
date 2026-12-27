@@ -12,7 +12,7 @@ from ..docs.engine import Book
 from ..model import PrintSet
 from . import report
 from .doc import Doc
-from .widgets import Combo, Slot, button, cells, fixed_scroll, label
+from .widgets import Combo, Slot, Trimmed, button, cells, fixed_scroll, label
 
 SHORT = {"all": "Gesamt", "video": "Kameras", "zones": "Zonen", "cables": "Kabel", "mount": "Montage", "alarm": "Alarm"}
 VIEW_W, VIEW_H, CELL = 420, 270, 66
@@ -71,19 +71,21 @@ class PrintDialog(QDialog):
         g.setColumnStretch(0, 1)
         chosen = {(plansets.row(x.sheet, x.floor), x.kind) for x in plansets.leaves(self.doc.project, self.pr)}
         for c, kind in enumerate(plansets.KINDS, 1):
-            b = self._head(SHORT[kind], lambda k=kind: self._flip([w for (_, n), w in self.checks.items() if n == k]))
+            b = self._head(button, SHORT[kind], lambda k=kind: self._flip([w for (_, n), w in self.checks.items() if n == k]))
             b.setToolTip(f"{plansets.KINDS[kind]}: für alle umschalten")
             b.setFixedWidth(CELL)
             g.addWidget(b, 0, c)
         y = 1
         for s in self.doc.project.sheets:
             if s.floors:
-                g.addWidget(label(s.name, "section"), y, 0, 1, len(plansets.KINDS) + 1)
+                title = Slot(1, "sheetName")
+                title.setText(s.name)
+                g.addWidget(title, y, 0, 1, len(plansets.KINDS) + 1)
                 y += 1
             for f in s.views(True):
                 key = plansets.row(s, f)
                 name = s.name if not s.floors else "Alle Geschosse" if f is None else s.floor_name(f)
-                b = self._head(name, lambda k=key: self._flip([w for (r, _), w in self.checks.items() if r == k]))
+                b = self._head(Trimmed, name, lambda k=key: self._flip([w for (r, _), w in self.checks.items() if r == k]))
                 b.setToolTip(f"{name}: alle Planarten umschalten")
                 b.setStyleSheet("text-align: left;")
                 b.setMinimumWidth(60)
@@ -104,8 +106,9 @@ class PrintDialog(QDialog):
         area.setWidget(inner)
         return area
 
-    def _head(self, text: str, slot) -> QPushButton:
-        b = button(text, slot)
+    @staticmethod
+    def _head(make, text: str, slot) -> QPushButton:
+        b = make(text, slot)
         b.setProperty("link", True)
         b.setAutoDefault(False)
         return b
@@ -227,13 +230,20 @@ class PrintDialog(QDialog):
         self.at = max(min(self.at, n - 1), 0)
         parts = [f"{n} {'Planblatt' if n == 1 else 'Planblätter'}"]
         if whole:
-            parts += ["Blattverzeichnis"] * (self.pr.toc and len(plansets.leaves(self.doc.project, self.pr)) > 1) + ["Listen"] * bool(self.pr.lists)
+            parts += ["Blattverzeichnis"] * (self.pr.toc and len(plansets.leaves(self.doc.project, self.pr)) > 1) + ["Listen"] * self._listed()
         else:
             parts += [f"{n} {'Datei' if n == 1 else 'Dateien'}", "ohne Listen" + (", Notizen als Text im Plan" if self.pr.out == "pngs" else "")]
         self.count.setText(fault or (", ".join(parts) if n else "Kein Blatt gewählt"))
         self.ok.setEnabled(n > 0)
         self._label()
         self._wait.start()
+
+    def _listed(self) -> bool:
+        """Kommt mindestens eine Liste heraus?"""
+        p, on = self.doc.project, self.pr.lists
+        things, lines = any(s.devices for s in p.sheets), any(s.cables for s in p.sheets)
+        return ("devices" in on and things or "cables" in on and lines or "tech" in on and (things or lines)
+                or "notes" in on and self.notes.currentData() == notes.LISTE and self.opt.notes and bool(notes.items(p)))
 
     def step(self, by: int):
         self.at = max(min(self.at + by, len(self.shots) - 1), 0)

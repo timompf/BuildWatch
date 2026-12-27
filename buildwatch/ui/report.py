@@ -532,7 +532,8 @@ def _lists(pdf: _Pdf, listed: list, pr: PrintSet):
         pdf.table("Notizen zum Plan", *note_rows(listed), [5, 16, 22, 80], EDGE)
     y = None
     head, rows = device_rows(doc)
-    if not rows:
+    ch, cr = cable_rows(doc)
+    if not rows and not cr:
         return
 
     def start(need):
@@ -540,10 +541,9 @@ def _lists(pdf: _Pdf, listed: list, pr: PrintSet):
         if y is None or y > pdf.H - need:
             pdf.new_page()
             y = EDGE
-    if "devices" in pr.lists:  # Notizen stehen schon im Plan oder in der Notizliste
+    if rows and "devices" in pr.lists:  # Notizen stehen schon im Plan oder in der Notizliste
         start(0)
         y = pdf.table("Geräteliste", head[:-1], [r[:-1] for r in rows], [9, 16, 18, 14, 10, 9, 9, 7, 9, 11, 6, 7], y)
-    ch, cr = cable_rows(doc)
     if cr and "cables" in pr.lists:
         start(110)
         y = pdf.table("Kabelliste", ch, cr, [10, 14, 10, 10, 12, 10], y)

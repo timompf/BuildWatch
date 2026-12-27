@@ -4,6 +4,7 @@ import pytest
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from buildwatch import notes, plansets
+from buildwatch.model import Cable
 from buildwatch.ui import render, report
 from buildwatch.ui.printdialog import PrintDialog
 from test_ui import win, with_house  # noqa: F401
@@ -216,3 +217,26 @@ def test_the_plan_with_too_many_parts_is_named(floors3):
     s.name, win.doc.project.prints.ratio = "Lageplan", 10
     with pytest.raises(OSError, match="Lageplan.*60 Teile"):
         report.shots(win.doc.project)
+
+
+def test_cable_list_without_devices(floors3, tmp_path):
+    win, s = floors3
+    s.devices.clear()
+    s.cables.append(Cable(name="W77", points=[(10, 10), (100, 10)]))
+    win.doc.touch()
+    win.doc.project.prints.lists = ["devices", "cables", "tech"]
+    report.write_pdf(win.doc, str(tmp_path / "a.pdf"), win.canvas.opt)
+    last = read(tmp_path / "a.pdf")[-1][2]
+    assert "W77" in last and "Technik" in last and "Geräteliste" not in last
+
+
+def test_one_existing_file_is_counted_as_one(floors3, tmp_path, monkeypatch):
+    win, s = floors3
+    win.doc.project.prints.out = "pdfs"
+    (tmp_path / report.names(win.doc.project, ".pdf")[0]).write_text("alt")
+    asked = []
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: str(tmp_path))
+    monkeypatch.setattr(PrintDialog, "exec", lambda self: 1)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No)
+    win.export_pdf()
+    assert asked[0].startswith("Eine Datei")

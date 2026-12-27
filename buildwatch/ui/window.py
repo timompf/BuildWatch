@@ -725,7 +725,15 @@ class MainWindow(QMainWindow):
             self.doc.set_hidden(ids, True)
             self.statusBar().showMessage(f"{len(ids)} ausgeblendet. Strg+Umschalt+H zeigt alles wieder", 6000)
         else:
-            self.doc.set_locked(ids, not set(ids) <= set(self.doc.sheet.locked))
+            s = self.doc.sheet
+            if not all(layers.is_locked(s, e) for e in sel):
+                self.doc.set_locked(ids, True)
+                return
+            wide = any(k in s.locked for e in sel for k in self.doc._keys_of(e) if k != e.id)
+            for e in sel:
+                self.doc.unlock(e)
+            if wide:
+                self.statusBar().showMessage("Die Sperre galt für die ganze Ebene oder das Geschoss und ist jetzt aufgehoben", 6000)
 
     def copy(self):
         w = QApplication.focusWidget()
@@ -1244,7 +1252,7 @@ class MainWindow(QMainWindow):
         if not folder:
             return
         there = [n for n in report.names(self.doc.project, ".png" if out == "pngs" else ".pdf") if (Path(folder) / n).exists()]
-        if there and QMessageBox.question(self, title, f"{len(there)} Dateien gibt es dort schon, z. B. „{there[0]}“. Ersetzen?") != QMessageBox.StandardButton.Yes:
+        if there and QMessageBox.question(self, title, (f"Eine Datei gibt es dort schon: „{there[0]}“." if len(there) == 1 else f"{len(there)} Dateien gibt es dort schon, z. B. „{there[0]}“.") + " Ersetzen?") != QMessageBox.StandardButton.Yes:
             return
         self._output(title, lambda: report.write_each(self.doc, folder, self.canvas.opt), folder)
 

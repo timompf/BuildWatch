@@ -100,7 +100,7 @@ QToolButton#primaryTool:hover { background: %(accent_hover)s; }
 QDockWidget { titlebar-close-icon: none; }
 #side { background: %(panel)s; }
 #heading { font-weight: 600; font-size: 13pt; }
-#section { font-weight: 600; padding-top: 8px; }
+#section { font-weight: 600; padding-top: 8px; } #sheetName { font-weight: 600; }
 #muted { color: %(muted)s; } #good { color: %(good)s; } #bad { color: %(bad)s; }
 #fold { border: none; border-top: 1px solid %(line)s; border-radius: 0; background: transparent; padding: 8px 0 7px 0; min-height: 24px; font-weight: 600; text-align: left; }
 #fold:hover { color: %(accent)s; background: transparent; } #fold:focus { color: %(accent)s; border: none; border-top: 1px solid %(accent)s; }

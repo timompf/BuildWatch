@@ -193,3 +193,33 @@ def test_drawing_on_a_locked_layer_says_so(win):
     win.doc.told.connect(told.append)
     win.canvas.place_device("cam_bullet", 100, 100)
     assert told and "gesperrt" in told[-1]
+
+
+def test_lock_key_frees_what_the_layer_locks(win):
+    s = with_house(win)
+    d = win.canvas.place_device("cam_bullet", 100, 100)
+    win.doc.set_locked([layers.key("", "video")], True)
+    win.doc.select([d.id])
+    win._mark_selection("locked")
+    assert not s.locked
+
+
+def test_hidden_camera_has_no_handles(win):
+    with_house(win)
+    d = win.canvas.place_device("cam_bullet", 100, 100)
+    win.doc.select([d.id])
+    assert win.canvas._handles()
+    win.doc.set_hidden([d.id], True)
+    win.doc.select([d.id])
+    assert win.canvas._handles() == []
+
+
+def test_page_keys_follow_the_height(win, qtbot):
+    with_house(win)
+    up, down = win.doc.add_floor("1. Etage", 3, True), win.doc.add_floor("Keller", -3, True)
+    win.doc.set_floor("")
+    qtbot.keyClick(win.canvas, Qt.Key.Key_PageUp)
+    assert win.doc.floor == up.id
+    qtbot.keyClick(win.canvas, Qt.Key.Key_PageDown)
+    qtbot.keyClick(win.canvas, Qt.Key.Key_PageDown)
+    assert win.doc.floor == down.id

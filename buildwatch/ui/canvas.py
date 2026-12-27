@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
-from .. import calc, catalog, coverage, layers, notes, products, racks
+from .. import calc, catalog, coverage, floors, layers, notes, products, racks
 from ..model import Cable, Note, Obstacle, Zone, floors_of
 from . import picking, render
 from .doc import Doc
@@ -255,7 +255,8 @@ class Canvas(QWidget):
         if len(sel) != 1:
             return []
         e = sel[0]
-        if layers.is_locked(self.doc.sheet, e):
+        s = self.doc.sheet
+        if layers.is_locked(s, e) or layers.visible(s, self.doc.floor).find(e.id) is None:
             return []
         if hasattr(e, "points"):
             return [("vertex", self.to_win(*q), i) for i, q in enumerate(e.points)] if len(e.points) <= 60 else []
@@ -536,7 +537,8 @@ class Canvas(QWidget):
                 _move_to(el, _pos_of(el), dx, dy)
             self.doc.touch()
         elif k in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown) and self.doc.sheet:  # kein Menükürzel, sonst rollen Listen nicht mehr
-            on = ["", *(f.id for f in self.doc.sheet.floors)]
+            s = self.doc.sheet
+            on = sorted(["", *(f.id for f in s.floors)], key=lambda f: floors.base(s, f))  # nach Höhe, „Außen“ liegt auf Gelände
             i = on.index(self.doc.floor) + (1 if k == Qt.Key.Key_PageUp else -1)
             self.doc.set_floor(on[min(max(i, 0), len(on) - 1)])
         else:

@@ -419,7 +419,8 @@ class LayerTree(QWidget):
         s = self.doc.sheet
         fs = ["", *(f.id for f in s.floors)]
         if not key.startswith("@"):
-            gone = [e.id for e in s.elements() if e.id != key]
+            keep = {key, getattr(s.find(key), "rack", "")}  # Eingebautes ist nur über seinen Schrank zu sehen
+            gone = [e.id for e in s.elements() if e.id not in keep]
         elif "/" in key:
             gone = [k for f in fs for n in layers.NAMES if (k := layers.key(f, n)) != key]
         else:
