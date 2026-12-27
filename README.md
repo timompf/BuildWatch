@@ -24,7 +24,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 1. Bild, PDF, DXF oder DWG öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
 2. Erkannten Maßstab prüfen und übernehmen, sonst eine bekannte Strecke anlegen.
 3. Kamera aus der Palette setzen oder ein Axis-Modell wählen, am Griff drehen.
-4. Wände, Hecken, Bäume, Gegenstände und Zonen einzeichnen, Kabel ziehen.
+4. Wände, Hecken, Bäume, Gegenstände und Zonen einzeichnen. Kabel ziehen (K): Geräte nacheinander anklicken.
    Switch, Rekorder oder USV auf einen Netzwerkschrank ziehen baut sie ein, im Plan bleibt nur der Schrank.
    Innenraum, Etage, Balkon oder Dach: **+ Geschoss** über dem Plan. Jedes Geschoss hat eigene Geräte, Wände und Zonen.
    Was auf mehreren gilt, nur einmal zeichnen und in den Eigenschaften unter „Gilt auch für“ anhaken.
@@ -36,6 +36,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 7. **PDF ausgeben** (Strg+P): je Geschoss und Planart (Gesamt, Kameras, Zonen, Kabel, Montage, Alarm) ein Blatt, mit Vorschau.
    Papier A4 bis A0, Hoch- oder Querformat, fester Maßstab notfalls auf mehrere Blätter verteilt, dazu Blattverzeichnis und Listen.
    Wahlweise eine PDF, eine PDF je Blatt oder ein PNG je Blatt. Listen gibt es auch als CSV.
+8. **Strangschema** (Menü Datei): Blockschaltbild aus den Kabeln, mit Ringen, Stichen und Abzweigen. Als PDF oder als Datei für das Prüfbuch.
 
 ## Dokumente
 
@@ -69,6 +70,10 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - PDF-Ausgabe: `buildwatch/plansets.py` kennt Planarten (`KINDS`), Papier und Aufteilung, `ui/report.py` zeichnet, `ui/printdialog.py` ist das Fenster. Eine neue Planart braucht einen Eintrag in `KINDS`, in `plansets.filled`, in `report.kind_options` und in `printdialog.SHORT`. Die Auswahl steht in `Project.prints`; Zeilen ohne Eintrag drucken den Gesamtplan, so sind neue Geschosse automatisch dabei.
 
 - Netzwerkschrank: Eingebaute Geräte bleiben in `Sheet.devices` und tragen in `rack` die ID des Schranks. Ort und Geschoss übernimmt `Sheet.settle` vom Schrank, gezeichnet werden sie nicht (`render._shown`). Listen nennen den Schrank über `Sheet.place` oder `racks.labels`. Was hineinpasst, steht in `racks.FITS`.
+
+- Strangschema: `buildwatch/strang.py` macht aus den Kabeln ein Bild im Datenmodell des Prüfbuchs, `buildwatch/blockbild.py` zeichnet es, `ui/strangdialog.py` ist das Fenster. Die Zeichnung ist Zeichen für Zeichen die des Prüfbuchs. `tests/data/blockschaltbild.json` hält dafür Prüfsummen, die dessen eigener Code erzeugt hat; Änderungen an der Zeichnung gehören deshalb in beide Programme. Neue Kabelarten in `catalog.CABLES` und `strang.CABLES` eintragen, neue Gerätearten bei den Rollen in `strang.py`.
+
+- Zeichen für Brand und Einbruch: `buildwatch/data/symbole.json`, aus dem Prüfbuch und nach dem Prospekt „BHE-Zeichensymbole“ nachgezeichnet (`quelle`).
 
 - Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
 

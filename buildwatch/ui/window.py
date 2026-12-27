@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, notes, products, racks, scale, store
 from ..docs.engine import Book
 from ..model import Note, Obstacle, Project, floors_of, new_id
-from . import datasheet, details, icons, picking, render, report, theme, zonehelp
+from . import datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
 from .canvas import Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
@@ -344,6 +344,7 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         a_pdf = self._act("Als PDF ausgeben …", self.export_pdf, "Ctrl+P", "pdf", menu=m)
         a_docs = self._act("Dokumente und Protokolle …", self.open_docs, "Ctrl+D", "docs", menu=m)
+        self._act("Strangschema …", self.open_schema, "Ctrl+Shift+B", menu=m)
         self._act("Plan als Bild ausgeben …", self.export_png, menu=m)
         self._act("Gerätelisten als CSV ausgeben …", self.export_csv, menu=m)
         m.addSeparator()
@@ -1236,6 +1237,10 @@ class MainWindow(QMainWindow):
         QApplication.restoreOverrideCursor()
         self.statusBar().showMessage(f"Ausgegeben: {where}", 6000)
 
+    def open_schema(self):
+        commit_input()
+        strangdialog.SchemaDialog(self).exec()
+
     def export_pdf(self):
         title = "Als PDF ausgeben"
         if self.doc.sheet:
@@ -1317,7 +1322,8 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Ein Element für mehrere Geschosse</b><br>Wände, Gebäude, Flächen, Zonen und Texte haben in den Eigenschaften „Gilt auch für“. Mit Haken gilt dasselbe Element auf weiteren Geschossen, Änderungen wirken überall.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Strg+0 zeigt den ganzen Plan.
-<p><b>Kabel</b><br>Beim ersten Gerät beginnen, beim letzten enden. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu.
+<p><b>Kabel (K)</b><br>Geräte nacheinander anklicken, jedes wird mit dem vorigen verbunden. Ein Ring endet mit einem Klick auf die Zentrale, an der er begonnen hat. Klicks neben Geräte setzen Ecken, Doppelklick oder Eingabetaste beendet. Danach sind alle neuen Kabel ausgewählt, rechts lässt sich ihre Art auf einmal ändern. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu. Alle Kabel liegen auf der Ebene „Kabel“.
+<p><b>Strangschema (Strg+Umschalt+B)</b><br>Entsteht aus den Kabeln: Ein Weg von der Zentrale über mehrere Melder und zurück ist ein Ring, ohne Rückweg ein Stich. Abzweige stehen am Teilnehmer, alles andere auf dem Blatt „Allgemein“. Geräte ohne Kabel fehlen im Schema und stehen als Hinweis im Fenster. Ausgabe als PDF oder als Datei für das Prüfbuch.
 <p><b>Netzwerkschrank</b><br>Switch, Rekorder, USV, Patchfeld, Monitor und Einbruchmelderzentrale lassen sich einbauen: im Plan auf den Schrank ziehen, oder am Schrank rechts „Einbauen“ und „Aus dem Plan …“. Im Plan steht dann nur der Schrank. Ein Klick auf ein Gerät in seiner Liste öffnet dessen Eigenschaften, unter „Schrank“ kommt es wieder einzeln in den Plan. Ein Kabel zum Schrank führt zum Switch darin.
 <p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.

@@ -25,7 +25,8 @@ LEFT_W, RIGHT_W = 272, 372  # Seitenspalten
 GROUP_COLORS = {"video": "#1D4F91", "net": "#4E5D68", "intrusion": "#7A3FA0", "fire": "#B3261E", "access": "#1F7A4D"}
 OBSTACLE_COLORS = {"wall": "#22313D", "glass": "#2C9BC4", "hedge": "#3F7D3A", "building": "#5B4A3F", "area": "#0C7C6C",
                    "tree": "#2F7A45", "object": "#7D5A2A"}
-CABLE_COLORS = {"cat7": "#C05A00", "cat6a": "#C05A00", "fiber": "#0C8A9A", "alarm": "#7A3FA0", "power": "#B3261E"}
+CABLE_COLORS = {"cat7": "#C05A00", "cat6a": "#C05A00", "fiber": "#0C8A9A", "alarm": "#7A3FA0", "alarm4": "#7A3FA0",
+                "alarm_e30": "#D81B60", "alarm4_e30": "#D81B60", "power": "#B3261E", "power_e30": "#B3261E"}
 
 
 def load_fonts() -> None:

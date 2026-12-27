@@ -216,7 +216,11 @@ CABLES = {  # Bezeichnung, höchste Länge in m (0 = keine Prüfung)
     "cat6a": ("Netzwerkkabel Cat 6A", 90.0),
     "fiber": ("Glasfaser", 0.0),
     "alarm": ("Meldeleitung J-Y(St)Y", 0.0),
+    "alarm4": ("Meldeleitung 4x2 J-Y(St)Y", 0.0),
+    "alarm_e30": ("Meldeleitung E30 JE-H(St)H", 0.0),
+    "alarm4_e30": ("Meldeleitung E30 4x2 JE-H(St)H", 0.0),
     "power": ("Stromleitung NYM-J 3x1,5", 0.0),
+    "power_e30": ("Stromleitung E30 NHXH-J 3x1,5", 0.0),
 }
 
 
