@@ -9,7 +9,7 @@ from datetime import date
 from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
-from .. import APP_NAME, __version__, calc, catalog, floors, notes, products, racks
+from .. import APP_NAME, __version__, calc, catalog, floors, layers, notes, products, racks
 from ..model import floors_of
 from . import icons, render
 from .doc import Doc
@@ -30,8 +30,12 @@ def shown_notes(doc: Doc, opt, sheet=None) -> list:
     """Notizen, deren Nummer im Plan steht."""
     if not opt.notes:
         return []
-    ids = {e.id for s in doc.project.sheets for e in (*s.notes, *(d for d in s.devices if render._shown(racks.host(s, d), opt)))
-           if sheet is None or s is sheet and (opt.floor is None or opt.floor in floors_of(e) or opt.others)}
+    ids = set()
+    for s in doc.project.sheets if sheet is None else [sheet]:
+        v = layers.visible(s, opt.floor) if opt.hidden else s
+        there = {d.id for d in v.devices}
+        ids |= {e.id for e in (*v.notes, *(d for d in v.devices if d.rack in ("", *there) and render._shown(racks.host(s, d), opt)))
+                if sheet is None or opt.floor is None or opt.floor in floors_of(e) or opt.others}
     return [x for x in notes.items(doc.project) if x.id in ids]
 
 
@@ -180,7 +184,8 @@ class Page:
         """Planblatt. `floor` None zeigt alle Geschosse zusammen, `how` ist die Art der Notizen."""
         how = how or notes.mode(self.doc.project)
         opt = replace(opt, floor=floor, others=floor is None)
-        part = sheet if floor is None else sheet.on_floor(floor)
+        part = layers.visible(sheet, floor) if opt.hidden else sheet
+        part = part if floor is None else part.on_floor(floor)
         p, st = self.p, self.doc.project.settings
         side = 214
         area = QRectF(24, 24, self.W - 48 - side - 14, self.H - 48)
@@ -258,7 +263,7 @@ class Page:
         if part.zones and opt.zones and ly < bottom - 50:
             section("Zonen")
             for z, r in part.zone_pairs(zones):
-                if floor is not None and r.floor != floor:
+                if floor is not None and r.floor != floor or r.floor not in floors_of(z):
                     continue
                 if ly > bottom - 40:
                     break

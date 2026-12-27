@@ -1,7 +1,9 @@
 """Ebenen: Reihenfolge, Sperren und Ausblenden."""
 from buildwatch import floors, layers
 from buildwatch.model import Note, Obstacle, Sheet, Zone
+from buildwatch.ui import render, report
 from test_floors import cam, house
+from test_ui import win, with_house  # noqa: F401
 
 
 
@@ -53,3 +55,33 @@ def test_buildings_can_have_a_name():
     s.obstacles[0].name = "Scheune"
     z = Zone(points=ring(150, 150, 300, 300))
     assert floors.buildings_in(s, z)[0][1] == "Scheune"
+
+
+def pixel(win, s, x, y, **opt):
+    img = report.sheet_image(win.doc, s, render.Options(labels=False, gaps=False, **opt), 1000)
+    return img.pixelColor(int(x), int(y)).getRgb()[:3]
+
+
+def test_zone_is_drawn_above_the_building(win):
+    s = with_house(win)
+    before = pixel(win, s, 450, 400)
+    s.zones.append(Zone(points=ring(400, 350, 100, 100), level=6))
+    r, g, b = pixel(win, s, 400, 400)  # Rand der Zone
+    assert (r, g, b) == (194, 43, 75) and pixel(win, s, 450, 400) != before
+
+
+def test_hidden_is_left_out_of_pictures_but_not_of_documents(win):
+    s = with_house(win)
+    inside = pixel(win, s, 450, 400)
+    s.hidden = ["@/buildings"]
+    assert pixel(win, s, 450, 400) == (255, 255, 255)
+    assert pixel(win, s, 450, 400, hidden=False) == inside
+
+
+def test_hidden_camera_still_covers_its_zone(win):
+    s = with_house(win)
+    d = win.canvas.place_device("cam_bullet", 100, 400)
+    s.zones.append(Zone(points=ring(150, 380, 60, 40), level=0))
+    share = win.doc.analyse(s)[0].share
+    s.hidden = [d.id]
+    assert share > 0 and win.doc.analyse(s)[0].share == share
