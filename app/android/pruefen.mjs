@@ -2,7 +2,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 
-const APP = "io.github.timompf.buildwatch.vorort", adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 28 }), sh = c => adb("shell", c).toString().trim();
+const APP = "io.github.timompf.buildwatch.vorort", adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 28, timeout: 60000 }), sh = c => adb("shell", c).toString().trim();
 const warte = ms => new Promise(j => setTimeout(j, ms)), sag = t => console.log(`::notice::${t}`);
 const bild = n => writeFileSync(`pruefung/${n}.png`, adb("exec-out", "screencap", "-p"));
 async function bis(was, fn, ms = 60000) {
