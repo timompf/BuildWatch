@@ -32,3 +32,14 @@ def test_filled_knows_what_a_kind_shows():
     s = house()
     cam(s, 250, 250, "in")
     assert plansets.filled(s, "in", "video") and not plansets.filled(s, "in", "cables") and not plansets.filled(s, "", "all")
+
+
+def test_tiles_cover_the_plan_and_overlap():
+    assert plansets.tiles(500, 300, 500, 300) == [("", 0.0, 0.0)]
+    got = plansets.tiles(900, 300, 500, 300, 20)
+    assert [n for n, *_ in got] == ["A1", "A2"] and got[1][1] == 480
+    got = plansets.tiles(1400, 1400, 500, 500, 50)
+    assert len(got) == 9 and got[-1][0] == "C3"
+    for axis in (1, 2):
+        spots = sorted({t[axis] for t in got})
+        assert spots[0] == 0 and spots[-1] + 500 >= 1400 and all(b - a <= 450 for a, b in zip(spots, spots[1:]))

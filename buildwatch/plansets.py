@@ -1,6 +1,7 @@
 """Welche Blätter die PDF-Ausgabe druckt: je Plan die Übersicht und jedes Geschoss, jeweils in mehreren Planarten."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from . import catalog, layers
@@ -13,6 +14,7 @@ ORIENTS = {"auto": "Automatisch", "quer": "Querformat", "hoch": "Hochformat"}
 OUTS = {"pdf": "Eine PDF", "pdfs": "Eine PDF je Blatt", "pngs": "Ein Bild (PNG) je Blatt"}
 LISTS = {"notes": "Notizliste", "devices": "Geräteliste", "cables": "Kabelliste", "tech": "Technik"}
 RATIOS = (10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 5000)
+LIMIT = 60  # Teile je Planblatt bei festem Maßstab
 ALARM = frozenset({"intrusion", "fire", "access"})
 
 
@@ -40,3 +42,14 @@ def filled(sheet: Sheet, floor: str | None, kind: str) -> bool:
     groups = {catalog.get(d.type).group for d in part.devices if not d.rack}
     return {"all": any(layers.of(e) != "buildings" for e in part.elements()), "video": "video" in groups, "zones": bool(part.zones),
             "cables": bool(part.cables), "mount": bool(groups), "alarm": bool(groups & ALARM)}[kind]
+
+
+def tiles(w: float, h: float, room_w: float, room_h: float, overlap: float = 28.35) -> list[tuple[str, float, float]]:
+    """Teilt einen Plan auf Blätter auf: Name (Zeile als Buchstabe, Spalte als Zahl) und linke obere Ecke, alles in Punkten."""
+    def spots(length, room):
+        n = 1 if length <= room + 0.5 else math.ceil((length - overlap - 0.5) / (room - overlap))
+        return [i * (room - overlap) for i in range(n)]
+    xs, ys = spots(w, room_w), spots(h, room_h)
+    if len(xs) * len(ys) == 1:
+        return [("", 0.0, 0.0)]
+    return [(f"{'' if i < 26 else chr(64 + i // 26)}{chr(65 + i % 26)}{j + 1}", x, y) for i, y in enumerate(ys) for j, x in enumerate(xs)]

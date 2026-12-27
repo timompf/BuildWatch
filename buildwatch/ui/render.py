@@ -41,6 +41,7 @@ class Options:
     floor: str | None = None  # gewähltes Geschoss, None = alle gleichwertig
     others: bool = True  # die übrigen Geschosse blass dazu
     hidden: bool = True  # im Plan Ausgeblendetes weglassen
+    groups: frozenset | None = None  # nur Geräte dieser Gewerke, None = alle
 
 
 def to_path(geom, mpp: float) -> QPainterPath:
@@ -347,7 +348,8 @@ def _label_point(points):
 
 def _shown(d, opt) -> bool:
     """Steht das Gerät selbst im Plan? Im Schrank eingebaute Geräte nicht."""
-    return not d.rack and d.id not in opt.hidden_ids and (opt.other or catalog.get(d.type).group in ("video", "net"))
+    group = catalog.get(d.type).group
+    return not d.rack and d.id not in opt.hidden_ids and (opt.other or group in ("video", "net")) and (opt.groups is None or group in opt.groups)
 
 
 def _hatch(color: str, u: float) -> QBrush:

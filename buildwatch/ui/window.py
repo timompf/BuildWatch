@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QImage, QKeySequence, QPageSize
+from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QImage, QKeySequence
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar,
                                QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
@@ -1226,7 +1226,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Ausgegeben: {f}", 6000)
 
     def export_pdf(self):
-        self._export("Als PDF ausgeben", ".pdf", "PDF (*.pdf)", lambda f: report.write_pdf(self.doc, f, self.canvas.opt, QPageSize.PageSizeId.A3))
+        self._export("Als PDF ausgeben", ".pdf", "PDF (*.pdf)", lambda f: report.write_pdf(self.doc, f, self.canvas.opt))
 
     def open_docs(self, key: str = ""):
         from .docwindow import DocWindow
