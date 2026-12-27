@@ -1,0 +1,61 @@
+# Baut Flatpak und MSI aus demselben Stand, prüft beide und veröffentlicht sie.
+# Version: buildwatch/__init__.py, Neuerungen: docs/releases/<Version>.md
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      veroeffentlichen:
+        description: Nach bestandener Prüfung veröffentlichen
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  windows:
+    uses: ./.github/workflows/windows.yml
+  flatpak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Das Repo nutzt SHA-256, damit kommt actions/checkout@v4 nicht zurecht
+      - run: git clone -q "https://github.com/${{ github.repository }}" . && git checkout -q ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq flatpak ostree zstd unzip fonts-dejavu-core libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Tests
+        run: |
+          python -m venv /tmp/v
+          /tmp/v/bin/pip install -q -r flatpak/requirements.txt pytest pytest-qt pytest-xdist pytest-timeout
+          QT_QPA_PLATFORM=offscreen /tmp/v/bin/python -m pytest -n4 -q
+      - name: Paket bauen
+        run: PYTHON=python flatpak/build.sh
+      - name: Installieren und in der echten Laufzeit prüfen
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive ./BuildWatch.flatpak
+          flatpak/pruefen.sh
+      - uses: actions/upload-artifact@v4
+        with: {name: BuildWatch-flatpak, path: BuildWatch.flatpak, compression-level: 0}
+  release:
+    needs: [windows, flatpak]
+    if: inputs.veroeffentlichen
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - run: git clone -q "https://github.com/${{ github.repository }}" q && git -C q checkout -q ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with: {name: BuildWatch-msi}
+      - uses: actions/download-artifact@v4
+        with: {name: BuildWatch-flatpak}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' q/buildwatch/__init__.py)
+          mv BuildWatch.msi "BuildWatch-$v.msi"; mv BuildWatch.flatpak "BuildWatch-$v.flatpak"
+          sha256sum "BuildWatch-$v".* | tee SHA256SUMS
+          gh release create "v$v" "BuildWatch-$v.msi" "BuildWatch-$v.flatpak" SHA256SUMS --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" --title "BuildWatch $v" --notes-file "q/docs/releases/$v.md"
