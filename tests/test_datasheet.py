@@ -5,7 +5,7 @@ from buildwatch import calc, catalog, coverage, limits, products, store
 from buildwatch.model import Project, Settings, Sheet
 from buildwatch.ui import datasheet
 from buildwatch.ui.widgets import Fold
-from tests.test_ui import win  # noqa: F401
+from test_ui import win  # noqa: F401
 
 ALL = products.all_products()
 PTZ = next(p.name for p in ALL if p.form == "ptz" and p.spec.tilt_ref == "unten" and p.spec.tilt[1] == 90 and p.hfov[1] < 10)
