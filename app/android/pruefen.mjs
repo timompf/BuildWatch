@@ -62,8 +62,8 @@ await bis("Übersicht", () => js(`document.body.innerText.includes("Noch kein Pr
 // Abstand der Seite zum oberen Rand messen: einmal tippen und nachsehen, wo es ankommt. Die Angaben von dumpsys stimmen kurz nach dem Start nicht
 await js(`addEventListener("pointerdown", e => { globalThis.tipp = e.clientY; }, true)`);
 await warte(2000);
-sh("input tap 540 1200");
-oben = 1200 - await bis("Probetipp", () => js("globalThis.tipp")) * await js("devicePixelRatio");
+// Kurz nach dem Start verschluckt der Emulator manchmal einen Tipp, deshalb wiederholen, bis einer ankommt
+oben = 1200 - await bis("Probetipp", async () => { sh("input tap 540 1200"); await warte(1000); return js("globalThis.tipp"); }) * await js("devicePixelRatio");
 bild("1-start");
 const [w, h, d] = await js("[innerWidth, innerHeight, devicePixelRatio]");
 sag(`App startet, ${w} × ${h} Punkte bei ${d}-facher Auflösung, Statusleiste ${Math.round(oben)} px, ${await js("navigator.userAgent.match(/Chrome\\/\\d+/)[0]")}`);
