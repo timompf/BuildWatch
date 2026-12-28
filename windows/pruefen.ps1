@@ -68,7 +68,11 @@ else {
 
 $found = @(Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object DisplayName -eq "BuildWatch" | ForEach-Object DisplayVersion)
 Write-Host "Installiert nach dem Update: $found"
-if ("$found" -eq "99.0.0") { $msi = $new } else { $bad += "Update nicht installiert, vorhanden: $found" }
+if ("$found" -eq "99.0.0") { $msi = $new } else {
+    $bad += "Update nicht installiert, vorhanden: $found"
+    Get-Content "$new.log" -Tail 60 -ErrorAction Continue
+    Get-WinEvent -FilterHashtable @{LogName = "Application"; ProviderName = "MsiInstaller"} -MaxEvents 6 | ForEach-Object Message
+}
 
 Msi "/x" "entfernen.log"
 if (Test-Path $dir) { $bad += "Reste nach dem Entfernen: $((Get-ChildItem $dir -Recurse -File).Count) Dateien" }

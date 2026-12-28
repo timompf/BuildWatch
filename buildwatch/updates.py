@@ -100,6 +100,6 @@ def install_windows(file: Path) -> None:
     Pfade gehen über Umgebungsvariablen, damit Sonderzeichen im Benutzernamen nichts am Befehl ändern.
     """
     env = dict(os.environ, BW_MSI=str(file), BW_EXE=sys.executable)
-    line = 'ping -n 3 127.0.0.1 >nul & start "" /wait msiexec /i "%BW_MSI%" /passive /norestart & start "" "%BW_EXE%"'
+    line = 'ping -n 3 127.0.0.1 >nul & start "" /wait msiexec /i "%BW_MSI%" /passive /norestart /l* "%BW_MSI%.log" & start "" "%BW_EXE%"'
     subprocess.Popen(f'cmd /d /s /c "{line}"', env=env, cwd=tempfile.gettempdir(),  # nicht im Programmordner, der wird ersetzt
                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
