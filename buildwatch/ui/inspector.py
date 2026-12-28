@@ -143,6 +143,7 @@ class Inspector(Page):
     detect_scale = Signal()
     find_walls = Signal()
     pick_product = Signal()
+    compare = Signal()  # ähnliche Modelle zum gewählten Gerät
     project_asked = Signal()
     extend_line = Signal()
 
@@ -482,6 +483,7 @@ class Inspector(Page):
         sheet_btn = button("Datenblatt", lambda: (p := products.find(d.product)) and datasheet.show(self.window(), p, self.doc.project.settings.norm))
         sheet_btn.setToolTip("Was das Modell kann, was sich verstellen lässt und wie das den Sichtbereich ändert")
         self.box.addLayout(cells(button("Modell wechseln …" if prod else "Axis-Modell wählen …", self.pick_product.emit), sheet_btn))
+        self.box.addWidget(details.similar_button(self, prod))
         fit = Slot(3, "")
         self.box.addWidget(fit)
         fit_btn = button("An Datenblatt anpassen", lambda: self._conform(sel))

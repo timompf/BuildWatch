@@ -16,6 +16,7 @@ from ..calc import _num, days_text
 from ..docs.engine import Book
 from ..docs.forms import LAENDER
 from ..model import Device, Photo, Revision
+from ..similar import similar
 from . import datasheet, icons
 from .devices import MakerDialog
 from .widgets import Combo, Slot, button, cells, fixed_scroll, label
@@ -530,6 +531,14 @@ def rack_choice(i, f, sel: list[Device]):
 
 
 # --- Rekorder, Switch, USV ---
+def similar_button(i, known):
+    b = button("Ähnliche Modelle vergleichen …", lambda: _later(i.compare.emit))
+    b.setEnabled(bool(known and similar(known)))
+    b.setToolTip("Ähnliche Modelle aus den Katalogen neben dieses stellen und auf Wunsch wechseln" if b.isEnabled() or not known else
+                 "In den Katalogen gibt es kein weiteres Modell dieser Art")
+    return b
+
+
 def model_box(i, sel):
     """Brand und Einbruch: Modell aus den Katalogen wählen, darunter die Bestellangaben."""
     d = sel[0]
@@ -549,6 +558,7 @@ def model_box(i, sel):
     sheet_btn = button("Datenblatt", lambda: datasheet.show(i.window(), known, i.doc.project.settings.norm))
     sheet_btn.setEnabled(known is not None)
     i.box.addLayout(cells(button("Modell wechseln …" if known else "Modell wählen …", lambda: _later(pick)), sheet_btn))
+    i.box.addWidget(similar_button(i, known))
 
     def info():
         x = alarm.find(d.product)

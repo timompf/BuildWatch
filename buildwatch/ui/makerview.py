@@ -243,6 +243,7 @@ class MakerButton(QPushButton):
 class Catalogs(QWidget):
     """Alle Herstellerkataloge: oben der Hersteller, darunter sein Katalog."""
     picked = Signal(object)
+    taken = Signal(object)
     reset = Signal()
     filled = Signal()
 
@@ -264,6 +265,7 @@ class Catalogs(QWidget):
             b.toggled.connect(lambda on, m=maker: on and self.show_maker(m))
             b.clicked.connect(lambda _, m=maker: self._keep(m))
             view.picked.connect(self.picked)
+            view.taken.connect(self.taken)
             view.reset.connect(self.reset)
             view.filled.connect(self.filled)
         box = QVBoxLayout(self)

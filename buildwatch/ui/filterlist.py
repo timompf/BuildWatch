@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import QMimeData, QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QMimeData, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QDrag, QFont, QIcon, QPalette
-from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QPushButton, QStackedLayout, QStyle,
-                               QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFrame, QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QPushButton, QStackedLayout, QStyle,
+                               QStyledItemDelegate, QStyleOptionButton, QStyleOptionViewItem, QToolButton, QVBoxLayout, QWidget)
 
+from ..similar import similar
 from . import datasheet, icons, theme
-from .widgets import Combo, FieldReset, Option, Raster, Slot, Tabs, Trimmed, button, fixed_scroll, keep_space, label
+from .widgets import Combo, FieldReset, Option, Raster, Slot, Tabs, Trimmed, button, cells, fixed_scroll, keep_space, label
 
 CLEAR_TIP = "Leert alle Filter und das Suchfeld. Die Sortierung bleibt."
 MIME = "application/x-buildwatch-device"
@@ -62,6 +63,61 @@ class _Row(QStyledItemDelegate):
                        p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, line.width()))
 
 
+class TwoLines(QStyledItemDelegate):
+    """Zeile zum Ankreuzen: Name, darunter der Text aus `ROLE + 1`. Gesperrte Kästchen sind blass."""
+
+    def sizeHint(self, o, i):
+        return QSize(120, 46)
+
+    def paint(self, p, o, i):
+        o = QStyleOptionViewItem(o)
+        self.initStyleOption(o, i)
+        lines = o.text, i.data(ROLE + 1) or ""
+        o.text, o.icon = "", QIcon()
+        o.features &= ~QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator
+        style = o.widget.style()
+        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, o, p, o.widget)
+        box = QStyleOptionButton()
+        box.rect = self._box(o.rect)
+        box.palette = o.palette
+        S = QStyle.StateFlag
+        box.state = (S.State_On if o.checkState == Qt.CheckState.Checked else S.State_Off) | (
+            S.State_Enabled if i.flags() & Qt.ItemFlag.ItemIsUserCheckable else S.State_None)
+        p.save()
+        if not i.flags() & Qt.ItemFlag.ItemIsUserCheckable:
+            p.setOpacity(0.4)
+        style.drawPrimitive(QStyle.PrimitiveElement.PE_IndicatorCheckBox, box, p, self.like)
+        p.restore()
+        r = o.rect.adjusted(36, 4, -8, -4)
+        f = QFont(o.font)
+        f.setWeight(QFont.Weight.DemiBold)
+        half = r.height() // 2
+        for n, (text, font, role) in enumerate(((lines[0], f, QPalette.ColorRole.Text), (lines[1], o.font, QPalette.ColorRole.PlaceholderText))):
+            p.setFont(font)
+            p.setPen(o.palette.color(role))
+            line = QRect(r.left(), r.top() + n * half, r.width(), half)
+            p.drawText(line, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                       p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, line.width()))
+
+    def editorEvent(self, e, model, o, i):
+        """Ein Klick irgendwo in die Zeile kreuzt an, nicht nur im Kästchen. Tasten behandelt Qt."""
+        if e.type() != QEvent.Type.MouseButtonRelease:
+            return e.type() == QEvent.Type.KeyPress and super().editorEvent(e, model, o, i)
+        if e.button() != Qt.MouseButton.LeftButton or not i.flags() & Qt.ItemFlag.ItemIsUserCheckable:
+            return False
+        on = Qt.CheckState(i.data(Qt.ItemDataRole.CheckStateRole)) == Qt.CheckState.Checked
+        return model.setData(i, Qt.CheckState.Unchecked if on else Qt.CheckState.Checked, Qt.ItemDataRole.CheckStateRole)
+
+    @staticmethod
+    def _box(r: QRect) -> QRect:
+        return QRect(r.left() + 10, r.center().y() - 8, 17, 17)
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.like = QCheckBox(parent)  # gibt dem Kästchen das Aussehen aller anderen
+        self.like.hide()
+
+
 class _List(QListWidget):
     template = None  # liefert die Vorlage zu einem Modell
     facts = None  # liefert die Eckdaten: Modell, ausführlich, vorangestellter Text
@@ -79,6 +135,7 @@ class FilterList(QWidget):
     Seine Modelle haben `name`, `maker` und `type_key`.
     """
     picked = Signal(object)
+    taken = Signal(object)  # Modell aus dem Vergleich übernommen, es muss nicht in der Liste stehen
     reset = Signal()
     filled = Signal()
     TAGS = 6  # Zellen für gesetzte Filter über der Liste. Sind es mehr, nennt die letzte den Rest
@@ -167,12 +224,15 @@ class FilterList(QWidget):
         box.addLayout(self.hits, 1)
         self.sheet_btn = button("Datenblatt", self.show_sheet)
         self.sheet_btn.setAutoDefault(False)
-        self.sheet_btn.setEnabled(False)
         self.sheet_btn.setToolTip("Was über das gewählte Modell bekannt ist. Geht auch mit der rechten Maustaste")
-        self.list.currentItemChanged.connect(lambda i, _: self.sheet_btn.setEnabled(i is not None))
+        self.like_btn = button("Ähnliche …", self.show_similar)
+        self.like_btn.setAccessibleName("Ähnliche Modelle vergleichen")
+        self.like_btn.setAutoDefault(False)
+        self.list.currentItemChanged.connect(lambda *_: self._sync_buttons())
+        self._sync_buttons()
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._row_menu)
-        box.addWidget(self.sheet_btn)
+        box.addLayout(cells(self.sheet_btn, self.like_btn))
 
     # --- Was ein Katalog liefert ---
     def _prepare(self):
@@ -297,7 +357,7 @@ class FilterList(QWidget):
         super().showEvent(e)
         if self.beside:
             self._fit_sheets()
-            last = self.sheet_btn  # Tabulatortaste wie auf dem Bildschirm: erst die Liste, dann die Filter
+            last = self.like_btn  # Tabulatortaste wie auf dem Bildschirm: erst die Liste, dann die Filter
             for w in self.more.findChildren(QWidget):
                 if w.focusPolicy() & Qt.FocusPolicy.TabFocus and w.window() is self.window():
                     self.setTabOrder(last, w)
@@ -345,10 +405,24 @@ class FilterList(QWidget):
         if p := self.product():
             datasheet.show(self.window(), p, self.norm)
 
+    def _sync_buttons(self):
+        p = self.product()
+        found = bool(p and similar(p))
+        self.sheet_btn.setEnabled(p is not None)
+        self.like_btn.setEnabled(found)
+        self.like_btn.setToolTip("Zum gewählten Modell gibt es kein weiteres dieser Art in den Katalogen" if p and not found else
+                                 "Ähnliche Modelle zum gewählten anzeigen und vergleichen. Geht auch mit der rechten Maustaste")
+
+    def show_similar(self):
+        from .comparedialog import choose  # braucht selbst Bausteine von hier
+        if (p := self.product()) and (new := choose(self.window(), p, self.norm, "Modell übernehmen" if self.beside else "In den Plan setzen")):
+            self.taken.emit(new)
+
     def _row_menu(self, pos):
         if self.list.itemAt(pos):
             m = QMenu(self)
             m.addAction("Datenblatt", self.show_sheet)
+            m.addAction("Ähnliche Modelle vergleichen …", self.show_similar).setEnabled(self.like_btn.isEnabled())
             m.exec(self.list.viewport().mapToGlobal(pos))
 
     def set_text(self, text: str) -> int:
