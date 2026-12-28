@@ -6,7 +6,7 @@ import math
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, heads, layers, limits, optics, products, racks, shapes, trees
+from .. import calc, catalog, coverage, floors, heads, layers, limits, naming, optics, products, racks, shapes, trees
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
@@ -388,6 +388,18 @@ class Inspector(Page):
         f = self._form(sel)
         if len(sel) == 1:
             f.text("Kennzeichen", "name")
+            f.addRow(taken := Slot(1))
+
+            def show_taken():
+                same = naming.twins(self.doc.project, d)
+                name = "bad" if same else "muted"
+                if taken.objectName() != name:
+                    taken.setObjectName(name)
+                    taken.style().polish(taken)
+                where = {e.id: s.place(e) for s in self.doc.project.sheets for e in s.devices}
+                taken.setText("Doppelt, auch: " + "; ".join(f"{where[e.id]}, {catalog.get(e.type).label}" for e in same) if same else
+                              "Im Projekt nur einmal vergeben." if d.name.strip() else "Kein Kennzeichen.")
+            self._refresh.append(show_taken)
         f.text("Produkt", "product", tip="Hersteller und Modell")
         camera = same and t.coverage == "camera"
         if not camera:

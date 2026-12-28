@@ -5,7 +5,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import alarm, catalog, floors, hardware, heads, limits, optics, racks, signs
+from . import alarm, catalog, floors, hardware, heads, limits, naming, optics, racks, signs
 from .model import Cable, Device, Project, Sheet
 
 # Bit je Pixel und Bild, Richtwerte für bewegte Szenen am Tag. H.265 bei 4 MP und 15 B/s: rund 3 Mbit/s.
@@ -327,10 +327,8 @@ def check(p: Project) -> list[Issue]:
     add = lambda text, d=None, must=False: out.append(Issue(text, d.id if d else "", must))
     has_sw = any(d.type in ("switch", "nvr") and d.poe_budget for d in p.devices())
     has_rec = any(d.type == "nvr" for d in p.devices())
-    names = Counter(d.name for d in p.devices() if d.name)
-    for n, k in names.items():
-        if k > 1:
-            add(f"Kennzeichen {n} ist {k}-mal vergeben", next(d for d in p.devices() if d.name == n), True)
+    for same in naming.doubles(p):
+        add(f"Kennzeichen {same[0].name.strip()} ist {len(same)}-mal vergeben", same[1], True)
     ips = Counter(d.ip.strip() for d in p.devices() if d.ip.strip())
     for ip, k in ips.items():
         if k > 1:

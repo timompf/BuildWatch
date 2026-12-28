@@ -42,6 +42,7 @@ class Options:
     others: bool = True  # die übrigen Geschosse blass dazu
     hidden: bool = True  # im Plan Ausgeblendetes weglassen
     groups: frozenset | None = None  # nur Geräte dieser Gewerke, None = alle
+    alert: frozenset = frozenset()  # Geräte mit doppeltem Kennzeichen, nur in der Ansicht
     symbol: float = 1.0  # Größe der Gerätesymbole, im Ausdruck kleiner
 
 
@@ -280,7 +281,7 @@ def _device(p, d, u, opt, selection):
     icons.draw_device(p, d.type, SYMBOL * opt.symbol, d.bearing, MARK if d.id in selection else None)
     p.restore()
     if opt.labels and d.name:
-        plate(p, d.x, d.y + SYMBOL * opt.symbol * 0.62 * u, d.name, u)
+        plate(p, d.x, d.y + SYMBOL * opt.symbol * 0.62 * u, d.name, u, *(("#B3261E", "#FFFFFF") if d.id in opt.alert else ()))
 
 
 def _notes(p, sheet: Sheet, u, opt, selection, marks):
