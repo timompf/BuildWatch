@@ -108,7 +108,7 @@ def test_axis_model_from_palette_and_dialog(win, qtbot):
     with_plan(win)
     win.devices.search.setText("p3285 29")
     view = win.devices.catalog
-    assert win.devices.tabs.currentWidget() is view and win.devices.tabs.tabText(1) == "Axis-Katalog (1)"
+    assert win.devices.tabs.currentWidget() is win.devices.catalogs and win.devices.catalogs.view is view and win.devices.tabs.tabText(1) == "Kataloge (1)"
     assert [view.list.item(i).text() for i in range(view.list.count())] == ["Axis P3285-LVE 29 mm"]
     view.picked.emit(view.list.item(0).data(Qt.ItemDataRole.UserRole))
     click(qtbot, win, 400, 400)
@@ -397,8 +397,8 @@ def test_catalog_filters(win):
     assert win.devices.search.text() == "" and view.list.count() == len(products.all_products()) and not view.chips["4k"].isChecked()
     view.forms["ptz"].setChecked(True)
     assert {view.list.item(i).data(Qt.ItemDataRole.UserRole).form for i in range(view.list.count())} == {"ptz"}
-    win.devices.search.setText("Rauchmelder")
-    assert win.devices.tabs.currentWidget() is win.devices.palette
+    win.devices.search.setText("Rauchmelder")  # nicht bei Axis, also der erste Hersteller mit Treffern
+    assert win.devices.tabs.currentWidget() is win.devices.catalogs and win.devices.catalogs.maker == "Hekatron"
 
 
 def test_fold_remembers_state(win, qtbot):

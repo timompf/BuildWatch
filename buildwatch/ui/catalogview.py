@@ -1,22 +1,17 @@
-"""Axis-Katalog: Filter, Sortierung und Trefferliste, in der linken Leiste und beim Modellwechsel."""
+"""Axis-Katalog: Filter und Sortierung der Kameras, in der linken Leiste und beim Modellwechsel. Der Aufbau steht in filterlist.py."""
 from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import QMimeData, QPoint, QRect, QSettings, QSize, Qt, Signal
-from PySide6.QtGui import QDrag, QFont, QIcon, QPalette
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QListWidget, QListWidgetItem, QMenu, QPushButton, QScrollArea, QStackedLayout,
-                               QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from .. import catalog, products
-from . import datasheet, icons, theme
+from .filterlist import FilterList
 from .render import num
-from .widgets import Combo, FieldReset, Option, OptionalSpin, Raster, Slot, Tabs, Trimmed, button, fixed_scroll, keep_space, label
+from .widgets import Combo, FieldReset, Option, OptionalSpin, Raster, button, fixed_scroll, label
 from .zonehelp import ZoneHelp, swatch
 
-CLEAR_TIP = "Leert alle Filter und das Suchfeld. Die Sortierung bleibt."
-MIME = "application/x-buildwatch-device"
-ROLE = Qt.ItemDataRole.UserRole
 # Beschriftung, Suchwort, Erklärung
 PLACE = [("Außen", "außen", "Für den Außenbereich"), ("Innen", "innen", "Nur für innen")]
 IMAGE = [("4K", "4k", "3840 × 2160"), ("Weitwinkel", "weitwinkel", "Ab 100° waagerecht"), ("Tele", "tele", "Bis 35° oder enger")]
@@ -48,7 +43,7 @@ def _tele_reach(p: products.Product) -> float:
 
 # Schlüssel, Beschriftung, Wert (None = keine Angabe, steht immer am Ende), zuerst der größte, Text in der Zeile
 SORTS = [
-    ("", "Axis-Reihenfolge", None, False, None),
+    ("", "Katalog", None, False, None),
     ("name", "Modellname", lambda p: (p.model, p.variant), False, None),
     ("linie", "Produktlinie", lambda p: (list(products.LINES).index(p.line), p.model), False, lambda p: f"{p.line}-Linie"),
     ("mp", "Auflösung", lambda p: p.res[0] * p.res[1] * p.heads, True, None),
@@ -61,25 +56,6 @@ SORTS = [
      lambda p: f"ab {p.traits.temp[0]} °C".replace("-", "−") if p.traits.temp else "ohne Temperatur"),
     ("poe", "PoE-Bedarf", lambda p: p.poe_class, False, lambda p: f"PoE {p.poe_class}"),
 ]
-
-
-def ordered(items: list, key: str, flip: bool = False) -> list:
-    """Nach einem Merkmal sortiert. Gleiche Werte bleiben in der Reihenfolge des Katalogs."""
-    _, _, value, down, _ = next((s for s in SORTS if s[0] == key), SORTS[0])
-    if not value:
-        return items[::-1] if flip else items
-    known = [p for p in items if value(p) is not None]
-    return sorted(known, key=value, reverse=down != flip) + [p for p in items if value(p) is None]
-
-
-def start_drag(source: QWidget, key: str, template: dict, icon) -> None:
-    m = QMimeData()
-    m.setData(MIME, json.dumps({"type": key, "template": template}).encode())
-    d = QDrag(source)
-    d.setMimeData(m)
-    d.setPixmap(icon.pixmap(32, 32))
-    d.setHotSpot(d.pixmap().rect().center())
-    d.exec(Qt.DropAction.CopyAction)
 
 
 def facts(p: products.Product, long: bool = False, lead: str = "") -> str:
@@ -125,142 +101,29 @@ def details(p: products.Product) -> str:
     return "\n".join([f"Produktlinie {p.line}: {products.LINES[p.line][0]}"] + [v for v in out if v] + ([", ".join(names[f] for f in names if f in t.flags)] if t.flags else []))
 
 
-class _Row(QStyledItemDelegate):
-    """Zwei Zeilen: Modell, darunter die Eckdaten."""
-
-    def sizeHint(self, o, i):
-        return QSize(120, 46)
-
-    def paint(self, p, o, i):
-        o = QStyleOptionViewItem(o)
-        self.initStyleOption(o, i)
-        prod, icon = i.data(ROLE), i.data(Qt.ItemDataRole.DecorationRole)
-        o.text, o.icon = "", QIcon()
-        o.widget.style().drawControl(QStyle.ControlElement.CE_ItemViewItem, o, p, o.widget)
-        r = o.rect.adjusted(10, 4, -8, -4)
-        icon.paint(p, QRect(r.left(), r.center().y() - 12, 24, 24))
-        r.setLeft(r.left() + 34)
-        f = QFont(o.font)
-        f.setWeight(QFont.Weight.DemiBold)
-        half = r.height() // 2
-        for text, font, role, top in ((prod.name.removeprefix("Axis "), f, QPalette.ColorRole.Text, 0),
-                                      (facts(prod, r.width() > 380, i.data(ROLE + 1) or ""), o.font, QPalette.ColorRole.PlaceholderText, half)):
-            p.setFont(font)
-            p.setPen(o.palette.color(role))
-            line = QRect(r.left(), r.top() + top, r.width(), half)
-            p.drawText(line, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                       p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, line.width()))
-
-
-class _List(QListWidget):
-    template = None  # liefert die Vorlage zu einem Modell
-
-    def startDrag(self, _):
-        if it := self.currentItem():
-            p = it.data(ROLE)
-            start_drag(self, p.type_key, self.template(p), it.icon())
-
-
-class CatalogView(QWidget):
-    """Filter, Sortierung und Trefferliste."""
-    picked = Signal(object)
-    reset = Signal()
-    filled = Signal()
-    TAGS = 6  # Zellen für gesetzte Filter über der Liste. Sind es mehr, nennt die letzte den Rest
+class CatalogView(FilterList):
+    """Axis-Kameras."""
+    SORTS, LIMITS = SORTS, LIMITS
+    PAGES = (("Modell", "_model_page"), ("Bild, Reichweite", "_image_page"), ("Ausstattung", "_equip_page"))
+    LIST_NAME = "Axis-Modelle"
+    NONE = ("Kein Modell passt. Einen Filter entfernen oder alle zurücksetzen. Suchen lassen sich Modell, Bauform und "
+            "Schlagwörter wie „4K“, „außen“, „IR“, „8 MP“, „P-Serie“ oder „Vandalismus“.")
 
     def __init__(self, key: str = "liste", norm: str = "iec", beside: bool = False):
-        """`key`: Unter diesem Namen bleiben Filter und Sortierung auch nach dem Beenden gespeichert.
+        """`key`: Unter diesem Namen bleiben Filter und Sortierung auch nach dem Beenden gespeichert."""
+        self.key = f"katalog/{key}"
+        super().__init__(beside, norm)
+        self.apply_state(self._saved())
 
-        `beside`: Filter fest neben der Liste statt zum Aufklappen.
-        """
-        super().__init__()
-        self.text = ""
-        self.beside = beside
-        self.key, self.norm = f"katalog/{key}", norm
+    def _prepare(self):
         self.suggested: dict | None = None  # Vorschlag zur geplanten Art, solange er gilt, wird nichts gespeichert
         self.reach: dict[float, float] = {}  # px/m: Mindestentfernung in m, auch für Zonen der anderen Norm
         self.lines: dict[str, Option] = {}
         self.forms: dict[str, Option] = {}
         self.chips: dict[str, Option] = {}
-        self.limits: dict[str, Combo] = {}
-        self.more = self._panel(beside)
-        self.more_btn = QPushButton("Filter")
-        self.more_btn.setAutoDefault(False)
-        self.more_btn.setProperty("filter", True)
-        self.more_btn.setFixedWidth(84)
-        self.more_btn.clicked.connect(self._show_more)
-        self.sort = Combo()
-        self.sort.setAccessibleName("Sortieren nach")
-        self.sort.setToolTip("Sortieren nach")
-        for k, name, *_ in SORTS:
-            self.sort.addItem(name, k)
-        self.sort.currentIndexChanged.connect(lambda _: self._sorted(False))
-        self.flip = QToolButton()
-        self.flip.setCheckable(True)
-        self.flip.setProperty("flip", True)
-        self.flip.setFixedSize(32, 32)
-        self.flip.toggled.connect(lambda _: self._sorted())
-        self.count = label("", "muted")
-        self.clear_btn = button("Alle zurücksetzen", self.clear)
-        self.clear_btn.setToolTip(CLEAR_TIP)
-        self.clear_btn.setProperty("link", True)
-        self.clear_btn.setAutoDefault(False)
-        if not beside:
-            keep_space(self.clear_btn)
-        columns = 3 if beside else 2
-        self.tags = Raster(columns, self.TAGS // columns, 24, "Kein Filter gesetzt")
-        head = QHBoxLayout()
-        head.addWidget(self.count, 1)
-        head.addWidget(self.clear_btn)
-        self.none = label("Kein Modell passt. Einen Filter entfernen oder alle zurücksetzen. Suchen lassen sich Modell, Bauform und "
-                          "Schlagwörter wie „4K“, „außen“, „IR“, „8 MP“, „P-Serie“ oder „Vandalismus“.", "muted", True)
-        self.none.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.list = _List()
-        fixed_scroll(self.list)
-        self.list.template = self.template
-        self.list.setItemDelegate(_Row(self.list))
-        self.list.setUniformItemSizes(True)
-        self.list.setDragEnabled(True)
-        self.list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        self.list.setAccessibleName("Axis-Modelle")
-        self.list.itemClicked.connect(lambda i: self.picked.emit(i.data(ROLE)))
-        self.list.itemActivated.connect(lambda i: self.picked.emit(i.data(ROLE)))
-        outer = QHBoxLayout(self)
-        outer.setContentsMargins(0, 8, 0, 0)
-        outer.setSpacing(16)
-        box = QVBoxLayout()
-        box.setSpacing(8)
-        tools = QHBoxLayout()
-        tools.setSpacing(4)
-        if beside:
-            self.more_btn.hide()
-            self.more_count.hide()
-            tools.addWidget(label("Sortieren nach", "muted"))
-            tools.addSpacing(4)
-        else:
-            tools.addWidget(self.more_btn)
-            tools.addSpacing(4)
-        outer.addLayout(box, 1)
-        if beside:
-            outer.addWidget(self.more)
-        tools.addWidget(self.sort, 1)
-        tools.addWidget(self.flip)
-        box.addLayout(tools)
-        box.addWidget(self.tags)
-        box.addLayout(head)
-        self.hits = QStackedLayout()  # Liste und Hinweis auf derselben Fläche
-        self.hits.addWidget(self.list)
-        self.hits.addWidget(self.none)
-        box.addLayout(self.hits, 1)
-        self.sheet_btn = button("Datenblatt", self.show_sheet)
-        self.sheet_btn.setAutoDefault(False)
-        self.sheet_btn.setEnabled(False)
-        self.sheet_btn.setToolTip("Was das gewählte Modell kann. Geht auch mit der rechten Maustaste")
-        self.list.currentItemChanged.connect(lambda i, _: self.sheet_btn.setEnabled(i is not None))
-        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.list.customContextMenuRequested.connect(self._row_menu)
-        box.addWidget(self.sheet_btn)
-        self.apply_state(self._saved())
+
+    def facts(self, p, long: bool = False, lead: str = "") -> str:
+        return facts(p, long, lead)
 
     # --- Aufbau der Filter ---
     def _chip(self, name: str, word: str, tip: str) -> Option:
@@ -269,67 +132,6 @@ class CatalogView(QWidget):
         b.toggled.connect(lambda on: self._toggled(word, on))
         self.chips[word] = b
         return b
-
-    def _limit(self, key: str) -> Combo:
-        title, options = LIMITS[key]
-        c = Combo()
-        c.setAccessibleName(title)
-        for name, value in options:
-            c.addItem(name, value)
-        c.currentIndexChanged.connect(lambda _: self._edited())
-        FieldReset(c, title)
-        self.limits[key] = c
-        return c
-
-    def _panel(self, beside: bool) -> QFrame:
-        """Filter auf drei Seiten. Zum Aufklappen bleibt die Fläche offen, während die Treffer mitlaufen."""
-        w = QFrame(self) if beside else QFrame(self, Qt.WindowType.Popup)
-        w.setObjectName("popup")
-        w.setFixedWidth(400)
-        self.pages = QStackedLayout(w)
-        page = QWidget()
-        box = QVBoxLayout(page)
-        box.setContentsMargins(16, 6, 16, 8)
-        box.setSpacing(0)
-        self.pages.addWidget(page)
-        self.tabs = Tabs(" (0)")
-        self.tabs.setExpanding(True)
-        self.sheets = QStackedLayout()
-        for name, build in (("Modell", self._model_page), ("Bild, Reichweite", self._image_page), ("Ausstattung", self._equip_page)):
-            self.tabs.addTab(name)
-            sheet = QWidget(page)  # ohne Elternteil blitzt die Seite beim Aufbau als eigenes Fenster auf
-            col = QVBoxLayout(sheet)
-            col.setContentsMargins(0, 12, 0, 8)
-            col.setSpacing(8)
-            build(col)
-            col.addStretch(1)
-            self.sheets.addWidget(sheet)
-        self.tabs.currentChanged.connect(self.sheets.setCurrentIndex)
-        box.addWidget(self.tabs)
-        box.addLayout(self.sheets, 1)
-        self.more_count = label("", "muted")
-        self.clear_all = button("Alle zurücksetzen", self.clear)
-        self.clear_all.setToolTip(CLEAR_TIP)
-        self.clear_all.setAutoDefault(False)
-        self.clear_all.setProperty("small", True)
-        foot = QHBoxLayout()
-        foot.addWidget(self.more_count, 1)
-        foot.addWidget(self.clear_all)
-        box.addLayout(foot)
-        return w
-
-    @staticmethod
-    def _title(box, text: str, first: bool = False):
-        w = label(text, "section")
-        if first:
-            w.setStyleSheet("padding-top: 0")
-        box.addWidget(w)
-
-    @staticmethod
-    def _name(text: str):
-        w = label(text)
-        w.setFixedWidth(theme.LABEL_W)  # Felder aller Seiten an einer Kante
-        return w
 
     def _model_page(self, box):
         self._title(box, "Produktlinie", True)
@@ -492,9 +294,6 @@ class CatalogView(QWidget):
         self.reach[px] = m
         self._edited()
 
-    def _page(self, i: int):
-        self.pages.setCurrentIndex(i)
-
     def _line_changed(self):
         self._fill_series()
         self._edited()
@@ -504,35 +303,6 @@ class CatalogView(QWidget):
             if on and word in pair:
                 self._quiet(self.chips[next(iter(pair - {word}))], False)
         self._edited()
-
-    def _sorted(self, keep_flip: bool = True):
-        if not keep_flip:  # jedes Merkmal beginnt mit seiner üblichen Richtung
-            self._quiet(self.flip, False)
-        self._edited()
-        self.list.scrollToTop()
-
-    @staticmethod
-    def _quiet(w, value):
-        """Wert setzen, ohne neu zu suchen."""
-        w.blockSignals(True)
-        if isinstance(w, Option):
-            w.banned = False
-            w.update()
-        w.setChecked(value) if hasattr(w, "setChecked") else w.setCurrentIndex(value) if isinstance(w, Combo) else w.setValue(value)
-        w.blockSignals(False)
-
-    def _show_more(self):
-        self._page(0)
-        for w in (self.more, *self.more.findChildren(QWidget)):
-            w.ensurePolished()  # erst mit der Gestaltung stimmt die Höhe
-        self.more.resize(self.more.width(), max(self.pages.widget(0).heightForWidth(self.more.width()), self.more.minimumSizeHint().height()))
-        at = self.more_btn.mapToGlobal(self.more_btn.rect().topLeft())
-        # Am Fenster ausrichten: Wayland verrät nicht, wo es auf dem Bildschirm liegt
-        area = QRect(self.window().mapToGlobal(QPoint(0, 0)), self.window().size())
-        x = min(self.mapToGlobal(self.rect().topRight()).x() + 12, area.right() - self.more.width())
-        y = max(min(at.y() - 40, area.bottom() - self.more.height()), area.top())
-        self.more.move(x, y)
-        self.more.show()
 
     def clear(self):
         for w in (*self.lines.values(), *self.forms.values(), *self.chips.values()):
@@ -741,91 +511,20 @@ class CatalogView(QWidget):
             self._quiet(s, 0)
         self._edited()
 
-    def _show_active(self):
-        active = self._active()
-        self.more_btn.setText(f"Filter ({len(active)})" if active else "Filter")
-        self.more_btn.setProperty("active", bool(active))
-        self.more_btn.style().unpolish(self.more_btn)
-        self.more_btn.style().polish(self.more_btn)
-        for i, name in enumerate(("Modell", "Bild, Reichweite", "Ausstattung")):
-            n = sum(page == i for page, *_ in active)
-            self.tabs.setTabText(i, f"{name} ({n})" if n else name)
-        self.tags.clear()
-        shown = active if len(active) <= self.TAGS else active[:self.TAGS - 1]
-        for page, text, undo in shown:
-            b = Trimmed(f"{text}  ×", undo)
-            b.setProperty("tag", "ohne" if text.startswith(("ohne ", "nicht ")) else True)
-            b.setToolTip(f"Filter „{text}“ entfernen")
-            b.setAccessibleName(b.toolTip())
-            self.tags.add(b)
-        if rest := active[len(shown):]:
-            w = Slot(1, align=Qt.AlignmentFlag.AlignVCenter)
-            w.setText(f"und {len(rest)} weitere")
-            w.setToolTip("\n".join(text for _, text, _ in rest))
-            self.tags.add(w)
-        self.clear_btn.setVisible(bool(active or self.text) and not self.beside)  # daneben steht er im Filterfeld
-        self.clear_all.setEnabled(bool(active or self.text))
-
-    def show_sheet(self):
-        if p := self.product():
-            datasheet.show(self.window(), p, self.norm)
-
-    def _row_menu(self, pos):
-        if self.list.itemAt(pos):
-            m = QMenu(self)
-            m.addAction("Datenblatt", self.show_sheet)
-            m.exec(self.list.viewport().mapToGlobal(pos))
-
-    def set_text(self, text: str) -> int:
-        self.text = text
-        return self.fill()
+    def _line(self, p: products.Product, key: str) -> tuple[list[str], str]:
+        # Bei Filter auf eine Zone steht deren Reichweite in der Zeile, bei mehreren die der strengsten
+        zone = next((v for v in reversed(catalog.levels(self.norm)) if self.zones[v.px_m].value()), None)
+        lo, hi = (s.value() for s in self.angle)
+        more = []
+        if zone and key != "weite":
+            more.append(f"{zone.name} bis {num(products.reach(p, zone.px_m, max(p.hfov[1], min(lo, hi or lo))), 0)} m")
+        return more, f"{p.name}\n{facts(p, True)}\n{details(p)}\n\nReichweite der Zonen\n{zone_reach(p, self.norm)}"
 
     def fill(self) -> int:
-        current = self.product()
         base = products.search(self.text, **{k: c.currentData() for k, c in self.limits.items()}, **self._limits_set())
         if not self.series.currentData():
             self._quiet(self.series_out, False)
         self.series_out.setEnabled(bool(self.series.currentData()))
         tests = self._tests()
-        hits = [p for p in base if all(t(p) for t in tests.values())]
         self._count(base, tests)
-        self._show_active()
-        key, title, _, down, note = next(s for s in SORTS if s[0] == self.sort.currentData())
-        down = down != self.flip.isChecked()
-        self.flip.setText("↓" if down else "↑")
-        self.flip.setEnabled(bool(key))
-        self.flip.setToolTip(("Absteigend" if down else "Aufsteigend") + ". Klicken kehrt die Reihenfolge um")
-        self.flip.setAccessibleName("Reihenfolge umkehren")
-        self.list.clear()
-        # Bei Filter auf eine Zone steht deren Reichweite in der Zeile, bei mehreren die der strengsten
-        zone = next((v for v in reversed(catalog.levels(self.norm)) if self.zones[v.px_m].value()), None)
-        lo, hi = (s.value() for s in self.angle)
-        for p in ordered(hits, key, self.flip.isChecked()):
-            it = QListWidgetItem(icons.device_icon(p.type_key), p.name)
-            it.setData(ROLE, p)
-            lead = [note(p)] if note else []
-            if zone and key != "weite":
-                lead.append(f"{zone.name} bis {num(products.reach(p, zone.px_m, max(p.hfov[1], min(lo, hi or lo))), 0)} m")
-            it.setData(ROLE + 1, ", ".join(lead))
-            it.setToolTip(f"{p.name}\n{facts(p, True)}\n{details(p)}\n\nReichweite der Zonen\n{zone_reach(p, self.norm)}")
-            self.list.addItem(it)
-            if p == current:
-                self.list.setCurrentItem(it)
-        self.count.setText("1 Modell" if len(hits) == 1 else f"{len(hits)} Modelle")
-        self.more_count.setText(self.count.text())
-        self.hits.setCurrentWidget(self.list if hits else self.none)
-        for x in self.findChildren(FieldReset):
-            x.sync()
-        self.filled.emit()
-        return len(hits)
-
-    def select(self, name: str = ""):
-        """Modell markieren, sonst das erste."""
-        rows = range(self.list.count())
-        i = next((r for r in rows if self.list.item(r).data(ROLE).name == name), 0)
-        self.list.setCurrentRow(i)
-        self.list.scrollToItem(self.list.currentItem(), QAbstractItemView.ScrollHint.PositionAtCenter)
-
-    def product(self) -> products.Product | None:
-        it = self.list.currentItem()
-        return it.data(ROLE) if it else None
+        return self._show_hits([p for p in base if all(t(p) for t in tests.values())])

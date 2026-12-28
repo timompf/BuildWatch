@@ -1,6 +1,7 @@
 """Modelle der Brand- und Einbruchmeldetechnik. Die Bauarten stehen in catalog.py, die Modelle in data/melder.txt."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from functools import cache
 
@@ -8,6 +9,32 @@ from . import catalog
 from .hardware import _rows
 from .model import Device
 from .products import _norm
+
+# Hersteller in der Reihenfolge der Kataloge: Gewerk, Herkunft der Angaben, Seite des Herstellers
+MAKERS = {
+    "Hekatron": ("fire", "Herstellerkatalog 2024 und Produktseiten von Hekatron Brandschutz",
+                 "https://www.hekatron-brandschutz.de/produkte/brandmeldesysteme/brandmelder"),
+    "Esser": ("fire", "Herstellerkatalog 2023 und Datenblatt IQ8Quad-ST (02/2025)", "https://esser-systems.com"),
+    "Telenot": ("intrusion", "Produktseiten von Telenot und Katalogauszüge ohne Datum", "https://www.telenot.com/produktloesungen/einbruchschutz"),
+    "Honeywell": ("intrusion", "Datenblätter Viewguard und MB-Secure (04/2022), Katalogauszüge ohne Datum und Händlerangaben", ""),
+}
+STAND = "27.12.2026"
+# Merkmale zum Filtern. Sie stehen nur in Modellname und Beschreibung, ein eigenes Datenfeld gibt es nicht.
+# Überschrift, dann Schlüssel, Beschriftung, Muster, Erklärung
+MARKS = [
+    ("Anschluss", [("ring", "Ringleitung", r"ringbus|ringleitung\b(?!en)|ringleitungs", "Teilnehmer auf der Ringleitung"),
+                   ("stich", "Stichleitung", r"stichleitung", "Für Stichleitungen und Modernisierungen"),
+                   ("bus1", "BUS-1", r"\bbus-1\b", "Anschluss an BUS-1"), ("bus2", "BUS-2", r"\bbus-2\b", "Anschluss an BUS-2"),
+                   ("konv", "Konventionell", r"konventionell", "Anschluss an eine Meldergruppe ohne Bus"),
+                   ("funk", "Funk", r"\bfunk\b", "Funkübertragung")]),
+    ("Ausführung", [("rot", "Rot", r"\brot(er|es)?\b(?! blitz)", "Gehäuse rot"), ("weiss", "Weiß", r"\bweiß(er|es)?\b(?! blitz)", "Gehäuse weiß"),
+                    ("ap", "Aufputz", r"\baufputz\b|\baP\b|, aufbau\b", "Aufputz oder Aufbau"),
+                    ("up", "Unterputz", r"\bunterputz\b|\buP\b|, einbau\b", "Unterputz oder Einbau"),
+                    ("aussen", "Außen", r"\baußen\b|\bIP(5[4-9]|6\d)", "Für außen genannt oder Gehäuse ab IP54"),
+                    ("blitz", "Mit Blitz", r"blitz", "Blitzleuchte oder Signalgeber mit Blitz")]),
+    ("Überwachung", [("abdeck", "Abdecküberwachung", r"abdecküberwachung", "Meldet, wenn der Melder abgedeckt wird"),
+                     ("selbst", "Selbsttest", r"selbsttest", "Prüft sich selbst"), ("trenner", "Trenner", r"\btrenner\b", "Mit Leitungstrenner für die Ringleitung")]),
+]
 
 
 @dataclass(frozen=True)
@@ -26,6 +53,11 @@ class Model:
     @property
     def name(self) -> str:
         return f"{self.maker} {self.model}"
+
+    @property
+    def label(self) -> str:
+        """Bauart, wie sie im Plan heißt."""
+        return catalog.get(self.type_key).label
 
     @property
     def facts(self) -> str:
@@ -60,6 +92,25 @@ def find(name: str) -> Model | None:
 
 def models(type_key: str) -> list[Model]:
     return [m for m in all_models() if m.type_key == type_key]
+
+
+@cache
+def by_maker(maker: str) -> tuple[Model, ...]:
+    return tuple(m for m in all_models() if m.maker == maker)
+
+
+@cache
+def marks(m: Model) -> frozenset[str]:
+    """Merkmale, die Name oder Beschreibung nennen. Fehlt eines, heißt das nur: nicht genannt."""
+    text = f"{m.model}, {m.text}"
+    skip = {"ring"} if m.type_key == "fire_panel" else set()  # eine Zentrale hat Ringleitungen, sie hängt nicht daran
+    return frozenset(k for _, group in MARKS for k, _, pattern, _ in group if k not in skip and re.search(pattern, text, re.IGNORECASE))
+
+
+def search(maker: str, text: str = "") -> list[Model]:
+    """Modelle eines Herstellers, zu denen alle Suchwörter passen."""
+    words = text.replace(",", " ").split()
+    return [m for m in by_maker(maker) if fits(m, words)]
 
 
 @cache

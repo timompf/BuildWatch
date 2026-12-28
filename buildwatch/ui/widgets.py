@@ -1,7 +1,7 @@
 """Kleine Bausteine für Formulare."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette, QPen, QTextLayout, QTextOption
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QLabel, QLineEdit, QMenu,
                                QPlainTextEdit, QPushButton, QScrollBar, QSizePolicy, QSpinBox, QTabBar, QToolButton, QToolTip, QVBoxLayout, QWidget)
@@ -275,14 +275,16 @@ class Option(QPushButton):
         p.setPen(accent if on else text)
         f.setStrikeOut(self.banned)
         p.setFont(f)
-        p.drawText(r, mid | Qt.AlignmentFlag.AlignLeft, self.title)
+        count = "" if self.n is None else f"−{self.n}" if self.banned and self.n else str(self.n)
+        room = r.width() if self.note else r.width() - self.fontMetrics().horizontalAdvance(count) - 8
+        p.drawText(r, mid | Qt.AlignmentFlag.AlignLeft, p.fontMetrics().elidedText(self.title, Qt.TextElideMode.ElideRight, room))
         p.setFont(self.font())
         if self.note:
             p.setPen(text)
             p.drawText(r.adjusted(24, 0, 0, 0), mid | Qt.AlignmentFlag.AlignLeft, self.note)
         if self.n is not None:
             p.setPen(muted)
-            p.drawText(r, mid | Qt.AlignmentFlag.AlignRight, f"−{self.n}" if self.banned and self.n else str(self.n))
+            p.drawText(r, mid | Qt.AlignmentFlag.AlignRight, count)
 
 
 class Raster(QWidget):
@@ -357,21 +359,103 @@ class Trimmed(QPushButton):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self.ensurePolished()
-        super().setText(self.fontMetrics().elidedText(self.full, Qt.TextElideMode.ElideRight, max(self.width() - 18, 8)))
+        head, cross, _ = self.full.partition("  ×")  # das Zeichen zum Entfernen bleibt immer zu sehen
+        room = self.width() - 18 - self.fontMetrics().horizontalAdvance(cross)
+        super().setText(self.fontMetrics().elidedText(head, Qt.TextElideMode.ElideRight, max(room, 8)) + cross)
+
+
+class Grip(QWidget):
+    """Senkrechter Griff am Rand einer Spalte: ziehen, mit den Pfeiltasten verschieben, Doppelklick stellt die Vorgabe her.
+
+    `asked` meldet die gewünschte Breite, `done` das Ende einer Änderung. Wie breit die Spalte wird, entscheidet der Empfänger.
+    """
+    asked = Signal(int)
+    done = Signal()
+    WIDTH, STEP = 10, 16
+    HOW = "Pfeil links und rechts ändern die Breite, Pos1 macht sie schmal, Ende breit, die Eingabetaste stellt die Vorgabe her"
+
+    def __init__(self, column: QWidget, name: str, standard: int):
+        super().__init__(column)
+        self.column, self.standard, self.start = column, standard, None
+        self.setFixedWidth(self.WIDTH)
+        self.setCursor(Qt.CursorShape.SplitHCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setAccessibleName(name)
+        self.setAccessibleDescription(self.HOW)
+        self.setToolTip(f"{name}: ziehen oder Pfeiltasten. Doppelklick stellt die Vorgabe her")
+
+    def _ask(self, width: int, done: bool = True):
+        self.asked.emit(width)
+        if done:
+            self.done.emit()
+
+    def _x(self, e) -> int:
+        return round(self.mapTo(self.window(), e.position()).x())  # im Fenster gemessen, der Griff wandert beim Ziehen mit
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self.start = self._x(e), self.column.width()
+            self.update()
+
+    def mouseMoveEvent(self, e):
+        if self.start:
+            self._ask(self.start[1] + self._x(e) - self.start[0], False)
+
+    def mouseReleaseEvent(self, e):
+        if self.start:
+            self.start = None
+            self.done.emit()
+            self.update()
+
+    def mouseDoubleClickEvent(self, e):
+        self._ask(self.standard)
+
+    def keyPressEvent(self, e):
+        K, w = Qt.Key, self.column.width()
+        to = {K.Key_Left: w - self.STEP, K.Key_Right: w + self.STEP, K.Key_Home: 0, K.Key_End: 10000,
+              K.Key_Return: self.standard, K.Key_Enter: self.standard}.get(e.key())
+        if to is None:
+            super().keyPressEvent(e)
+        else:
+            self._ask(to)
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        self.update()
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette()
+        on = self.start is not None or self.hasFocus() or self.underMouse()
+        x, y = self.width() / 2, self.height() / 2
+        p.setPen(Qt.PenStyle.NoPen)
+        if on:
+            p.setBrush(pal.color(QPalette.ColorRole.Highlight))
+            p.drawRoundedRect(QRectF(x - 1.5, 4, 3, self.height() - 8), 1.5, 1.5)
+        else:
+            p.setBrush(pal.color(QPalette.ColorRole.PlaceholderText))
+            for i in (-1, 0, 1):
+                p.drawEllipse(QPointF(x, y + 7 * i), 1.7, 1.7)
 
 
 class Tabs(QTabBar):
-    """Reiter mit fester Breite. `reserve` ist der längste Zusatz, der hinter einem Titel stehen kann."""
+    """Reiter mit fester Breite. `reserve` ist der längste Zusatz, der hinter einem Titel stehen kann, bei Bedarf je Reiter."""
 
-    def __init__(self, reserve: str = ""):
+    def __init__(self, *reserve: str):
         super().__init__()
-        self.reserve = reserve
+        self.reserve = reserve or ("",)
         self.setDrawBase(False)
         self.setElideMode(Qt.TextElideMode.ElideNone)
 
     def tabSizeHint(self, i: int) -> QSize:
         fm = self.fontMetrics()
-        return QSize(fm.horizontalAdvance(self.tabText(i).split(" (")[0] + self.reserve) + 20, super().tabSizeHint(i).height())
+        return QSize(fm.horizontalAdvance(self.tabText(i).split(" (")[0] + self.reserve[min(i, len(self.reserve) - 1)]) + 20, super().tabSizeHint(i).height())
 
     minimumTabSizeHint = tabSizeHint
 
