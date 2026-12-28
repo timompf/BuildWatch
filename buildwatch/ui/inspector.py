@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, layers, limits, optics, products, racks, trees
+from .. import calc, catalog, coverage, floors, heads, layers, limits, optics, products, racks, trees
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
@@ -386,11 +386,25 @@ class Inspector(QScrollArea):
     def _camera(self, sel: list[Device]):
         d = sel[0]
 
+        multi = all(len(e.heads) > 1 for e in sel)
+        head = self.doc.head if multi and len(sel) == 1 and (self.doc.head or 0) < len(d.heads) else None
+        aims = [t for e in sel for t in heads.targets(e, head)] if multi else sel  # ein Sensor grenzt seine Werte selbst ein
+        eye = aims[0]
+
         def from_focal(c):
-            products.set_focal(c, c.focal)
+            if isinstance(c, Device):
+                if c.head_hfov:
+                    c.focal = heads.view(c, 0).focal
+                else:
+                    products.set_focal(c, c.focal)
 
         def from_angle(c):
-            products.set_hfov(c, c.hfov)
+            if isinstance(c, Device):
+                products.set_hfov(c, c.hfov)
+
+        def fit_in(c):
+            if isinstance(c, Device):
+                limits.clamp(c)
 
         prod = products.find(d.product)
         spec = Slot(2)
@@ -420,7 +434,9 @@ class Inspector(QScrollArea):
             fit.style().polish(fit)
             fit_btn.setEnabled(bool(bad) or old)
             why_not = {k: v for e in sel for k, v in limits.locks(e).items()}
-            if d.tilt_auto:
+            if head is not None:
+                why_not |= limits.head_locks(d)
+            if eye.tilt_auto:
                 why_not.setdefault("tilt", "Folgt der Reichweite. Zum Einstellen „Neigung automatisch“ abwählen")
             for key, w in fields.items():
                 if w.property("tip") is None:
@@ -428,11 +444,15 @@ class Inspector(QScrollArea):
                 w.setEnabled(key not in why_not)
                 w.setToolTip(why_not.get(key) or w.property("tip"))
             if p:
-                span = limits.tilt(d) or (-45, 90)
-                self._span(fields["tilt"], *span, fields["tilt"].value() if d.tilt_auto else d.tilt)
+                lim = limits.tilt(d if head is None else eye.view)
+                span = lim or (-45, 90)
+                self._span(fields["tilt"], *span, fields["tilt"].value() if eye.tilt_auto else eye.tilt)
                 self._span(fields["pan_range"], 0, limits.pan_max(p), d.pan_range)
                 self._span(fields["fps"], 1, p.spec.fps or 120, d.fps)
-                fields["tilt"].setToolTip(fields["tilt"].toolTip() + (f"\nMöglich {num(span[0], 0)}° bis {num(span[1], 0)}°" if limits.tilt(d) else ""))
+                fields["tilt"].setToolTip(fields["tilt"].toolTip() + (f"\nMöglich {num(span[0], 0)}° bis {num(span[1], 0)}°" if lim else ""))
+                if head is not None and (way := limits.turn(d, head)):
+                    a, b = ((d.bearing + way[0] + v) % 360 for v in way[1:])
+                    fields["bearing"].setToolTip(fields["bearing"].toolTip() + f"\nMöglich im Uhrzeigersinn von {num(a, 0)}° bis {num(b, 0)}°")
         self._section("Reichweite")
         bars = Levels()
         self.box.addWidget(bars)
@@ -456,6 +476,18 @@ class Inspector(QScrollArea):
             sheet, st = self.doc.sheet, self.doc.project.settings
             cov = self.doc.coverages().get(d.id) if sheet else None
             far, text = {}, ""
+
+            def eyes(c):
+                """Sensoren, um die es geht, mit ihrem Sichtbereich."""
+                pairs = list(zip(heads.views(d), c.heads)) if c.heads else [(d, c)]
+                return pairs if head is None else [pairs[head]]
+
+            def collect(c, drop):
+                """Weiteste Entfernung je Stufe, bei mehreren Sensoren die des besten."""
+                for lev in catalog.levels(st.norm):
+                    gs = [(coverage.ground(optics.distance_for(lev.px_m, v.res_w, v.hfov, v.lens), v.height + drop - st.target_h), e) for v, e in eyes(c)]
+                    if got := [min(g, e.reach) for g, e in gs if g > e.near and not e.visible.is_empty]:
+                        far[lev.px_m] = max(got)
             if not sheet or not sheet.m_per_px:
                 text = "Der Sichtbereich erscheint, sobald der Plan einen Maßstab hat."
             elif floors.in_building(sheet, d):
@@ -463,24 +495,18 @@ class Inspector(QScrollArea):
             elif cov and cov.below and cov.visible.is_empty:
                 text = f"Auf „{sheet.floor_name(d.floor)}“ nichts im Bild, Werte für unten."
                 k, c = next(iter(cov.below.items()))  # das tiefste Geschoss
-                drop = sheet.floor(d.floor).base - (sheet.floor(k).base if k else 0.0)
-                for lev in catalog.levels(st.norm):
-                    g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens), d.height + drop - st.target_h)
-                    if g > c.near:
-                        far[lev.px_m] = min(g, c.reach)
-            elif not cov or cov.visible.is_empty:
+                collect(c, sheet.floor(d.floor).base - (sheet.floor(k).base if k else 0.0))
+            elif not cov or eyes(cov)[0][1].visible.is_empty and (head is not None or cov.visible.is_empty):
                 text = "Kein Ziel in dieser Höhe im Bild. Neigung, Montagehöhe oder IR-Reichweite prüfen."
             else:
-                for lev in reversed(catalog.levels(st.norm)):
-                    g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens), d.height - st.target_h)
-                    if g > cov.near:
-                        far[lev.px_m] = min(g, cov.reach)
-                text = f"Sichtbar ab {num(cov.near)} m bis {num(cov.reach)} m, {cov.visible.area:.0f} m²"
+                collect(cov, 0.0)
+                c = cov if head is None else cov.heads[head]
+                text = ("" if head is None else f"Sensor {head + 1}: ") + f"Sichtbar ab {num(c.near)} m bis {num(c.reach)} m, {c.visible.area:.0f} m²"
                 if st.night and d.ir_m is None:
                     text += "\nIR-Reichweite unbekannt, Nacht nicht begrenzt."
             if cov and cov.below:
                 text += "\nDarunter: " + ", ".join(f"{sheet.floor_name(k)} {c.visible.area:.0f} m²" for k, c in cov.below.items())
-            if cov and not cov.visible.is_empty and limits.tilt_stops(d, cov.tilt, cov.reach, st.target_h):
+            if cov and any(not c.visible.is_empty and limits.tilt_stops(v, c.tilt, c.reach, st.target_h) for v, c in eyes(cov)):
                 text += "\nFlacher lässt sich das Modell nicht neigen." + (" An der Wand reicht es weiter." if d.mounting == "decke" else "")
             bars.set_rows([(lev.name.split(" (")[0], lev.color, far.get(lev.px_m)) for lev in reversed(catalog.levels(st.norm))])
             info.setText(text)
@@ -488,8 +514,12 @@ class Inspector(QScrollArea):
         self._refresh.append(show_reach)
 
         self._section("Blickfeld")
+        if multi:
+            self._sensors(sel, head)
         f = self._form(sel)
-        f.number("Ausrichtung", "bearing", 0, 359.9, 5, 1, "°", tip="0° zeigt im Plan nach oben").setWrapping(True)
+        f.special = {"hfov": aims} | ({"bearing": aims} if head is not None else {})
+        turn = f.number("Ausrichtung", "bearing", 0, 359.9, 5, 1, "°", tip="0° zeigt im Plan nach oben" + (". Dreht das ganze Gerät" if multi and head is None else ""))
+        turn.setWrapping(True)
         lo, hi = (d.zoom[3], d.zoom[2]) if d.zoom else (1, 360)
         ang = f.number("Öffnungswinkel", "hfov", lo, hi, 1, 1, "°", after=from_angle, tip="Waagerechter Bildwinkel")
         f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
@@ -498,24 +528,25 @@ class Inspector(QScrollArea):
         self.box.addLayout(f)
 
         details.task(self, sel)
-        box = self._fold("Objektiv und Neigung", lambda: f"{num(d.focal)} mm, {num(tilt.value(), 0)}°")
+        box = self._fold("Objektiv und Neigung", lambda: f"{num(eye.focal)} mm, {num(tilt.value(), 0)}°")
         f = self._form(sel)
+        f.special = dict.fromkeys(("focal", "tilt", "tilt_auto"), aims)
         lo, hi = (d.zoom[0], d.zoom[1]) if d.zoom else (0.8, 300)
         foc = f.number("Brennweite", "focal", lo, hi, 0.1, 2, "mm", after=from_focal)
         lock = f.check("Winkel laut Datenblatt festhalten", "fov_locked", tip="Brennweite und Sensor ändern den Winkel dann nicht mehr")
         mount = f.choice("Montage an", "mounting", list(limits.MOUNTS.items()), after=limits.clamp, tip="Bestimmt bei Kuppeln, wie flach sich die Kamera neigen lässt")
-        auto = f.check("Neigung automatisch", "tilt_auto", after=limits.clamp, tip="Oberer Bildrand trifft das Ende der Reichweite")
-        tilt = f.number("Neigung", "tilt", -45, 90, 1, 1, "°", after=limits.clamp, tip="Nach unten, 90° blickt senkrecht nach unten")
+        auto = f.check("Neigung automatisch", "tilt_auto", after=fit_in, tip="Oberer Bildrand trifft das Ende der Reichweite")
+        tilt = f.number("Neigung", "tilt", -45, 90, 1, 1, "°", after=fit_in, tip="Nach unten, 90° blickt senkrecht nach unten")
 
         def show_tilt():
             cov = self.doc.coverages().get(d.id)
-            if d.tilt_auto and cov:
+            if eye.tilt_auto and cov:
                 tilt.blockSignals(True)
-                tilt.setValue(cov.tilt)
+                tilt.setValue(cov.heads[head or 0].tilt if cov.heads else cov.tilt)
                 tilt.blockSignals(False)
         self._refresh.append(show_tilt)
         pan = f.number("Schwenkbereich", "pan_range", 0, 360, 10, 0, "°", after=limits.clamp, tip="Bereich, den die Kamera im Betrieb abfährt. Nur für PTZ-Kameras, sonst 0")
-        fields |= dict(hfov=ang, focal=foc, fov_locked=lock, mounting=mount, tilt_auto=auto, tilt=tilt, pan_range=pan)
+        fields |= dict(bearing=turn, hfov=ang, focal=foc, fov_locked=lock, mounting=mount, tilt_auto=auto, tilt=tilt, pan_range=pan)
         box.addLayout(f)
 
         box = self._fold("Grenzen der Reichweite", lambda: ", ".join(
@@ -560,6 +591,43 @@ class Inspector(QScrollArea):
         details.lpr(self, sel)
         details.site(self, sel)
         details.accessories(self, sel)
+
+    def _sensors(self, sel, head):
+        """Auswahl des Sensors, den die Felder darunter betreffen, und der Stand aller Sensoren."""
+        d, n = sel[0], len(sel[0].heads)
+        pick = Combo()
+        for i, text in enumerate(["Alle gemeinsam", *(f"Sensor {k + 1}" for k in range(n))] if len(sel) == 1 else ["Alle gemeinsam"]):
+            pick.addItem(text, i - 1)
+        pick.setCurrentIndex(0 if head is None else head + 1)
+        pick.setEnabled(len(sel) == 1)
+        pick.setAccessibleName("Einstellen")
+        pick.setToolTip("Welchen Sensor Ausrichtung, Winkel, Brennweite und Neigung betreffen.\nIm Plan die Nummer am Gerät anklicken oder ziehen")
+        # Erst nach dem Klick umschalten, der Wechsel baut diese Seite neu auf
+        pick.activated.connect(lambda i: QTimer.singleShot(0, lambda: self.doc.pick_head(i - 1 if i else None)))
+        f = self._form(sel)
+        f.row("Einstellen", pick)
+        self.box.addLayout(f)
+        state = Slot(n)
+        self.box.addWidget(state)
+        back = button("Sensoren zurücksetzen", lambda: self._even_out(sel))
+        back.setToolTip("Alle Sensoren wie Sensor 1 einstellen und in ihre Grundrichtung drehen")
+        self.box.addWidget(back)
+
+        def show():
+            cov = self.doc.coverages().get(d.id) if self.doc.sheet else None
+            lines = []
+            for i, v in enumerate(heads.views(d)):
+                lean = cov.heads[i].tilt if cov and cov.heads and v.tilt_auto else None if v.tilt_auto else v.tilt
+                lines.append(f"{i + 1}: {num(v.bearing, 0)}°, Winkel {num(v.hfov, 0)}°, Neigung " + ("automatisch" if lean is None else f"{num(lean, 0)}°"))
+            state.setText("\n".join(lines))
+            back.setEnabled(any(heads.mixed(e) for e in sel))
+        self._refresh.append(show)
+
+    def _even_out(self, sel):
+        for e in sel:
+            heads.reset(e)
+        self.doc.touch()
+        self.doc.commit()
 
     def _conform(self, sel):
         for e in sel:

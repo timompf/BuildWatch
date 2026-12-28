@@ -3,7 +3,8 @@
 # Zoom: betrieb = optischer Zoom im laufenden Betrieb; fern = Motor, zum Einrichten aus der Ferne; hand = von Hand am Objektiv; fest = Festbrennweite; ? = Datenblatt widerspricht sich
 # Schwenken: ± Grad, endlos = ohne Anschlag. Drehen: um die Blickachse, digital = nur im Bild
 # Bezug der Neigung:
-#   unten     0 = waagerecht, 90 = senkrecht nach unten
+#   unten     0 = waagerecht, 90 = senkrecht nach unten. P373x-PLE: Axis nennt den Nullpunkt nicht. Die Installationsanleitung (S. 21) zeigt die Köpfe senkrecht nach unten, das geht nur so
+#   minus     0 = waagerecht, -90 = senkrecht nach unten, darüber hinaus blickt der Sensor zur Gegenseite. Anders gelesen sähe die P374x-PLVE in die Decke.
 #   lot       0 = senkrecht zur Montagefläche. An der Decke geht es bis senkrecht nach unten, zur Waagerechten hin nur bis zum größten Wert.
 #             Axis nennt den Nullpunkt nicht, er folgt aus den Zahlen: Q3556-LVE braucht für das Teleobjektiv 89° statt 80°.
 #   gehaeuse  bezogen auf das Gehäuse
@@ -123,11 +124,11 @@ P3818-PVE||90|fest|180|0..50|?|±5|-|30|H.265,H.264,MJPEG|ja|-|18|-|2200
 P4708-PLVE||55-23|fern|110|-75..75|lot|±170|-|30|H.265,H.264,MJPEG|ja|ja|18.8|0.5|975
 P4707-PLVE||69-27|fern|110|-75..75|lot|±170|-|30|H.265,H.264,MJPEG|ja|ja|17.5|0.5|975
 P4705-PLVE||55-22|fern|110|-75..75|lot|±170|-|60|H.265,H.264,MJPEG|ja|ja|17.5|0.5|975
-P3748-PLVE||54.5-23|fern|180|-150..-23|?|-95..5|-|15|H.265,H.264,MJPEG|ja|ja|23.6|1.4|3000
-P3747-PLVE||71.5-30|fern|180|-150..-23|?|-95..5|-|30|H.265,H.264,MJPEG|ja|ja|23.7|1.4|3000
-P3738-PLE||55-23|fern|90|25..95|?|-5..95|-|15|H.265,H.264,MJPEG|ja|ja|25.5|0.5|2000
-P3737-PLE||70-28|fern|90|25..95|?|-5..95|-|30|H.265,H.264,MJPEG|ja|ja|23.3|0.5|2000
-P3735-PLE||55-23|fern|90|25..95|?|-5..95|-|30|H.265,H.264,MJPEG|ja|ja|23.15|0.5|2000
+P3748-PLVE||54.5-23|fern|180|-150..-23|minus|-95..5|-|15|H.265,H.264,MJPEG|ja|ja|23.6|1.4|3000
+P3747-PLVE||71.5-30|fern|180|-150..-23|minus|-95..5|-|30|H.265,H.264,MJPEG|ja|ja|23.7|1.4|3000
+P3738-PLE||55-23|fern|90|25..95|unten|-5..95|-|15|H.265,H.264,MJPEG|ja|ja|25.5|0.5|2000
+P3737-PLE||70-28|fern|90|25..95|unten|-5..95|-|30|H.265,H.264,MJPEG|ja|ja|23.3|0.5|2000
+P3735-PLE||55-23|fern|90|25..95|unten|-5..95|-|30|H.265,H.264,MJPEG|ja|ja|23.15|0.5|2000
 M4328-P||182|fest|-|-|fest|digital ±180|-|30|H.265,H.264,MJPEG|ja|-|5.1|-|300
 M4327-P||182|fest|-|-|fest|digital ±180|-|60|H.265,H.264,MJPEG|ja|-|5.1|-|300
 M4308-PLE||183|fest|-|-|fest|digital ±180|-|30|H.265,H.264,MJPEG|ja|-|15.5|-|850

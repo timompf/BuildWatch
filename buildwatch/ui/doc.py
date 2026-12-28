@@ -14,7 +14,7 @@ from .render import Background
 
 # Nur diese Angaben bestimmen den Sichtbereich. Texte dürfen keine Neuberechnung auslösen
 GEOMETRY = ("type", "x", "y", "height", "bearing", "res_w", "res_h", "hfov", "lens", "tilt", "tilt_auto", "range_m",
-            "ir_m", "heads", "pan_range", "zoom", "vzoom", "focal", "mounting", "product", "floor")
+            "ir_m", "heads", "head_hfov", "head_tilt", "pan_range", "zoom", "vzoom", "focal", "mounting", "product", "floor")
 
 
 class Doc(QObject):
@@ -38,6 +38,7 @@ class Doc(QObject):
         self.index = 0
         self._floors: dict[str, str] = {}  # Plan-ID: gewähltes Geschoss
         self.selection: set[str] = set()
+        self.head: int | None = None  # Sensor der gewählten Kamera, den Eingaben betreffen, None = alle
         self._images: dict[str, bytes] = {i: d for d, i in project.images().values()}
         self._bg: dict = {}
         self._cov: dict = {}
@@ -285,6 +286,13 @@ class Doc(QObject):
                 self.floor_changed.emit()
         if ids != self.selection:
             self.selection = ids
+            self.head = None
+            self.selection_changed.emit()
+
+    def pick_head(self, i: int | None) -> None:
+        """Einen Sensor der gewählten Kamera zum Einstellen wählen, None = alle gemeinsam."""
+        if i != self.head:
+            self.head = i
             self.selection_changed.emit()
 
     def selected(self) -> list:
@@ -367,7 +375,7 @@ class Doc(QObject):
         old = self._cov.get(sheet.id, {})
         new = {}
         for d in sheet.devices:
-            key = (env, tuple(getattr(d, k) if k != "heads" and k != "zoom" else repr(getattr(d, k)) for k in GEOMETRY))
+            key = (env, tuple(repr(v) if isinstance(v := getattr(d, k), list) else v for k in GEOMETRY))
             hit = old.get(d.id)
             new[d.id] = hit if hit and hit[0] == key else (key, coverage.compute(sheet, d, st))
         self._cov[sheet.id] = new

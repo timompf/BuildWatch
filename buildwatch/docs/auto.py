@@ -1,7 +1,7 @@
 """Inhalte, die sich aus der Planung ergeben. Niemand trägt sie im Dokument noch einmal ein."""
 from __future__ import annotations
 
-from .. import calc, catalog, floors, hardware, limits, notes, products, racks, signs
+from .. import calc, catalog, floors, hardware, heads, limits, notes, products, racks, signs
 from ..calc import _num, days_text
 from ..model import Device
 from .engine import BOX, Card, Context, Heading, Images, Pairs, Plan, Table, Text
@@ -173,6 +173,16 @@ def _devices(book, ctx):
     return [Table([head[i] for i in keep], [[r[i] for i in keep] for r in rows], [widths[i] for i in keep])] if rows else []
 
 
+def _head_text(d, sheet, cov, i, v, short=False) -> str:
+    """Einstellung eines Sensors für den Monteur."""
+    tilt = cov.heads[i].tilt if cov and cov.heads and v.tilt_auto else v.tilt
+    if short:
+        return f"{i + 1}: {_num(v.bearing, 0)}°, Neigung {_num(tilt, 0)}°, Winkel {_num(v.hfov, 0)}°"
+    way = calc.compass(v, sheet)
+    return (f"{_num(v.bearing)}° im Plan" + (f", {calc.compass_text(way)}" if way is not None else "")
+            + f", Neigung {_num(tilt, 0)}°, Bildwinkel {_num(v.hfov)}°, Brennweite {_num(v.focal, 2)} mm")
+
+
 def _cards(book, ctx):
     out = []
     st = book.p.settings
@@ -191,8 +201,9 @@ def _cards(book, ctx):
             rows = [("Überwachter Bereich", "" if ctx.has("anforderungen") else d.area),
                     ("Zweck", "" if ctx.has("anforderungen") else d.purpose),
                     ("Montage", ", ".join(t for t in (s.floor_name(d.floor) if s.floors else "", floors.height_text(s, d), "" if ctx.has("begehung") else d.mount) if t)),
+                    *([(f"Sensor {i + 1}", _head_text(d, s, cov, i, v)) for i, v in enumerate(heads.views(d))] if heads.mixed(d) else [
                     ("Blickrichtung", f"{_num(d.bearing)}° im Plan" + (f", {calc.compass_text(way)}" if way is not None else "") + f", Neigung {_num(tilt, 0)}°"),
-                    ("Bildwinkel", f"{_num(d.hfov)}°" + (f", je {len(d.heads)} Sensoren" if len(d.heads) > 1 else "") + f", Brennweite {_num(d.focal, 2)} mm"),
+                    ("Bildwinkel", f"{_num(d.hfov)}°" + (f", je {len(d.heads)} Sensoren" if len(d.heads) > 1 else "") + f", Brennweite {_num(d.focal, 2)} mm")]),
                     ("Auflösung", f"{d.res_w} × {d.res_h}, {d.codec}")]
             if cov and not cov.visible.is_empty:
                 rows.append(("Sichtbereich", f"{_num(cov.near)} bis {_num(cov.reach)} m" + (", bei Nacht" if st.night else "")))
@@ -578,7 +589,8 @@ def _mounting(book, ctx):
             if catalog.is_camera(d):
                 cov = covs.get(d.id)
                 tilt = cov.tilt if cov and d.tilt_auto else d.tilt
-                rows.append([d.name, _title(d), f"{floors.height_text(s, d)}\n{d.mount}".strip(), f"{_num(d.bearing, 0)}°, Neigung {_num(tilt, 0)}°\nBildwinkel {_num(d.hfov, 0)}°",
+                rows.append([d.name, _title(d), f"{floors.height_text(s, d)}\n{d.mount}".strip(), "\n".join(_head_text(d, s, cov, i, v, True) for i, v in enumerate(heads.views(d))) if heads.mixed(d) else
+                             f"{_num(d.bearing, 0)}°, Neigung {_num(tilt, 0)}°\nBildwinkel {_num(d.hfov, 0)}°",
                              "\n".join(d.accessories), names.get(d.switch, "") + (f" / {d.port}" if d.port else ""), ""])
     return [Table(["Kamera", "Produkt", "Montage", "Ausrichtung", "Zubehör", "Anschluss", "Fertig"], rows, [9, 17, 18, 19, 19, 10, 8])] if rows else []
 

@@ -523,6 +523,7 @@ class Form(QFormLayout):
         super().__init__()
         self.on_change = on_change
         self.targets: list = []
+        self.special: dict[str, list] = {}  # Feld: eigene Ziele, etwa ein einzelner Sensor
         self._sync = []
         self.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
@@ -533,7 +534,7 @@ class Form(QFormLayout):
 
     def _set(self, attr, value, after):
         changed = False
-        for t in self.targets:
+        for t in self.special.get(attr, self.targets):
             if getattr(t, attr) != value:
                 setattr(t, attr, value)
                 changed = True
@@ -546,7 +547,7 @@ class Form(QFormLayout):
         def sync():
             if self.targets and not (w.hasFocus() and (isinstance(w, (QLineEdit, QPlainTextEdit)) or getattr(w, "typing", False))):
                 w.blockSignals(True)
-                read(getattr(self.targets[0], attr))
+                read(getattr(self.special.get(attr, self.targets)[0], attr))
                 w.blockSignals(False)
         self._sync.append(sync)
         if tip:

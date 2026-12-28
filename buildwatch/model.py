@@ -38,6 +38,8 @@ def _checked(name: str, v, kind: str):
         if not isinstance(v, dict):
             raise ValueError(f"{name}: {v!r}")
         return copy.deepcopy(v)
+    if kind == "list[float | None]":
+        return [None if x is None else _num(x) for x in v]
     if kind.startswith("list"):
         return [_num(x) for x in v]
     if kind.startswith("float"):
@@ -125,6 +127,8 @@ class Device(_Base):
     zoom: list | None = None  # laut Datenblatt: [Brennweite min, max, Winkel weit, tele]
     vzoom: list | None = None  # senkrechter Winkel laut Datenblatt: [weit, tele], None = aus dem Seitenverhältnis
     heads: list = field(default_factory=lambda: [0.0])  # Blickrichtungen je Kopf, bezogen auf bearing
+    head_hfov: list = field(default_factory=list)  # Öffnungswinkel je Kopf, leer = alle wie hfov. hfov ist dann der des ersten
+    head_tilt: list[float | None] = field(default_factory=list)  # Neigung je Kopf, None = automatisch, leer = alle wie tilt und tilt_auto
     pan_range: float = 0.0  # Schwenkbereich, 0 = feststehend
     fps: int = 15
     codec: str = "H.265"
@@ -189,6 +193,10 @@ class Device(_Base):
                 and (self.vzoom is None or len(self.vzoom) == 2 and all(0 < v <= 360 for v in self.vzoom)) and self.pan_range >= 0
                 and (self.range_m is None or 0 <= self.range_m < 1e5)):
             raise ValueError("Gerät mit unmöglichen Werten")
+        if len(self.head_hfov) != len(self.heads) or not all(0 < v <= 360 for v in self.head_hfov):
+            self.head_hfov = []
+        if len(self.head_tilt) != len(self.heads):
+            self.head_tilt = []
 
 
 @dataclass

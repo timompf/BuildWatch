@@ -10,7 +10,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from . import catalog, floors, limits, optics
+from . import catalog, floors, heads, limits, optics
 from .model import Device, Obstacle, Settings, Sheet, floors_of
 
 EMPTY = Polygon()
@@ -51,6 +51,7 @@ class Coverage:
     tilt: float = 0.0
     at: object = EMPTY  # Standort in Metern
     below: dict = field(default_factory=dict)  # Geschoss-ID: Sichtbereich auf einem tieferen Geschoss
+    heads: list = field(default_factory=list)  # bei mehreren Sensoren der Sichtbereich je Sensor
     _without: dict = field(default_factory=dict, repr=False, compare=False)
 
     @property
@@ -239,7 +240,7 @@ def compute(sheet: Sheet, d: Device, st: Settings) -> Coverage | None:
         masks = [z for z in sc.sheet.zones if z.kind == "private" and z.masked]
         for floor, drop, low in lower:
             # dieselbe Kamera in derselben Neigung, nur höher über dem Boden
-            down = replace(d, height=d.height + drop, tilt=cov.tilt, tilt_auto=False)
+            down = replace(d, height=d.height + drop, tilt=cov.tilt, tilt_auto=False, head_tilt=[c.tilt for c in cov.heads])
             # was auf dem eigenen Geschoss maskiert ist, deckt im Bild auch zu, was dahinter tiefer liegt
             level = drop + st.target_h
             low.sheet.obstacles += [floors.Raised(points=z.points, closed=True, solid=True, height=level, base=level) for z in masks]
@@ -255,7 +256,7 @@ def _device(sheet: Sheet, d: Device, st: Settings, clip, at=None) -> Coverage | 
     if not sheet.m_per_px:
         return None
     at = at or _origin(sheet, d, _blockers(sheet, st), sheet.m_per_px)  # alle Köpfe sitzen an derselben Stelle
-    parts = [_compute(sheet, replace(d, heads=[0.0], bearing=(d.bearing + a) % 360), st, at, clip) for a in d.heads]
+    parts = [_compute(sheet, v, st, at, clip) for v in heads.views(d)]
     # Überlappen sich Köpfe, zählt die bessere Stufe
     bands, better = [], EMPTY
     for i in reversed(range(len(parts[0].bands))):
@@ -263,8 +264,10 @@ def _device(sheet: Sheet, d: Device, st: Settings, clip, at=None) -> Coverage | 
         bands.insert(0, minus(level, better))
         better = merge([better, level])
     weak = minus(merge([p.weak for p in parts]), better)
+    seen = [p for p in parts if not p.visible.is_empty] or parts[:1]
     return Coverage(visible=merge([p.visible for p in parts]), bands=bands, weak=weak,
-                    near=parts[0].near, reach=parts[0].reach, tilt=parts[0].tilt, at=parts[0].at)
+                    near=min(p.near for p in seen), reach=max(p.reach for p in seen), tilt=parts[0].tilt,
+                    at=Point(*at), heads=parts)
 
 
 def _lit(sheet: Sheet, st: Settings):
