@@ -928,7 +928,10 @@ class Canvas(QWidget):
         return replace(self.opt, floor=None if self.opt.others else self.doc.floor)
 
     def _paint_legend(self, p, s):
-        """Maßstabsleiste und darüber die Farben der Qualitätsstufen, die nächste zuerst. Ausgeblendete behalten ihre Zeile."""
+        """Maßstabsleiste und darüber die Farben der Qualitätsstufen, die nächste zuerst. Ausgeblendete behalten ihre Zeile.
+
+        Unter dem Namen steht, was in der Zone zu erkennen ist, solange daneben genug vom Plan frei bleibt.
+        """
         cams = self.opt.legend and self.opt.coverage and any(
             d.show_area and catalog.get(d.type).coverage == "camera" for d in s.devices)
         rows = list(reversed(catalog.levels(self.doc.project.settings.norm))) if cams else []
@@ -936,7 +939,12 @@ class Canvas(QWidget):
         p.setFont(font(12))
         fm = p.fontMetrics()
         width = max([w] + [fm.horizontalAdvance(v.name.split(" (")[0]) + 18 for v in rows]) + 20
-        h = 34 + (len(rows) * 18 + 8 if rows else 0)
+        small = QFontMetricsF(font(11))
+        full = max([width] + [math.ceil(small.horizontalAdvance(v.hint)) + 38 for v in rows])
+        described = self.width() - full >= 312 and self.height() >= 2 * (42 + len(rows) * 32)
+        row = 32 if described else 18
+        width = full if described else width
+        h = 34 + (len(rows) * row + 8 if rows else 0)
         x, y = 12, self.height() - h - 12
         self._legend_right = x + width
         card = QColor(self.theme["panel"])
@@ -945,9 +953,9 @@ class Canvas(QWidget):
         p.setBrush(card)
         p.drawRoundedRect(QRectF(x, y, width, h), 6, 6)
         for i, lev in enumerate(rows):
-            top = y + 7 + i * 18
+            top = y + 7 + i * row
             off = lev.px_m in self.doc.project.settings.hidden_levels
-            self._legend.append((QRectF(x, top, width, 18), lev.px_m))
+            self._legend.append((QRectF(x, top, width, row), lev.px_m))
             p.setPen(QPen(QColor(lev.color), 1.4))
             p.setBrush(Qt.BrushStyle.NoBrush if off else QColor(lev.color))
             p.drawRoundedRect(QRectF(x + 10.5, top + 3.5, 10, 10), 2, 2)
@@ -956,6 +964,10 @@ class Canvas(QWidget):
             f.setStrikeOut(off)
             p.setFont(f)
             p.drawText(QRectF(x + 28, top, width, 18), Qt.AlignmentFlag.AlignVCenter, lev.name.split(" (")[0])
+            if described:
+                p.setFont(font(11))
+                p.setPen(QColor(self.theme["muted"]))
+                p.drawText(QRectF(x + 28, top + 14, width, 16), Qt.AlignmentFlag.AlignVCenter, lev.hint)
         p.setFont(font(12))
         render.draw_scale_bar(p, x + 10, y + h - 8, 130, s.m_per_px * self.u, fg=self.theme["text"], bg=self.theme["panel"])
 
@@ -963,14 +975,18 @@ class Canvas(QWidget):
         """Stufe der Legendenzeile unter `pos`. Während des Zeichnens gehört der Klick dem Plan."""
         return None if self.points else next((px for r, px in self._legend if r.contains(QPointF(pos))), None)
 
+    def legend_tip(self, px: float | None) -> str:
+        """Hinweis zu einer Zeile der Legende: was die Zone zeigt und was ein Klick bewirkt."""
+        lev = next((v for v in catalog.levels(self.doc.project.settings.norm) if v.px_m == px), None)
+        return f"{render.level_text(lev)}\n{lev.more}\n\nKlick: Zone aus- oder einblenden\nRechtsklick: alles ab dieser Zone" if lev else ""
+
     def event(self, e):
         if e.type() == e.Type.ShortcutOverride and e.key() in (
                 Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space, Qt.Key.Key_Backspace):
             e.accept()
             return True
         if e.type() == e.Type.ToolTip:
-            on = self.legend_level(e.pos()) is not None
-            QToolTip.showText(e.globalPos(), "Klick: Zone aus- oder einblenden\nRechtsklick: alles ab dieser Zone" if on else "", self)
+            QToolTip.showText(e.globalPos(), self.legend_tip(self.legend_level(e.pos())), self)
             return True
         return super().event(e)
 

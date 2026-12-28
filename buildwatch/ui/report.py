@@ -347,8 +347,9 @@ class Page:
                 c.setAlpha(110)
                 p.setBrush(c)
                 p.drawRect(QRectF(lx, ly + 1, 12, 9))
-                self.text(QRectF(lx + 18, ly - 0.5, side - 18, 12), f"{lev.name}, ab {num(lev.px_m, 0 if lev.px_m % 1 == 0 else 1)} px/m", 8.2)
-                ly += 13
+                self.text(QRectF(lx + 18, ly - 0.5, side - 18, 12), render.level_text(lev), 8.2)
+                self.text(QRectF(lx + 18, ly + 10, side - 18, 10), lev.hint, 7.2, MUTED)
+                ly += 21.5
             if gone := catalog.hidden(st):
                 text = "Nicht gezeichnet: " + ", ".join(v.name.split(" (")[0] for v in reversed(gone)) + "."
                 h = 11 * (1 + len(text) // 62)
@@ -389,10 +390,11 @@ class Page:
             ly += 8
         if part.zones and opt.zones and space(50):
             section("Zonen")
-            for z, r in part.zone_pairs(zones):
-                if floor is not None and r.floor != floor or r.floor not in floors_of(z):
-                    continue
-                if not space(40):
+            pairs = [(z, r) for z, r in part.zone_pairs(zones) if (floor is None or r.floor == floor) and r.floor in floors_of(z)]
+            for i, (z, r) in enumerate(pairs):
+                if not space(40 if i == len(pairs) - 1 else 52):
+                    n = len(pairs) - i
+                    self.text(QRectF(lx, ly, side, 12), f"und {n} weitere Zone{'n' if n > 1 else ''} ohne Platz auf diesem Blatt", 7.5, MUTED)
                     break
                 self.text(QRectF(lx, ly, side, 11), f"{z.name}, {sheet.floor_name(r.floor)}" if floor is None and z.also else z.name, 8.2, weight=QFont.Weight.DemiBold)
                 used = self.text(QRectF(lx, ly + 10, side, 60), zone_text(self.doc, z, r, sheet), 7.4, MUTED if r.ok else QColor("#B3261E"))
