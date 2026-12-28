@@ -1,23 +1,25 @@
-"""Updates in der Oberfläche: Suche beim Start, Fenster mit Neuerungen, Laden und Installieren."""
+"""Updates in der Oberfläche: Suche beim Start, Fenster mit Neuerungen, Laden, Prüfen und Installieren."""
 from __future__ import annotations
 
 import hashlib
 import json
 import re
-import shlex
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, QSettings, QStandardPaths, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtCore import QObject, QSettings, QStandardPaths, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QTextDocument
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QMessageBox, QProgressBar, QTextBrowser, QVBoxLayout
 
 from .. import APP_NAME, __version__, updates
 from .widgets import Slot, button, fixed_scroll, label
 
+REACH = "GitHub ist nicht erreichbar. Später noch einmal versuchen."
+ODD = "GitHub hat unerwartet geantwortet. Später noch einmal versuchen."
 AUTO, LAST = "updates/automatisch", "updates/zuletzt"
 DAY = 24 * 3600
+SMALL = 1 << 20  # mehr liest das Programm bei Antworten und Listen nicht
 
 
 def folder() -> Path:
@@ -46,23 +48,56 @@ class Updater(QObject):
         r.setTransferTimeout(30_000)  # ohne Fortschritt, nicht insgesamt
         return self.net.get(r)
 
-    def check(self):
-        reply = self._get(updates.LATEST)
-        reply.finished.connect(lambda: self._checked(reply))
+    def _read(self, url: str, then):
+        """Lädt eine kleine Datei und gibt sie an `then`."""
+        reply = self._get(url)
 
-    def _checked(self, reply):
-        reply.deleteLater()
-        if reply.error() != QNetworkReply.NetworkError.NoError:
-            self.failed.emit("GitHub ist nicht erreichbar. Später noch einmal versuchen.")
-            return
+        def limit(got, _total):
+            if got > SMALL:
+                reply.abort()
+
+        def done():
+            reply.deleteLater()
+            if reply.error() != QNetworkReply.NetworkError.NoError:
+                self.failed.emit(REACH)
+            else:
+                then(bytes(reply.readAll()))
+        reply.downloadProgress.connect(limit)
+        reply.finished.connect(done)
+
+    def check(self):
+        self._read(updates.LATEST, self._checked)
+
+    def _checked(self, data: bytes):
         try:
-            r = updates.parse(json.loads(bytes(reply.readAll())), self.kind)
+            r = updates.parse(json.loads(data), self.kind)
             fresh = updates.newer(r.version, __version__)
         except ValueError:
-            self.failed.emit("GitHub hat unerwartet geantwortet. Später noch einmal versuchen.")
+            self.failed.emit(ODD)
             return
+        if not fresh:
+            self._known()
+            self.current.emit()
+        elif not r.signed:
+            self.failed.emit(f"{APP_NAME} {r.version} ist erschienen, aber noch nicht signiert. Es wird erst danach angeboten.")
+        elif not r.name:
+            self._known()
+            self.found.emit(r)
+        else:
+            self._read(updates.address(r, updates.SUMS), lambda sums: self._read(
+                updates.address(r, updates.SIGNATURE), lambda signature: self._verify(r, sums, signature)))
+
+    def _verify(self, release, sums: bytes, signature: bytes):
+        try:
+            r = updates.verified(release, sums, signature)
+        except ValueError as e:
+            self.failed.emit(f"{APP_NAME} {release.version} wird nicht installiert: {e}. Bitte auch nicht von Hand installieren, bevor das geklärt ist.")
+            return
+        self._known()
+        self.found.emit(r)
+
+    def _known(self):
         QSettings().setValue(LAST, int(time.time()))
-        self.found.emit(r) if fresh else self.current.emit()
 
     def download(self, release: updates.Release):
         try:
@@ -74,7 +109,7 @@ class Updater(QObject):
             self.failed.emit(f"Das Update lässt sich nicht speichern: {e.strerror or e}")
             return
         part, digest, got, why = Path(f.name), hashlib.sha256(), 0, ""
-        reply = self.reply = self._get(release.url)
+        reply = self.reply = self._get(updates.address(release, release.name))
 
         def read():
             nonlocal got, why
@@ -133,14 +168,36 @@ def auto_box() -> QCheckBox:
     return c
 
 
+class Notes(QTextBrowser):
+    """Neuerungen als Text aus dem Netz: lädt nichts nach und öffnet nur Seiten bei GitHub."""
+
+    def __init__(self, text: str):
+        super().__init__()
+        self.setAccessibleName("Neuerungen")
+        self.setOpenLinks(False)
+        self.anchorClicked.connect(self._open)
+        self.document().setDocumentMargin(12)
+        # Den Abschnitt zum Installieren braucht hier niemand, das macht der Knopf
+        text = re.sub(r"^## Installieren\s*$.*?(?=^## |\Z)", "", text, flags=re.M | re.S).strip()
+        f = QTextDocument.MarkdownFeature
+        self.document().setMarkdown(text or "Keine Angaben zu den Neuerungen.", f.MarkdownDialectGitHub | f.MarkdownNoHTML)
+        fixed_scroll(self)
+
+    def loadResource(self, kind, name):
+        return None  # sonst könnte ein Bildverweis auf Dateien oder Freigaben zugreifen
+
+    def _open(self, url: QUrl):
+        if url.scheme() == "https" and url.host() == "github.com" and not url.userInfo():
+            QDesktopServices.openUrl(url)
+
+
 class UpdateDialog(QDialog):
-    """Neuerungen, dann mit einem Klick laden, prüfen, installieren und neu starten."""
+    """Neuerungen, dann mit einem Klick laden und prüfen. Windows installiert danach, unter Linux übernimmt das Flatpak."""
 
     def __init__(self, window, updater: Updater, release: updates.Release):
         super().__init__(window)
         self.window_, self.updater, self.release = window, updater, release
         self.file: Path | None = None
-        self.process: QProcess | None = None
         self.after = None  # läuft, sobald das Programm zu ist
         self.setWindowTitle("Update")
         self.setMinimumSize(620, 520)
@@ -148,15 +205,9 @@ class UpdateDialog(QDialog):
         box.setContentsMargins(16, 16, 16, 16)
         box.setSpacing(8)
         box.addWidget(label(f"{APP_NAME} {release.version} ist da", "heading"))
-        size = f" Download {release.size / 1e6:.0f} MB." if release.url else ""
+        size = f" Download {release.size / 1e6:.0f} MB." if release.name else ""
         box.addWidget(label(f"Installiert ist {__version__}.{size}", "muted"))
-        self.notes = QTextBrowser()
-        self.notes.setAccessibleName("Neuerungen")
-        self.notes.setOpenExternalLinks(True)
-        self.notes.document().setDocumentMargin(12)
-        # Den Abschnitt zum Installieren braucht hier niemand, das macht der Knopf
-        self.notes.setMarkdown(re.sub(r"^## Installieren\s*$.*?(?=^## |\Z)", "", release.notes, flags=re.M | re.S).strip() or "Keine Angaben zu den Neuerungen.")
-        fixed_scroll(self.notes)
+        self.notes = Notes(release.notes)
         box.addWidget(self.notes, 1)
         self.bar = QProgressBar()
         self.bar.setAccessibleName("Fortschritt")
@@ -172,14 +223,14 @@ class UpdateDialog(QDialog):
         row = QHBoxLayout()
         self.page = button("Bei GitHub ansehen", lambda: QDesktopServices.openUrl(QUrl(release.page)))
         self.later = button("Später", self.reject)
-        self.go = button("Jetzt installieren", self.start, primary=True)
-        self.go.setEnabled(bool(release.url))
+        self.go = button("Jetzt installieren" if updater.kind == "windows" else "Laden und prüfen", self.start, primary=True)
+        self.go.setEnabled(bool(release.sha256))
         row.addWidget(self.page)
         row.addStretch(1)
         row.addWidget(self.later)
         row.addWidget(self.go)
         box.addLayout(row)
-        if not release.url:
+        if not release.sha256:
             self.state.setText("Für diese Installation liegt kein Paket bei. Alle Dateien stehen bei GitHub.")
         updater.progress.connect(self._progress)
         updater.loaded.connect(self._loaded)
@@ -188,9 +239,6 @@ class UpdateDialog(QDialog):
     def start(self):
         self.go.setEnabled(False)
         self.bar.setEnabled(True)
-        if self.file and self.file.exists():
-            self._install()
-            return
         self.state.setText("Wird geladen …")
         self.updater.download(self.release)
 
@@ -211,36 +259,34 @@ class UpdateDialog(QDialog):
 
     def _install(self):
         if self.updater.kind == "windows":
-            self.state.setText("Zum Installieren schließt sich BuildWatch und startet danach neu. Windows fragt nach der Erlaubnis.")
-            self._ask_restart("Schließen und installieren", lambda: updates.install_windows(self.file))
+            self.state.setText("Geprüft. Zum Installieren schließt sich BuildWatch und startet danach neu. Windows fragt nach der Erlaubnis.")
+            self._next("Schließen und installieren", self._close)
             return
-        self.state.setText("Wird installiert …")
-        self.bar.setRange(0, 0)
-        self.later.setEnabled(False)  # eine laufende Installation lässt sich nicht zurücknehmen
-        command = updates.host(updates.flatpak_command(self.file))
-        p = self.process = QProcess(self)
-        p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
-        p.finished.connect(lambda code, status: self._installed(code == 0 and status == QProcess.ExitStatus.NormalExit))
-        p.errorOccurred.connect(lambda e: e == QProcess.ProcessError.FailedToStart and self._installed(False))
-        p.start(command[0], command[1:])
+        self.state.setText("Geprüft. Den Befehl im Terminal ausführen oder das Paket mit der Softwareverwaltung öffnen, danach BuildWatch neu starten.")
+        self.page.clicked.disconnect()
+        self.page.clicked.connect(lambda *_: self._safe() and QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.file))))
+        self.page.setText("Paket öffnen")
+        self._next("Befehl kopieren", self._copy)
 
-    def _installed(self, ok: bool):
-        self.bar.setRange(0, 1000)
-        self.later.setEnabled(True)
-        if ok:
-            self.file.unlink(missing_ok=True)
-            self.file = None
-            self.bar.setValue(1000)
-            self.state.setText(f"{APP_NAME} {self.release.version} ist installiert und gilt ab dem nächsten Start.")
-            self._ask_restart("Jetzt neu starten", updates.restart_flatpak)
-            return
-        self.bar.setValue(0)
-        self.bar.setEnabled(False)
-        self.state.setText("Die Installation ist fehlgeschlagen. Das Paket ist geladen und geprüft, der kopierte Befehl installiert es im Terminal.")
-        why = bytes(self.process.readAll()).decode("utf-8", "replace").strip()
-        if why:
-            self.notes.setPlainText(why[-4000:])
-        self._next("Befehl kopieren", lambda: QGuiApplication.clipboard().setText(shlex.join(updates.flatpak_command(self.file))))
+    def _safe(self) -> bool:
+        """Kurz vor der Übergabe noch einmal, die Datei kann seit dem Laden verändert worden sein."""
+        if updates.intact(self.file, self.release):
+            return True
+        self._next("Noch einmal laden", self.start)
+        self._failed("Das Paket hat sich seit der Prüfung verändert und wird nicht installiert.")
+        return False
+
+    def _copy(self):
+        if self._safe():
+            QGuiApplication.clipboard().setText(updates.flatpak_command(self.file))
+            self.go.setText("Befehl kopiert")
+
+    def _close(self):
+        if self.window_.others_open():
+            self.state.setText("Bitte zuerst die anderen Fenster von BuildWatch schließen. Offene Programme lassen sich nicht ersetzen.")
+        elif self._safe():
+            self.after = lambda: updates.install_windows(self.file)
+            self.accept()
 
     def _next(self, text: str, slot):
         self.go.clicked.disconnect()
@@ -249,18 +295,7 @@ class UpdateDialog(QDialog):
         self.go.setEnabled(True)
         self.go.setFocus()
 
-    def _ask_restart(self, text: str, after):
-        def close():
-            if self.updater.kind == "windows" and self.window_.others_open():
-                self.state.setText("Bitte zuerst die anderen Fenster von BuildWatch schließen. Offene Programme lassen sich nicht ersetzen.")
-                return
-            self.after = after
-            self.accept()
-        self._next(text, close)
-
     def reject(self):
-        if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
-            return
         self.updater.stop()
         super().reject()
 

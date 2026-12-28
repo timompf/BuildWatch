@@ -11,7 +11,7 @@ flatpak run io.github.timompf.BuildWatch
 
 Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
-Neue Fassungen meldet BuildWatch selbst und installiert sie auf Klick, unter Linux und Windows. Abschalten: „Hilfe“, „Nach Updates suchen“.
+Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Windows installiert es sie auf Klick, unter Linux nennt es den Befehl. Abschalten: „Hilfe“, „Nach Updates suchen“.
 
 ### Windows
 
@@ -56,11 +56,13 @@ Neue Fassungen meldet BuildWatch selbst und installiert sie auf Klick, unter Lin
 - Tests: `pytest -n4 -q` (zusätzlich `pytest-qt`, `pytest-xdist`, `pytest-timeout`)
 - Paket: `PYTHON=python3.13 flatpak/build.sh`, danach installieren und `flatpak/pruefen.sh` laufen lassen. Das prüft in der echten Laufzeit, ob alle Bibliotheken und Module laden.
 - Windows: `PYTHON=python3.13 windows/build.sh` baut unter Linux `BuildWatch.msi`, mit denselben Paketversionen. `windows/pakete.py check` prüft dabei, ob jede verlangte DLL beiliegt. Das ersetzt keinen Start unter echtem Windows.
-- Veröffentlichen: Version in `buildwatch/__init__.py` und in der metainfo-Datei erhöhen, `docs/releases/<Version>.md` schreiben, bei GitHub Actions „Release“ mit „veroeffentlichen“ starten. Der Ablauf baut und prüft Flatpak und MSI aus demselben Stand.
-- Updates: `buildwatch/updates.py` liest die neueste Veröffentlichung bei GitHub, `ui/updatedialog.py` lädt und installiert.
-  - Die Pakete müssen `BuildWatch-<Version>.flatpak` und `BuildWatch-<Version>.msi` heißen, der Tag `v<Version>`. So legt der Ablauf „Release“ sie an. Andere Namen findet das Programm nicht.
-  - Geprüft wird die SHA-256-Summe, die GitHub zur Datei nennt. Das erkennt beschädigte Dateien, ersetzt aber keine Signatur.
-  - Das Flatpak installiert über `flatpak-spawn --host`. Dafür steht `org.freedesktop.Flatpak=talk` in `flatpak/metadata`. Das Programm darf damit Befehle außerhalb der Sandbox ausführen. Ohne die Freigabe zeigt es den Befehl zum Kopieren.
+- Veröffentlichen: Version in `buildwatch/__init__.py` und in der metainfo-Datei erhöhen, `docs/releases/<Version>.md` schreiben, bei GitHub Actions „Release“ mit „veroeffentlichen“ starten, danach signieren (siehe „Updates“). Der Ablauf baut und prüft Flatpak und MSI aus demselben Stand.
+- Updates: `buildwatch/updates.py` liest die neueste Veröffentlichung bei GitHub, `ui/updatedialog.py` lädt und prüft.
+  - Angeboten wird nur, was signiert ist. Nach jeder Veröffentlichung `./signieren.sh <Version>` ausführen, das legt `SHA256SUMS.sig` dazu.
+  - Der geheime Schlüssel liegt nur auf Timons Rechner, nie im Repo und nie als Secret bei GitHub. Den öffentlichen Teil enthält `KEYS`. Ohne Eintrag gibt es keine Updates.
+  - Die Pakete müssen `BuildWatch-<Version>.flatpak` und `BuildWatch-<Version>.msi` heißen, der Tag `v<Version>`. So legt der Ablauf „Release“ sie an.
+  - Unter Windows installiert das Programm selbst. Das Flatpak bleibt in der Sandbox und zeigt den Befehl. `org.freedesktop.Flatpak` nicht freigeben: Ein Fehler beim Lesen fremder PDF- oder DWG-Dateien dürfte sonst beliebige Befehle ausführen.
+- Abläufe bei GitHub nennen fremde Actions mit fester Prüfsumme statt Versionsnummer und haben nur Leserechte, bis auf das Veröffentlichen.
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
 - Rekorder und Switches: `buildwatch/data/axis-technik.txt`. Zubehör: `buildwatch/data/axis-zubehoer.txt`.
 - Brand und Einbruch: Bauarten in `catalog.py` (`_alarm`, mit BHE-Kürzel in `symbol`), Modelle von Hekatron, Esser, Telenot und Honeywell in `buildwatch/data/melder.txt`, gelesen von `buildwatch/alarm.py`. Quellen stehen im Kopf der Datei. Leere Felder heißen: nicht gefunden.

@@ -1,21 +1,31 @@
 """Updates aus den Veröffentlichungen bei GitHub: neueste Fassung lesen, Paket prüfen, Installation starten.
 
-Ohne Oberfläche, die steht in ui/updatedialog.py. Geladen wird nur vom eigenen Repo, übernommen nur mit passender Prüfsumme.
+Ohne Oberfläche, die steht in ui/updatedialog.py. GitHub gilt dabei als nicht vertrauenswürdig: Übernommen wird nur, was in der
+Liste der Prüfsummen steht und mit Timons Schlüssel signiert ist. Der geheime Teil liegt nicht bei GitHub (signieren.sh).
 """
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from . import APP_ID
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 REPO = "https://github.com/timompf/BuildWatch"
 LATEST = "https://api.github.com/repos/timompf/BuildWatch/releases/latest"
+# Öffentliche Schlüssel (Ed25519, Base64). Zum Wechseln den neuen dazusetzen und den alten erst eine Fassung später entfernen.
+# Ohne Eintrag installiert BuildWatch keine Updates.
+KEYS: tuple[str, ...] = ()
+SUMS, SIGNATURE = "SHA256SUMS", "SHA256SUMS.sig"
 MAX_BYTES = 1 << 30
 FLATPAK_INFO = Path("/.flatpak-info")
 SUFFIX = {"flatpak": ".flatpak", "windows": ".msi"}
@@ -27,9 +37,9 @@ class Release:
     notes: str
     page: str
     name: str = ""  # Paket für diesen Rechner, leer: keines dabei
-    url: str = ""
     size: int = 0
-    sha256: str = ""
+    signed: bool = False  # Liste der Prüfsummen und Signatur liegen bei
+    sha256: str = ""  # erst nach `verified`
 
 
 def kind() -> str:
@@ -53,21 +63,56 @@ def newer(version: str, than: str) -> bool:
 
 
 def parse(data: dict, how: str) -> Release:
-    """Antwort von GitHub. ValueError, wenn sie nicht die erwartete Form hat."""
+    """Antwort von GitHub. ValueError, wenn sie nicht die erwartete Form hat.
+
+    Ihr wird nur geglaubt, dass es etwas gibt. Was installiert werden darf, entscheidet allein `verified`.
+    """
     try:
         version = data["tag_name"].removeprefix("v")
         numbers(version)
-        r = Release(version, data.get("body") or "", f"{REPO}/releases/tag/v{version}")
         name = f"BuildWatch-{version}{SUFFIX.get(how, '?')}"
-        for a in data["assets"]:
-            if a["name"] != name:
-                continue
-            url, size, digest = f"{REPO}/releases/download/v{version}/{name}", a["size"], a.get("digest") or ""
-            if a["browser_download_url"].lower() == url.lower() and 0 < size <= MAX_BYTES and re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
-                return Release(version, r.notes, r.page, name, url, size, digest.removeprefix("sha256:"))
-        return r
+        files = {a["name"]: a["size"] for a in data["assets"]}
+        r = Release(version, data.get("body") or "", f"{REPO}/releases/tag/v{version}", signed=SUMS in files and SIGNATURE in files)
+        size = files.get(name, 0)
+        return replace(r, name=name, size=size) if 0 < size <= MAX_BYTES else r
     except (KeyError, TypeError, AttributeError) as e:
         raise ValueError("Unerwartete Antwort von GitHub") from e
+
+
+def address(release: Release, name: str) -> str:
+    """Immer selbst gebildet, nie aus der Antwort übernommen."""
+    return f"{REPO}/releases/download/v{release.version}/{name}"
+
+
+def verified(release: Release, sums: bytes, signature: bytes, keys=None) -> Release:
+    """Trägt die Prüfsumme des Pakets ein, wenn die Liste mit einem der hinterlegten Schlüssel signiert ist. Sonst ValueError.
+
+    Der Dateiname enthält die Version. Eine alte, echte Liste unter neuer Nummer fällt deshalb durch.
+    """
+    try:
+        raw = base64.b64decode(signature.strip(), validate=True)
+    except binascii.Error as e:
+        raise ValueError("Signatur unlesbar") from e
+    for key in KEYS if keys is None else keys:
+        try:
+            Ed25519PublicKey.from_public_bytes(base64.b64decode(key)).verify(raw, sums)
+            break
+        except InvalidSignature:
+            pass
+    else:
+        raise ValueError("Signatur ungültig")
+    found = re.findall(rf"^([0-9a-f]{{64}}) [ *]{re.escape(release.name)}$", sums.decode("utf-8", "replace"), re.M)
+    if len(found) != 1:
+        raise ValueError("Paket fehlt in der signierten Liste")
+    return replace(release, sha256=found[0])
+
+
+def intact(file: Path, release: Release) -> bool:
+    try:
+        with open(file, "rb") as f:
+            return bool(release.sha256) and hashlib.file_digest(f, "sha256").hexdigest() == release.sha256
+    except OSError:
+        return False
 
 
 def scope(info: str) -> str:
@@ -76,22 +121,13 @@ def scope(info: str) -> str:
     return "--system" if path and path[1].startswith("/var/lib/flatpak/") else "--user"
 
 
-def flatpak_command(file: Path) -> list[str]:
+def flatpak_command(file: Path) -> str:
+    """Zum Kopieren. Selbst ausführen kann BuildWatch ihn nicht, dafür müsste es die Sandbox verlassen dürfen."""
     try:
         info = FLATPAK_INFO.read_text("utf-8")
     except OSError:
         info = ""
-    return ["flatpak", "install", scope(info), "-y", "--noninteractive", str(file)]
-
-
-def host(command: list[str]) -> list[str]:
-    """Aufruf außerhalb der Sandbox, erlaubt durch „org.freedesktop.Flatpak“ in flatpak/metadata."""
-    return ["flatpak-spawn", "--host", *command]
-
-
-def restart_flatpak() -> None:
-    """Nach dem Schließen aufrufen: startet die neue Fassung, sobald diese beendet ist."""
-    subprocess.run(host(["sh", "-c", f"(sleep 1; exec flatpak run {APP_ID}) >/dev/null 2>&1 &"]), timeout=10, check=False)
+    return shlex.join(["flatpak", "install", scope(info), str(file)])
 
 
 def install_windows(file: Path) -> None:

@@ -1,5 +1,9 @@
+import base64
 import hashlib
 import json
+import os
+import shutil
+import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,20 +13,35 @@ import pytest
 
 pytest.importorskip("PySide6.QtNetwork")
 
-from PySide6.QtCore import QSettings, QStandardPaths  # noqa: E402
+from cryptography.hazmat.primitives import serialization  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
+from PySide6.QtCore import QSettings, QStandardPaths, QUrl  # noqa: E402
 
 from buildwatch import __version__, updates  # noqa: E402
 from buildwatch.ui import updatedialog  # noqa: E402
 from buildwatch.ui.updatedialog import AUTO, LAST, UpdateDialog, Updater, Updates  # noqa: E402
 
 PACKAGE = b"paket" * 100_000
+KEY, FOREIGN = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
 
 
-def answer(version="99.0.0", data=PACKAGE, **change):
-    name = f"BuildWatch-{version}.flatpak"
-    asset = {"name": name, "size": len(data), "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
-             "browser_download_url": f"{updates.REPO}/releases/download/v{version}/{name}", **change}
-    return {"tag_name": f"v{version}", "body": "Kurz.\r\n\r\n## Installieren\r\n\r\n- msi\r\n\r\n## Neu\r\n\r\n- Punkt", "assets": [{"name": "SHA256SUMS"}, asset]}
+def public(key) -> str:
+    return base64.b64encode(key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
+
+
+def answer(version="99.0.0", size=len(PACKAGE), without=()):
+    names = {f"BuildWatch-{version}.flatpak": size, f"BuildWatch-{version}.msi": size, "SHA256SUMS": 200, "SHA256SUMS.sig": 88}
+    return {"tag_name": f"v{version}", "body": "Kurz.\r\n\r\n## Installieren\r\n\r\n- msi\r\n\r\n## Neu\r\n\r\n- Punkt",
+            "assets": [{"name": n, "size": s} for n, s in names.items() if n not in without]}
+
+
+def sums(version="99.0.0", data=PACKAGE) -> bytes:
+    h = hashlib.sha256(data).hexdigest()
+    return f"{h}  BuildWatch-{version}.flatpak\n{h}  BuildWatch-{version}.msi\n".encode()
+
+
+def signature(text: bytes, key=KEY) -> bytes:
+    return base64.b64encode(key.sign(text))
 
 
 @pytest.fixture
@@ -46,13 +65,16 @@ def github(monkeypatch):
     s.block_on_close = False
     threading.Thread(target=s.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{s.server_port}"
+    monkeypatch.setattr(updates, "KEYS", (public(Ed25519PrivateKey.generate()), public(KEY)))
     monkeypatch.setattr(updates, "REPO", base + "/r")
     monkeypatch.setattr(updates, "LATEST", base + "/latest")
 
-    def put(data=PACKAGE, version="99.0.0", **change):
-        a = answer(version, data, **change)
-        files["/latest"] = json.dumps(a).encode()
-        files[f"/r/releases/download/v{version}/BuildWatch-{version}.flatpak"] = PACKAGE
+    def put(version="99.0.0", listed=None, key=KEY, **change):
+        text = sums(version) if listed is None else listed
+        files["/latest"] = json.dumps(answer(version, **change)).encode()
+        folder = f"/r/releases/download/v{version}/"
+        files.update({folder + "SHA256SUMS": text, folder + "SHA256SUMS.sig": signature(text, key), **{
+            folder + f"BuildWatch-{version}{e}": PACKAGE for e in (".flatpak", ".msi")}})
     put.files, put.asked = files, asked
     yield put
     s.shutdown()
@@ -87,15 +109,31 @@ def test_vergleich_zaehlt_als_zahl():
 
 def test_paket_passt_zum_rechner():
     r = updates.parse(answer(), "flatpak")
-    assert r.name == "BuildWatch-99.0.0.flatpak" and r.size == len(PACKAGE)
-    assert not updates.parse(answer(), "windows").url
-    assert not updates.parse(answer(), "").url
+    assert r.name == "BuildWatch-99.0.0.flatpak" and r.size == len(PACKAGE) and r.signed and not r.sha256
+    assert updates.parse(answer(), "windows").name == "BuildWatch-99.0.0.msi"
+    assert not updates.parse(answer(), "").name
+    assert not updates.parse(answer(size=2 << 30), "flatpak").name
+    assert not updates.parse(answer(without=["SHA256SUMS.sig"]), "flatpak").signed
 
 
-@pytest.mark.parametrize("change", [{"digest": None}, {"digest": "md5:1"}, {"size": 0}, {"size": 2 << 30},
-                                    {"browser_download_url": "https://example.com/BuildWatch-99.0.0.flatpak"}])
-def test_ohne_pruefsumme_oder_von_fremder_adresse_nie_laden(change):
-    assert not updates.parse(answer(**change), "flatpak").url
+def test_nur_mit_gueltiger_signatur():
+    r = updates.parse(answer(), "flatpak")
+    text = sums()
+    good = signature(text)
+    assert updates.verified(r, text, good, [public(KEY)]).sha256 == hashlib.sha256(PACKAGE).hexdigest()
+    for why, args in {"fremder Schlüssel": (text, signature(text, FOREIGN)), "geänderte Liste": (text + b" ", good), "keine": (text, b""),
+                      "kein Base64": (text, b"%%%"), "gekürzt": (text, good[:-4])}.items():
+        with pytest.raises(ValueError):
+            updates.verified(r, *args, [public(KEY)])
+            pytest.fail(why)
+    with pytest.raises(ValueError):  # ohne hinterlegten Schlüssel gilt nichts
+        updates.verified(r, text, good, [])
+
+
+def test_alte_echte_liste_gilt_nicht_unter_neuer_nummer():
+    old = sums("1.0.0")
+    with pytest.raises(ValueError):
+        updates.verified(updates.parse(answer(), "flatpak"), old, signature(old), [public(KEY)])
 
 
 @pytest.mark.parametrize("data", [{}, [], {"tag_name": None}, {"tag_name": "v1.0.0"}, {"tag_name": "neu", "assets": []}])
@@ -109,9 +147,30 @@ def test_flatpak_behaelt_den_ort_der_installation():
     assert updates.scope("[Instance]\napp-path=/home/a/.local/share/flatpak/app/x/files\n") == "--user"
 
 
-def test_paket_mit_rechten_zum_installieren():
+def test_flatpak_bleibt_in_der_sandbox():
     meta = (Path(__file__).parents[1] / "flatpak" / "metadata").read_text("utf-8")
-    assert "org.freedesktop.Flatpak=talk" in meta
+    assert "org.freedesktop.Flatpak" not in meta
+
+
+@pytest.mark.skipif(sys.platform == "win32" or not shutil.which("openssl"), reason="braucht openssl")
+def test_signieren_passt_zum_programm(tmp_path):
+    """Dieselben Aufrufe wie in signieren.sh, dort fragt openssl zusätzlich nach dem Kennwort."""
+    tool = Path(__file__).parents[1] / "signieren.sh"
+    key = tmp_path / "k" / "s.pem"
+    (tmp_path / "bin").mkdir()
+    real = shutil.which("openssl")
+    (tmp_path / "bin" / "openssl").write_text(f'#!/bin/bash\na=()\nfor x; do [ "$x" = -aes256 ] || a+=("$x"); done\nexec {real} "${{a[@]}}"\n')
+    (tmp_path / "bin" / "curl").write_text(f'#!/bin/bash\nwhile [ "$1" != -o ]; do shift; done\ncp "{tmp_path}/liste" "$2"\n')
+    (tmp_path / "bin" / "gh").write_text("#!/bin/bash\nexit 1\n")
+    for f in (tmp_path / "bin").iterdir():
+        f.chmod(0o755)
+    (tmp_path / "liste").write_bytes(sums())
+    env = dict(os.environ, BUILDWATCH_SCHLUESSEL=str(key), PATH=f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    out = subprocess.run([tool, "schluessel"], env=env, check=True, capture_output=True, text=True).stdout
+    assert key.stat().st_mode & 0o077 == 0
+    subprocess.run([tool, "99.0.0"], env=env, check=True, input="ja\n", text=True, cwd=tmp_path, stdout=subprocess.DEVNULL)
+    r = updates.verified(updates.parse(answer(), "flatpak"), sums(), (tmp_path / "SHA256SUMS.sig").read_bytes(), [out.split()[-1]])
+    assert r.sha256
 
 
 def test_suche_und_laden(qtbot, github, updater):
@@ -136,7 +195,19 @@ def test_aktuell_und_nicht_erreichbar(qtbot, github, updater):
     assert not QSettings().value(LAST, 0, int)  # beim nächsten Start noch einmal
 
 
-@pytest.mark.parametrize("change", [{"digest": "sha256:" + "0" * 64}, {"size": len(PACKAGE) - 1}, {"size": len(PACKAGE) + 1}])
+def test_unsigniert_oder_falsch_signiert_wird_nicht_angeboten(qtbot, github, updater):
+    found = []
+    updater.found.connect(found.append)
+    for change, text in (({"without": ["SHA256SUMS.sig"]}, "noch nicht signiert"), ({"key": FOREIGN}, "Signatur ungültig"),
+                         ({"listed": sums("1.0.0")}, "fehlt in der signierten Liste")):
+        github(**change)
+        with qtbot.waitSignal(updater.failed) as why:
+            updater.check()
+        assert text in why.args[0]
+    assert not found and not QSettings().value(LAST, 0, int)
+
+
+@pytest.mark.parametrize("change", [{"listed": sums(data=b"anderes")}, {"size": len(PACKAGE) - 1}, {"size": len(PACKAGE) + 1}])
 def test_falsche_datei_wird_verworfen(qtbot, github, updater, tmp_path, change):
     github(**change)
     with qtbot.waitSignal(updater.found) as s:
@@ -144,6 +215,24 @@ def test_falsche_datei_wird_verworfen(qtbot, github, updater, tmp_path, change):
     with qtbot.waitSignal(updater.failed) as why:
         updater.download(s.args[0])
     assert "verworfen" in why.args[0] and not list((tmp_path / "updates").iterdir())
+
+
+def test_riesige_antwort_wird_abgebrochen(qtbot, github, updater):
+    github.files["/latest"] = b" " * (updatedialog.SMALL * 8)
+    with qtbot.waitSignal(updater.failed):
+        updater.check()
+
+
+def test_neuerungen_laden_nichts_nach_und_oeffnen_nur_github(qtbot, monkeypatch):
+    opened = []
+    monkeypatch.setattr(updatedialog.QDesktopServices, "openUrl", lambda u: opened.append(u.toString()))
+    n = updatedialog.Notes('![x](file://server/freigabe/x.png) <img src="file:///etc/passwd"> Text')
+    qtbot.addWidget(n)
+    assert n.loadResource(2, QUrl("file:///etc/passwd")) is None and "Text" in n.toPlainText()
+    for u in ("https://github.com/timompf/BuildWatch", "http://github.com/", "https://github.com.example.org/", "file:///etc/passwd",
+              "https://github.com@example.org/", "https://a@github.com/"):
+        n._open(QUrl(u))
+    assert opened == ["https://github.com/timompf/BuildWatch"]
 
 
 def test_hinweis_ueber_dem_plan(qtbot, github, window):
@@ -174,32 +263,39 @@ def test_start_sucht_hoechstens_einmal_am_tag(window, monkeypatch):
 def dialog(window, github, qtbot):
     github()
     u = window.updates.updater
-    r = updates.parse(json.loads(github.files["/latest"]), "flatpak")
+    r = updates.verified(updates.parse(answer(), u.kind), sums(), signature(sums()))
     d = UpdateDialog(window, u, r)
     qtbot.addWidget(d)
     d.show()
     return d
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Flatpak gibt es nur unter Linux")
-@pytest.mark.parametrize("code", [0, 1])
-def test_installieren(qtbot, github, window, monkeypatch, code):
-    ran = []
-    monkeypatch.setattr(updates, "host", lambda c: ran.append(c) or ["sh", "-c", f"echo Grund; exit {code}"])
+def test_flatpak_laden_und_befehl_kopieren(qtbot, github, window, monkeypatch):
+    opened = []
+    monkeypatch.setattr(updatedialog.QDesktopServices, "openUrl", lambda u: opened.append(u.toLocalFile()))
     d = dialog(window, github, qtbot)
     assert "Punkt" in d.notes.toPlainText() and "msi" not in d.notes.toPlainText()
     d.go.click()
     assert not d.go.isEnabled()
     qtbot.waitUntil(lambda: d.go.isEnabled(), timeout=10_000)
-    assert ran[0][:3] == ["flatpak", "install", "--user"] and ran[0][-1].endswith("BuildWatch-99.0.0.flatpak")
-    if code:
-        assert d.go.text() == "Befehl kopieren" and "Grund" in d.notes.toPlainText() and d.file.exists()
-        d.go.click()
-        assert d.after is None
-    else:
-        assert d.go.text() == "Jetzt neu starten" and d.file is None
-        d.go.click()
-        assert d.after is updates.restart_flatpak
+    d.go.click()
+    text = updatedialog.QGuiApplication.clipboard().text()
+    assert text.startswith("flatpak install --user ") and "BuildWatch-99.0.0.flatpak" in text
+    d.page.click()
+    assert [Path(o) for o in opened] == [d.file]
+
+
+def test_nach_der_pruefung_veraendert(qtbot, github, window):
+    d = dialog(window, github, qtbot)
+    d.go.click()
+    qtbot.waitUntil(lambda: d.go.isEnabled(), timeout=10_000)
+    updatedialog.QGuiApplication.clipboard().clear()
+    d.file.write_bytes(b"anderes")
+    d.go.click()
+    assert "verändert" in d.state.text() and not updatedialog.QGuiApplication.clipboard().text()
+    d.go.click()  # lädt neu
+    qtbot.waitUntil(lambda: d.go.text() == "Befehl kopieren", timeout=10_000)
+    assert updates.intact(d.file, d.release)
 
 
 def test_windows_wartet_auf_andere_fenster(qtbot, github, window, monkeypatch):
@@ -210,10 +306,14 @@ def test_windows_wartet_auf_andere_fenster(qtbot, github, window, monkeypatch):
     d = dialog(window, github, qtbot)
     d.go.click()
     qtbot.waitUntil(lambda: d.go.isEnabled(), timeout=10_000)
-    assert not done  # erst nach dem Schließen
     d.go.click()
-    assert d.after is None and "anderen Fenster" in d.state.text()
+    assert d.after is None and "anderen Fenster" in d.state.text() and not done
     others[0] = False
+    d.file.write_bytes(b"anderes")
+    d.go.click()
+    assert d.after is None and "verändert" in d.state.text()
+    d.go.click()
+    qtbot.waitUntil(lambda: d.go.text() == "Schließen und installieren", timeout=10_000)
     d.go.click()
     d.after()
     assert done == [d.file]
