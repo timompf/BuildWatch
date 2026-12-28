@@ -27,6 +27,7 @@ from .inspector import Inspector, zone_text
 from .layertree import LayerTree
 from .printdialog import PrintDialog
 from .render import num
+from .updatedialog import Updates
 from .widgets import CheckMenu, Spin, button, commit_input, fixed_scroll, keep_space, label
 
 FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
@@ -126,6 +127,7 @@ class MainWindow(QMainWindow):
         self._suggestions: dict = {}  # Plan-ID: gefundene Maßstäbe, die noch niemand gesehen hat
         self._shown_sheet = None
         self._report_html = ""
+        self.updates = Updates(self)
         self.docs = None  # Fenster für Dokumente, entsteht beim ersten Öffnen
         self.data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -404,6 +406,7 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("Hilfe")
         self._act("Bedienung", self.help, "F1", menu=m)
         self._act("Zonen der Bildqualität", lambda: zonehelp.show(self, self.doc.project.settings.norm), menu=m)
+        self._act("Nach Updates suchen …", self.updates.ask, menu=m).setProperty("words", "Version Aktualisierung neu GitHub")
         self._act(f"Über {APP_NAME}", self.about, menu=m)
 
         bar = QToolBar("Projekt und Ansicht")
@@ -1171,6 +1174,16 @@ class MainWindow(QMainWindow):
             finally:
                 lock.close()
 
+    def others_open(self) -> bool:
+        """Läuft BuildWatch noch ein zweites Mal? Jedes Fenster hält die Sperre seiner Sicherung."""
+        for f in self.data_dir.glob("sicherung-*.lock"):
+            if f != self.autosave_path.with_suffix(".lock"):
+                lock = backup_lock(f)
+                if not lock:
+                    return True
+                lock.close()
+        return False
+
     def closeEvent(self, e):
         if not self._may_discard():
             e.ignore()
@@ -1329,4 +1342,5 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.
 <p><b>Hinweisschild</b><br>Ohne Auswahl zeigt die rechte Seite „Hinweisschild“: Nutzung und Bundesland wählen, dann steht dort, ob ein Schild vorgeschrieben ist. „Übernimmt: Betreiber“ übergibt die Aufgabe im Übergabeprotokoll. Das Gerät „Hinweisschild“ markiert die Standorte im Plan.
 <p><b>Notizen</b><br>An einer Kamera: Rechtsklick und „Notiz …“, oder rechts bei den Eigenschaften. Frei im Plan: Werkzeug „Notiz“ (O). Bei der Ausgabe wählst du, ob der Text im Plan steht oder dort nur eine Nummer und der Text im Anhang. „Text“ ist eine Beschriftung und steht immer im Plan.
+<p><b>Updates</b><br>Einmal am Tag fragt BuildWatch beim Start bei GitHub nach einer neuen Fassung und zeigt sie über dem Plan. „Jetzt installieren“ lädt, prüft und installiert sie. Selbst suchen und abschalten: „Hilfe“, „Nach Updates suchen“. Übertragen werden dabei keine Projektdaten.
 <p><b>Verdeckung</b><br>Wände, Hecken und Gebäude werfen Sichtschatten nach ihrer Höhe. Glas ist am Tag durchsichtig und sperrt nachts, weil es das IR-Licht spiegelt."""

@@ -54,6 +54,22 @@ else {
     if (-not $p.WaitForExit(15000)) { Shot "schliessen"; $p.Kill(); $bad += "Programm schließt nicht" }
 }
 
+Write-Host "== Update aus dem Programm"
+$new = "$env:TEMP\Prüfung & Köln.msi"
+Copy-Item $msi $new
+Py "update" @("windows\pruefen.py", "update", "`"$new`"") 60
+$end = (Get-Date).AddSeconds(240); $p = $null
+while (-not $p -and (Get-Date) -lt $end) { Start-Sleep 3; $p = Get-Process BuildWatch -ErrorAction SilentlyContinue | Where-Object MainWindowTitle }
+if (-not $p) { $bad += "Programm startet nach dem Update nicht" }
+else {
+    $null = $p.CloseMainWindow()
+    if (-not $p.WaitForExit(15000)) { $p.Kill(); $bad += "Programm schließt nach dem Update nicht" }
+}
+
+$found = @(Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object DisplayName -eq "BuildWatch" | ForEach-Object DisplayVersion)
+Write-Host "Installiert nach dem Update: $found"
+if ("$found" -eq "99.0.0") { $msi = $new } else { $bad += "Update nicht installiert, vorhanden: $found" }
+
 Msi "/x" "entfernen.log"
 if (Test-Path $dir) { $bad += "Reste nach dem Entfernen: $((Get-ChildItem $dir -Recurse -File).Count) Dateien" }
 if ($bad) { $bad | ForEach-Object { Write-Host "FEHLER: $_" }; exit 1 }

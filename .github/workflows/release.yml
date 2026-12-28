@@ -37,6 +37,22 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive ./BuildWatch.flatpak
           flatpak/pruefen.sh
+      - name: Update aus dem Paket heraus installieren
+        run: |
+          before=$(flatpak info --user --show-commit io.github.timompf.BuildWatch)
+          # Zweites Paket mit anderem Inhalt, sonst gäbe es nichts zu ersetzen
+          touch build/tree/files/neu
+          flatpak build-export --arch=x86_64 build/repo build/tree stable
+          flatpak build-bundle --arch=x86_64 build/repo "$HOME/Neu & Köln.flatpak" io.github.timompf.BuildWatch stable
+          dbus-run-session -- flatpak run --command=python3 io.github.timompf.BuildWatch -P -s -c "
+          import subprocess, sys
+          sys.path.insert(0, '/app/lib/buildwatch')
+          from pathlib import Path
+          from buildwatch import updates
+          assert updates.kind() == 'flatpak'
+          subprocess.run(updates.host(updates.flatpak_command(Path.home() / 'Neu & Köln.flatpak')), check=True)"
+          after=$(flatpak info --user --show-commit io.github.timompf.BuildWatch)
+          echo "$before -> $after"; [ "$before" != "$after" ]
       - uses: actions/upload-artifact@v4
         with: {name: BuildWatch-flatpak, path: BuildWatch.flatpak, compression-level: 0}
   release:

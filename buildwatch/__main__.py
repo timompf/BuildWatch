@@ -29,6 +29,7 @@ def main() -> int:
     args = [a for a in app.arguments()[1:] if not a.startswith("-")]
     w = MainWindow(args[0] if args else None)
     w.show()
+    w.updates.start()
     return app.exec()
 
 
