@@ -32,6 +32,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
    Was auf mehreren gilt, nur einmal zeichnen und in den Eigenschaften unter „Gilt auch für“ anhaken.
    Liegt etwas übereinander: noch einmal klicken wählt das nächste darunter. Im Reiter **Ebenen** lässt sich alles suchen, sperren und ausblenden.
    Zonen der Sichtbereiche ausblenden: in der Legende anklicken, Rechtsklick blendet alles ab dieser Zone aus.
+   Unter jeder Zone steht dort, was in ihr zu erkennen ist, ebenso in der PDF.
    Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
 5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
 6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
@@ -95,5 +96,5 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Filterauswahl und Sortierung: `buildwatch/ui/catalogview.py`. Drei Seiten (Modell, Bild und Reichweite, Ausstattung), gesetzte Filter stehen als Schilder über der Liste. Jedes Eingabefeld hat ein `FieldReset` („×“ im Feld), neue Felder bitte auch. Sortierungen stehen in `SORTS`. Die Kurzbeschreibung beginnt immer mit der Bauform (`facts`).
 - Vorschlag zur geplanten Kameraart: `products.SUGGEST`. Neue Kameraarten dort eintragen.
 - Produktlinien M, P, Q, V: `products.LINES`, nach dem „Product naming structure guide“ von Axis. Axis veröffentlicht keine aktuellen Preiskategorien, BuildWatch leitet deshalb keine ab.
-- Erklärungen der Zonen stehen bei den Stufen in `buildwatch/catalog.py`.
+- Erklärungen der Zonen stehen bei den Stufen in `buildwatch/catalog.py`: `hint` in der Legende von Plan und PDF, `more` im Hinweis und in der Hilfe.
 - Ausgeblendete Zonen der Sichtbereiche stehen in `Settings.hidden_levels` (px/m) und gelten für jede Zeichnung. Berechnung und Auswertung lesen das Feld nicht. Wer Sichtbereiche zeichnet, nimmt `Coverage.without`.

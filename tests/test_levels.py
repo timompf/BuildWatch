@@ -3,11 +3,12 @@ import copy
 
 import pytest
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QFontMetrics, QImage
 
 from buildwatch import catalog, coverage
 from buildwatch.model import Project, Sheet, Zone
 from buildwatch.ui import render, report
+from buildwatch.ui.theme import font
 from test_ui import win  # noqa: F401
 
 FERN = [20, 40, 80]
@@ -165,3 +166,63 @@ def test_pdf_with_hidden_levels(plan, tmp_path):
     text = pypdfium2.PdfDocument(tmp_path / "a.pdf")[0].get_textpage().get_text_range()
     assert "Nicht gezeichnet: Verfolgen, Umreißen, Überblicken" in " ".join(text.split())
     assert "Verfolgen, ab" not in text and "Wahrnehmen, ab" in text
+
+
+def test_legend_describes_the_zones(plan):
+    win, s, d = plan
+    c = win.canvas
+    c.setMinimumSize(680, 700)
+    c.resize(680, 700)
+    c.grab()
+    need = max(QFontMetrics(font(11)).horizontalAdvance(v.hint) for v in catalog.levels("iec"))
+    first = c._legend[0][0]
+    assert need + 28 < first.width() <= 680 - 312 and first.height() >= 30
+    rows = list(c._legend)
+    win.hide_levels(FERN)
+    c.grab()
+    assert c._legend == rows  # ausgeblendete Zonen behalten Zeile und Breite
+    c.setMinimumSize(0, 0)
+    c.resize(500, 700)
+    c.grab()
+    assert c._legend[0][0].width() < 200  # im schmalen Fenster nur die Namen, sonst bleibt kein Platz für den Plan
+
+
+def test_tooltip_explains_the_zone(plan):
+    c = plan[0].canvas
+    tip = c.legend_tip(80)
+    v = next(v for v in catalog.levels("iec") if v.px_m == 80)
+    assert tip.startswith("Verfolgen, ab 80 px/m") and v.more in tip and "Rechtsklick" in tip
+    assert c.legend_tip(None) == ""
+
+
+def flat(text):
+    """Ohne Leerzeichen, die PDF trennt eng gesetzte Buchstaben."""
+    return "".join(text.split())
+
+
+@pytest.mark.parametrize("norm", catalog.NORMS)
+@pytest.mark.parametrize("orient", ["quer", "hoch"])
+def test_pdf_describes_the_zones(plan, tmp_path, norm, orient):
+    import pypdfium2
+    win, s, d = plan
+    st, pr = win.doc.project.settings, win.doc.project.prints
+    st.norm, pr.paper, pr.orient = norm, "A4", orient
+    gone = catalog.levels(norm)[0]
+    win.hide_levels([gone.px_m])
+    report.write_pdf(win.doc, str(tmp_path / "a.pdf"), win.canvas.opt)
+    text = "".join(pypdfium2.PdfDocument(tmp_path / "a.pdf")[0].get_textpage().get_text_range().split())
+    assert all(flat(v.hint) in text for v in catalog.levels(norm)[1:])
+    assert flat(gone.hint) not in text
+    assert "Bewertetin" in text and "1×" in text and "Hof" in text
+
+
+def test_pdf_counts_zones_without_room(plan, tmp_path):
+    import pypdfium2
+    win, s, d = plan
+    win.doc.project.prints.paper = "A4"
+    s.zones += [Zone(name=f"Fläche {i}", points=[(150, 400), (900, 400), (900, 600)]) for i in range(20)]
+    win.doc.touch()
+    report.write_pdf(win.doc, str(tmp_path / "a.pdf"), win.canvas.opt)
+    text = "".join(pypdfium2.PdfDocument(tmp_path / "a.pdf")[0].get_textpage().get_text_range().split())
+    shown = text.count("überhauptsichtbar")
+    assert 0 < shown < 21 and f"und{21 - shown}weitereZonen" in text

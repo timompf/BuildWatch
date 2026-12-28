@@ -120,6 +120,10 @@ def num(v: float, digits: int = 1) -> str:
     return f"{v:.{digits}f}".replace(".", ",")
 
 
+def level_text(lev: catalog.Level) -> str:
+    return f"{lev.name}, ab {num(lev.px_m, 0 if lev.px_m % 1 == 0 else 1)} px/m"
+
+
 def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, bg: Background | None = None,
                 opt: Options | None = None, selection=frozenset(), zones=None, clip: QRectF | None = None, marks: tuple[str, dict] = (notes.AUS, {})) -> None:
     """`marks`: Art der Notizen und ihre Nummern."""
