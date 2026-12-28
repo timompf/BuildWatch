@@ -145,7 +145,7 @@ def test_slot_keeps_height_and_full_text(qtbot):
 
 def test_catalog_filters_keep_layout(win):  # noqa: F811
     v = win.devices.catalog
-    win.devices.tabs.setCurrentWidget(v)
+    win.devices.show_catalog("Axis")
     before = places(win)
     for b in [*v.lines.values(), *v.forms.values(), *v.chips.values()]:
         if b.isEnabled():

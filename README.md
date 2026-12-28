@@ -27,8 +27,9 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 
 1. Bild, PDF, DXF oder DWG öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
 2. Erkannten Maßstab prüfen und übernehmen, sonst eine bekannte Strecke anlegen.
-3. Kamera aus der Palette setzen oder ein Axis-Modell wählen, am Griff drehen.
+3. Gerät aus „Allgemein“ setzen oder unter **Kataloge** ein Modell von Axis, Hekatron, Esser, Telenot oder Honeywell wählen, am Griff drehen.
    Mehrere Sensoren: Nummer am Gerät anklicken oder ziehen, dann gelten Ausrichtung, Zoom und Neigung nur für diesen Sensor.
+   Die Leiste links lässt sich an ihrem rechten Rand breiter und schmaler ziehen.
 4. Wände, Hecken, Bäume, Gegenstände und Zonen einzeichnen. Kabel ziehen (K): Geräte nacheinander anklicken.
    Switch, Rekorder oder USV auf einen Netzwerkschrank ziehen baut sie ein, im Plan bleibt nur der Schrank.
    Innenraum, Etage, Balkon oder Dach: **+ Geschoss** über dem Plan. Jedes Geschoss hat eigene Geräte, Wände und Zonen.
@@ -67,7 +68,7 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Abläufe bei GitHub nennen fremde Actions mit fester Prüfsumme statt Versionsnummer und haben nur Leserechte, bis auf das Veröffentlichen.
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
 - Rekorder und Switches: `buildwatch/data/axis-technik.txt`. Zubehör: `buildwatch/data/axis-zubehoer.txt`.
-- Brand und Einbruch: Bauarten in `catalog.py` (`_alarm`, mit BHE-Kürzel in `symbol`), Modelle von Hekatron, Esser, Telenot und Honeywell in `buildwatch/data/melder.txt`, gelesen von `buildwatch/alarm.py`. Quellen stehen im Kopf der Datei. Leere Felder heißen: nicht gefunden.
+- Brand und Einbruch: Bauarten in `catalog.py` (`_alarm`, mit BHE-Kürzel in `symbol`), Modelle von Hekatron, Esser, Telenot und Honeywell in `buildwatch/data/melder.txt`, gelesen von `buildwatch/alarm.py`. Ein weiterer Hersteller braucht Zeilen dort und einen Eintrag in `alarm.MAKERS`, dann hat er seinen Katalog. Filtermerkmale stehen als Muster in `alarm.MARKS`. Quellen stehen im Kopf der Datei. Leere Felder heißen: nicht gefunden.
 - DWG liest das eigenständige Programm `dwg2dxf` aus LibreDWG 0.13.3 (GPL-3.0-or-later). `flatpak/libredwg.sh` lädt den Quelltext und baut es.
 - Technik je Modell (Schwenken, Neigen, Zoom, senkrechter Winkel, Bildrate, Ton, Leistung): `buildwatch/data/axis-datenblatt.txt`, aus den Axis-Datenblättern, Stand 27.12.2026. Der Kopf der Datei erklärt die Kürzel. Jedes neue Modell braucht dort eine Zeile, sonst schlägt der Test fehl.
 - Sperren und Grenzen je Modell: `buildwatch/limits.py`. Fehlt eine Angabe oder ist ihr Nullpunkt unklar, sperrt BuildWatch nichts. Vorhandene Projekte behalten ihre Werte, bis jemand „An Datenblatt anpassen“ wählt.
@@ -111,7 +112,9 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Menüs mit Haken sind ein `CheckMenu`: Sie bleiben beim An- und Abwählen offen.
 - Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.
 - Schlagwörter der Katalogsuche: `products.keywords`. Filter nach Winkel und Zonen: `products.aim`. Gemerkt werden Filter je Ort in den Einstellungen unter `katalog/`.
-- Filterauswahl und Sortierung: `buildwatch/ui/catalogview.py`. Drei Seiten (Modell, Bild und Reichweite, Ausstattung), gesetzte Filter stehen als Schilder über der Liste. Jedes Eingabefeld hat ein `FieldReset` („×“ im Feld), neue Felder bitte auch. Sortierungen stehen in `SORTS`. Die Kurzbeschreibung beginnt immer mit der Bauform (`facts`).
+- Herstellerkataloge: `ui/filterlist.py` ist der gemeinsame Aufbau, `ui/catalogview.py` der Katalog von Axis, `ui/makerview.py` die übrigen und die Wahl des Herstellers, `ui/makersheet.py` deren Datenblatt. Modelle stehen nur in den Katalogen, unter „Allgemein“ nur Bauarten.
+- Breite der linken Leiste: `DevicePanel.set_width`, gezogen am `widgets.Grip`, gemerkt unter `ansicht/katalogbreite`. Der Plan behält `DevicePanel.PLAN`.
+- Filterauswahl und Sortierung bei Axis: `buildwatch/ui/catalogview.py`. Drei Seiten (Modell, Bild und Reichweite, Ausstattung), gesetzte Filter stehen als Schilder über der Liste. Jedes Eingabefeld hat ein `FieldReset` („×“ im Feld), neue Felder bitte auch. Sortierungen stehen in `SORTS`. Die Kurzbeschreibung beginnt immer mit der Bauform (`facts`).
 - Vorschlag zur geplanten Kameraart: `products.SUGGEST`. Neue Kameraarten dort eintragen.
 - Produktlinien M, P, Q, V: `products.LINES`, nach dem „Product naming structure guide“ von Axis. Axis veröffentlicht keine aktuellen Preiskategorien, BuildWatch leitet deshalb keine ab.
 - Erklärungen der Zonen stehen bei den Stufen in `buildwatch/catalog.py`.

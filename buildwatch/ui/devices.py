@@ -1,18 +1,20 @@
-"""Linke Seite: allgemeine Geräte und Axis-Katalog mit gemeinsamer Suche. Dazu der Dialog zum Modellwechsel."""
+"""Linke Seite: allgemeine Geräte und Herstellerkataloge mit gemeinsamer Suche. Dazu die Dialoge zur Modellwahl."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QSettings, QSize, Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLineEdit, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from .. import alarm, catalog
-from . import icons
-from .catalogview import ROLE, CatalogView, facts, start_drag  # noqa: F401
-from .widgets import Slot, Tabs, button, fixed_scroll, keep_space, label
+from . import icons, theme
+from .catalogview import CatalogView, facts  # noqa: F401
+from .filterlist import ROLE, start_drag
+from .makerview import AXIS, side_catalogs, type_catalogs
+from .widgets import Grip, Slot, Tabs, button, fixed_scroll, keep_space, label
 
 
 class Palette(QTreeWidget):
-    """Eigene Vorlagen und allgemeine Geräte aller Gewerke. Unter Brand und Einbruch stehen je Bauart die Modelle der Hersteller."""
+    """Eigene Vorlagen und allgemeine Geräte aller Gewerke. Die Modelle der Hersteller stehen in den Katalogen."""
     chosen = Signal(str, dict)
 
     def __init__(self):
@@ -36,31 +38,23 @@ class Palette(QTreeWidget):
             nonlocal count
             hits = []
             for name, key, tpl in entries:
-                own = all(w in f"{name} {title}".lower() for w in words)
-                found = [] if tpl else [m for m in alarm.models(key) if own or alarm.fits(m, words)]
-                if own or found:
-                    hits.append((name, key, tpl, found, own))
-                    count += own + (len(found) if words else 0)
+                if all(w in f"{name} {title}".lower() for w in words):
+                    hits.append((name, key, tpl))
             if not hits:
                 return
+            count += len(hits)
             g = QTreeWidgetItem([title])
             g.setFlags(Qt.ItemFlag.ItemIsEnabled)
             f = g.font(0)
             f.setWeight(QFont.Weight.DemiBold)
             g.setFont(0, f)
             self.addTopLevelItem(g)
-            for name, key, tpl, found, own in hits:
+            for name, key, tpl in hits:
                 it = QTreeWidgetItem([name])
                 it.setIcon(0, icons.device_icon(key))
                 it.setData(0, ROLE, (key, tpl))
-                it.setToolTip(0, name + (f"\n{len(found)} Modelle zum Aufklappen" if len(found) > 1 else "\n1 Modell zum Aufklappen" if found else ""))
+                it.setToolTip(0, name)
                 g.addChild(it)
-                for m in found:
-                    sub = QTreeWidgetItem([f"{m.model}, {m.maker}"])  # das Modell vorn, sonst schneidet die schmale Spalte es ab
-                    sub.setData(0, ROLE, (key, m.template))
-                    sub.setToolTip(0, "\n".join(t for t in (m.name, m.text, m.facts) if t))
-                    it.addChild(sub)
-                it.setExpanded(bool(words) and not own)
             g.setExpanded(open_ or bool(words))
         group("Eigene Vorlagen", [(t["name"], t["type"], t["werte"]) for t in templates], True)
         for key, title in catalog.GROUPS.items():
@@ -83,40 +77,85 @@ class Palette(QTreeWidget):
 
 class DevicePanel(QWidget):
     chosen = Signal(str, dict)
+    KEY = "ansicht/katalogbreite"
+    PLAN = 320  # so viel Breite behält der Plan mindestens
 
     def __init__(self, templates: list[dict]):
         super().__init__()
         self.setObjectName("side")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.templates = templates
-        self.search = QLineEdit(placeholderText="Suchen, z. B. Dome 4K außen", clearButtonEnabled=True)
-        self.search.setAccessibleName("Geräte und Katalog durchsuchen")
+        self.search = QLineEdit(placeholderText="Suchen, z. B. Dome 4K, BUS-1", clearButtonEnabled=True)
+        self.search.setAccessibleName("Geräte und Kataloge durchsuchen")
         self.palette = Palette()
-        self.catalog = CatalogView()
+        self.catalogs = side_catalogs()
+        self.catalog = self.catalogs.views[AXIS]
         self.tabs = QTabWidget()
-        self.tabs.setTabBar(Tabs(" (000)"))  # die Trefferzahl darf die Reiter nicht verschieben
+        self.tabs.setTabBar(Tabs(" (00)", " (000)"))  # die Trefferzahl darf die Reiter nicht verschieben
         self.tabs.setDocumentMode(True)
         self.tabs.tabBar().setDrawBase(False)
+        self.tabs.tabBar().setAccessibleName("Geräte und Kataloge")
         fixed_scroll(self.palette)
         self.tabs.addTab(self.palette, "Allgemein")
-        self.tabs.addTab(self.catalog, "Axis-Katalog")
+        self.tabs.addTab(self.catalogs, "Kataloge")
         box = QVBoxLayout(self)
-        box.setContentsMargins(12, 12, 8, 4)
+        box.setContentsMargins(12, 12, Grip.WIDTH, 4)
         box.setSpacing(4)
         box.addWidget(self.search)
         box.addWidget(self.tabs, 1)
         self.search.textChanged.connect(self.find)
-        self.catalog.reset.connect(self.search.clear)
+        self.catalogs.reset.connect(self.search.clear)
         self.palette.chosen.connect(self.chosen)
-        self.catalog.picked.connect(lambda p: self.chosen.emit(p.type_key, self.catalog.template(p)))
+        self.catalogs.picked.connect(lambda p: self.chosen.emit(p.type_key, self.catalogs.view.template(p)))
         self.palette.fill(templates)
+        try:
+            self.wanted = int(QSettings().value(self.KEY, theme.LEFT_W))
+        except (ValueError, TypeError):
+            self.wanted = theme.LEFT_W
+        self.grip = Grip(self, "Breite der Geräteleiste", theme.LEFT_W)
+        self.grip.asked.connect(self.set_width)
+        self.grip.done.connect(lambda: QSettings().setValue(self.KEY, self.wanted))
+
+    # --- Breite ---
+    def widest(self) -> int:
+        """Größte Breite, bei der rechts davon noch Platz für Plan und Eigenschaften bleibt."""
+        return max(self.window().width() - theme.RIGHT_W - self.PLAN, theme.LEFT_W) if self.window() is not self else 10000
+
+    def set_width(self, width: int):
+        self.wanted = min(max(width, theme.LEFT_MIN), self.widest())
+        self.fit_width()
+
+    def fit_width(self):
+        """Gewünschte Breite, in kleinen Fenstern so viel davon, wie geht. Der Wunsch bleibt für größere Fenster erhalten."""
+        self.setFixedWidth(max(min(self.wanted, self.widest()), theme.LEFT_MIN))
+        self.grip.setAccessibleDescription(f"{self.width()} Pixel. {Grip.HOW}")
+
+    def follow(self, window: QWidget):
+        """Mit der Größe des Fensters `window` mitgehen."""
+        window.installEventFilter(self)
+        self.fit_width()
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Type.Resize and o is self.window():
+            self.fit_width()
+        return False
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.grip.setGeometry(self.width() - Grip.WIDTH, 0, Grip.WIDTH, self.height())
+        self.grip.raise_()
+
+    # --- Suche ---
+    def show_catalog(self, maker: str):
+        self.tabs.setCurrentWidget(self.catalogs)
+        self.catalogs.show_maker(maker)
 
     def find(self, text: str = "") -> None:
         a = self.palette.fill(self.templates, text)
-        b = self.catalog.set_text(text)
+        b = self.catalogs.set_text(text)
         found = bool(text.strip())
         self.tabs.setTabText(0, f"Allgemein ({a})" if found else "Allgemein")
-        self.tabs.setTabText(1, f"Axis-Katalog ({b})" if found else "Axis-Katalog")
+        self.tabs.setTabText(1, f"Kataloge ({b})" if found else "Kataloge")
         if found and bool(a) != bool(b):  # zeigen, wo es Treffer gibt
             self.tabs.setCurrentIndex(0 if a else 1)
 
@@ -215,3 +254,50 @@ class ProductDialog(QDialog):
 
     def angle(self) -> float | None:
         return self.view.aim(self.view.product()) if self.view.product() else None
+
+
+class MakerDialog(QDialog):
+    """Modell für ein Gerät der Brand- oder Einbruchmeldetechnik, nur aus derselben Bauart."""
+
+    def __init__(self, parent, type_key: str, current: str = ""):
+        super().__init__(parent)
+        self.setWindowTitle(f"Modell wählen: {catalog.get(type_key).label}")
+        self.resize(1040, 760)
+        self.search = QLineEdit(placeholderText="Modell, Artikelnummer, VdS-Nummer oder Schlagwort", clearButtonEnabled=True)
+        self.search.setAccessibleName("Kataloge durchsuchen")
+        self.catalogs = type_catalogs(type_key)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.ok = bb.button(QDialogButtonBox.StandardButton.Ok)
+        self.ok.setText("Modell übernehmen")
+        self.ok.setProperty("primary", True)
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        for v in self.catalogs.views.values():
+            v.list.itemDoubleClicked.connect(lambda _: self.accept())
+            v.list.currentItemChanged.connect(lambda *_: self._sync())
+        self.catalogs.stack.currentChanged.connect(lambda _: self._sync())
+        self.catalogs.reset.connect(self.search.clear)
+        self.search.textChanged.connect(self._find)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(16, 16, 16, 16)
+        box.setSpacing(8)
+        box.addWidget(self.search)
+        box.addWidget(self.catalogs, 1)
+        box.addWidget(label("Lieferbarkeit und Anerkennung vor der Bestellung beim Hersteller prüfen.", "muted", True))
+        box.addWidget(bb)
+        if m := alarm.find(current):
+            if m.maker in self.catalogs.views and m.type_key == type_key:
+                self.catalogs.show_maker(m.maker)
+                self.catalogs.view.select(current)
+        self._sync()
+
+    def _find(self, text: str):
+        if self.catalogs.set_text(text) and not self.product():
+            self.catalogs.view.select()
+
+    def _sync(self):
+        self.ok.setEnabled(self.product() is not None)
+
+    def product(self):
+        return self.catalogs.view.product()

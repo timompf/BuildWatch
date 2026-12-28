@@ -1,11 +1,8 @@
 """Bauarten und Modelle der Brand- und Einbruchmeldetechnik."""
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QToolButton
 
 from buildwatch import alarm, calc, catalog, store
 from buildwatch.model import Project, Sheet
-from test_ui import click, win, with_plan  # noqa: F401
 
 ALARM = [t for t in catalog.TYPES.values() if t.group in ("fire", "intrusion")]
 
@@ -50,30 +47,6 @@ def test_bom_names_article_once():
         p.sheets[0].devices.append(d)
     names = {x.name for x in calc.bom(p)}
     assert names == {"Esser IQ8Quad-ST O, Art.-Nr. 802371-ST", "Rauchmelder, optisch", "Honeywell Rolltorkontakt 031065"}
-
-
-def test_search_and_place_model(win, qtbot):  # noqa: F811
-    with_plan(win)
-    find = lambda t: win.devices.palette.findItems(t, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive)
-    for text in ("comstar pro c15 bus", "100033812", "G114109"):
-        win.devices.search.setText(text)
-        assert win.devices.tabs.currentWidget() is win.devices.palette and len(find("comstar pro C15 BUS, Telenot")) == 1, text
-    win.devices.palette._pick(find("comstar pro C15 BUS, Telenot")[0])
-    click(qtbot, win, 400, 400)
-    d = win.doc.sheet.devices[0]
-    assert (d.type, d.product, d.range_m, d.hfov, d.name) == ("pir", "Telenot comstar pro C15 BUS", 15, 90, "BM01")
-    win.devices.search.setText("")
-    assert find("Rauchmelder, optisch")[0].childCount() == len(alarm.models("smoke"))
-
-
-def test_choose_model_in_inspector(win):  # noqa: F811
-    with_plan(win)
-    d = win.canvas.place_device("callpoint", 100, 100)
-    b = next(b for b in win.inspector.findChildren(QToolButton) if b.text() == "Modell wählen")
-    maker = next(a.menu() for a in b.menu().actions() if a.text() == "Hekatron")
-    next(a for a in maker.actions() if a.text() == "MCP 535X-1").trigger()
-    assert d.product == "Hekatron MCP 535X-1"
-    assert any("G 210095" in getattr(w, "text", str)() for w in win.inspector.findChildren(type(win.pos_label)))
 
 
 @pytest.mark.parametrize("t", ALARM, ids=lambda t: t.key)

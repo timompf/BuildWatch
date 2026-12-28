@@ -20,7 +20,8 @@ DARK = dict(bg="#18222B", panel="#202D38", field="#18222B", line="#34454F", edge
 MARK = "#E0218A"  # Auswahl und Griffe: kommt in Plänen, Luftbildern und Stufenfarben nicht vor
 ROW = 32  # Höhe jeder Zeile mit Eingabe oder Knopf
 LABEL_W = 120  # Spalte der Beschriftungen, die Felder beginnen überall an derselben Kante
-LEFT_W, RIGHT_W = 272, 372  # Seitenspalten
+LEFT_W, RIGHT_W = 272, 372  # Seitenspalten, die linke lässt sich ziehen
+LEFT_MIN = 240
 
 GROUP_COLORS = {"video": "#1D4F91", "net": "#4E5D68", "intrusion": "#7A3FA0", "fire": "#B3261E", "access": "#1F7A4D"}
 OBSTACLE_COLORS = {"wall": "#22313D", "glass": "#2C9BC4", "hedge": "#3F7D3A", "building": "#5B4A3F", "area": "#0C7C6C",
@@ -155,6 +156,9 @@ QPushButton[chip="true"] { padding: 2px 6px; min-height: 18px; font-size: 9.5pt;
 QPushButton[chip="true"]:checked { background: %(soft)s; color: %(accent)s; border-color: %(accent)s; }
 QPushButton[chip="true"]:disabled { color: %(disabled)s; border-color: %(line)s; }
 QPushButton[chip="true"][active="true"] { background: %(soft)s; color: %(accent)s; border-color: %(accent)s; }
+QPushButton[maker="true"] { padding: 2px 4px; min-height: 0; border-color: %(edge)s; } QPushButton[maker="true"][leer="true"] { color: %(muted)s; border-color: %(line)s; }
+QPushButton[maker="true"]:checked { background: %(soft)s; color: %(accent)s; border-color: %(accent)s; }
+QPushButton[maker="true"]:focus { border: 2px solid %(accent)s; padding: 1px 3px; }
 QPushButton[option="true"] { padding: 0; min-height: 0; border: none; }
 QPushButton[filter="true"] { padding: 4px 8px; }
 QPushButton[filter="true"][active="true"] { background: %(soft)s; color: %(accent)s; border-color: %(accent)s; }
