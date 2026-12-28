@@ -31,6 +31,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
    Innenraum, Etage, Balkon oder Dach: **+ Geschoss** über dem Plan. Jedes Geschoss hat eigene Geräte, Wände und Zonen.
    Was auf mehreren gilt, nur einmal zeichnen und in den Eigenschaften unter „Gilt auch für“ anhaken.
    Liegt etwas übereinander: noch einmal klicken wählt das nächste darunter. Im Reiter **Ebenen** lässt sich alles suchen, sperren und ausblenden.
+   Gezeichnetes anpassen: anklicken, Quadrate ziehen, mit dem Plus auf einer Seite neue Punkte setzen, Entf löscht den gewählten Punkt.
    Zonen der Sichtbereiche ausblenden: in der Legende anklicken, Rechtsklick blendet alles ab dieser Zone aus.
    Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
 5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
@@ -76,6 +77,8 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Strangschema: `buildwatch/strang.py` macht aus den Kabeln ein Bild im Datenmodell des Prüfbuchs, `buildwatch/blockbild.py` zeichnet es, `ui/strangdialog.py` ist das Fenster. Die Zeichnung ist Zeichen für Zeichen die des Prüfbuchs. `tests/data/blockschaltbild.json` hält dafür Prüfsummen, die dessen eigener Code erzeugt hat; Änderungen an der Zeichnung gehören deshalb in beide Programme. Neue Kabelarten in `catalog.CABLES` und `strang.CABLES` eintragen, neue Gerätearten bei den Rollen in `strang.py`.
 
 - Zeichen für Brand und Einbruch: `buildwatch/data/symbole.json`, aus dem Prüfbuch und nach dem Prospekt „BHE-Zeichensymbole“ nachgezeichnet (`quelle`).
+
+- Punkte gezeichneter Formen: `buildwatch/shapes.py` rechnet (Einfügen, Löschen, Seiten, Aussparungen), `Doc.point` hält den gewählten Punkt, `Canvas._point_handles` zeichnet die Griffe. Neue Elementarten mit `points` sind damit bearbeitbar, geschlossene in `shapes.closed` eintragen.
 
 - Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
 

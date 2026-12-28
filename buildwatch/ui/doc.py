@@ -7,7 +7,7 @@ import json
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
-from .. import coverage, layers, racks
+from .. import calc, coverage, layers, racks, shapes
 from ..model import Floor, Project, Sheet, floors_of
 from .render import Background
 
@@ -22,6 +22,7 @@ class Doc(QObject):
     replaced = Signal()  # anderes Projekt, anderer Plan oder Rückgängig
     selection_changed = Signal()
     floor_changed = Signal()
+    point_changed = Signal()  # anderer Punkt der gewählten Form
     told = Signal(str)  # Hinweis für die Statuszeile
 
     def __init__(self):
@@ -30,6 +31,9 @@ class Doc(QObject):
         self._idle.timeout.connect(self.commit)
         self._later = QTimer(self, singleShot=True, interval=120)
         self._later.timeout.connect(self._analyse)
+        self.point: shapes.Spot | None = None
+        for changed in (self.selection_changed, self.replaced):  # vor allen anderen, sie sehen dann schon den neuen Stand
+            changed.connect(lambda: self.set_point(None))
         self.reset(Project())
 
     # --- Projekt ---
@@ -289,6 +293,71 @@ class Doc(QObject):
 
     def selected(self) -> list:
         return [e for e in self.sheet.elements() if e.id in self.selection] if self.sheet else []
+
+    # --- Punkte einer Form ---
+    @property
+    def shape(self):
+        """Das einzeln Gewählte, wenn sich seine Punkte ändern lassen."""
+        sel = self.selected()
+        return sel[0] if len(sel) == 1 and shapes.editable(sel[0]) and not layers.is_locked(self.sheet, sel[0]) else None
+
+    def set_point(self, spot: shapes.Spot | None) -> None:
+        if spot != self.point:
+            self.point = spot
+            self.point_changed.emit()
+
+    def step_point(self, step: int = 1) -> None:
+        """Wählt den nächsten Punkt der Form, zu Beginn den ersten."""
+        e = self._shape_or_tell()
+        if e and (all_ := shapes.spots(e)):
+            self.set_point(all_[(all_.index(self.point) + step) % len(all_)] if self.point in all_ else all_[0 if step > 0 else -1])
+
+    def insert_point(self, spot: shapes.Spot | None = None, at=None) -> None:
+        """Neuer Punkt an der Stelle `spot`, sonst mitten in der Seite nach dem gewählten Punkt."""
+        if e := self._shape_or_tell():
+            new = shapes.insert(e, spot, at) if spot else shapes.split(e, self.point)
+            self.touch()
+            self.commit()
+            self.set_point(new)
+
+    def remove_point(self) -> None:
+        e = self._shape_or_tell()
+        if not e:
+            return
+        if not shapes.has(e, self.point):
+            self.told.emit("Zuerst einen Punkt der Form anklicken oder mit der Eingabetaste wählen.")
+            return
+        r, i = self.point
+        if not shapes.remove(e, self.point):
+            self.told.emit(f"Der Punkt bleibt: {'Ein Umriss' if shapes.closed(e, r) else 'Eine Linie'} braucht mindestens {shapes.least(e, r)} Punkte.")
+            return
+        self.set_point((r, max(i - 1, 0)))  # ohne gewählten Punkt löschte ein weiterer Druck auf Entf die ganze Form
+        self.point_changed.emit()
+        self.touch()
+        self.commit()
+        self.warn_crossed(e)
+
+    def end_moved(self, c, spot: shapes.Spot, near: float) -> None:
+        """Ein auf ein Gerät gezogenes Kabelende führt dorthin. Das andere Ende bleibt, wie es war."""
+        first = spot[1] == 0
+        if not first and spot[1] != len(c.points) - 1:
+            return
+        kept = c.end if first else c.start
+        calc.attach_cable(self.sheet, c, near)
+        if first:
+            c.end = kept
+        else:
+            c.start = kept
+
+    def warn_crossed(self, e) -> None:
+        if shapes.crossed(e):
+            self.told.emit("Der Umriss überschneidet sich selbst, seine Fläche wird dann falsch gerechnet. Einen Punkt verschieben oder löschen.")
+
+    def _shape_or_tell(self):
+        if not (e := self.shape):
+            self.told.emit("Gesperrt. Entsperren mit Strg+L." if self.sheet and any(layers.is_locked(self.sheet, s) for s in self.selected()) else
+                           "Zuerst eine einzelne Form wählen, etwa ein Gebäude, eine Wand, eine Zone oder ein Kabel.")
+        return e
 
     # --- Änderungen ---
     def touch(self) -> None:

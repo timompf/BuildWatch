@@ -1,10 +1,12 @@
 """Rechte Seite: Eigenschaften der Auswahl, des Plans und des Projekts."""
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, layers, limits, optics, products, racks, trees
+from .. import calc, catalog, coverage, floors, layers, limits, optics, products, racks, shapes, trees
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
@@ -142,6 +144,7 @@ class Inspector(Page):
     find_walls = Signal()
     pick_product = Signal()
     project_asked = Signal()
+    extend_line = Signal()
 
     def __init__(self, doc: Doc):
         super().__init__(doc)
@@ -149,6 +152,7 @@ class Inspector(Page):
         doc.selection_changed.connect(self.rebuild)
         doc.replaced.connect(self.rebuild)
         doc.floor_changed.connect(self.rebuild)
+        doc.point_changed.connect(self.refresh)
         doc.changed.connect(self.refresh)
         self.rebuild()
 
@@ -169,6 +173,8 @@ class Inspector(Page):
         else:
             {Device: self._device, Obstacle: self._obstacle, Zone: self._zone, Cable: self._cable,
              Note: self._note}[kinds.pop()](sel)
+            if len(sel) == 1 and shapes.editable(sel[0]):
+                self._points(sel[0])
         if sel:
             self._floor_choice(sel)
             camera = len(sel) == 1 and isinstance(sel[0], Device) and catalog.get(sel[0].type).coverage == "camera"
@@ -631,6 +637,42 @@ class Inspector(Page):
         w.blockSignals(False)
 
     # --- Übriges ---
+    def _points(self, e):
+        """Punkte der Form: Stand des gewählten Punkts und was sich damit tun lässt."""
+        self._section("Punkte")
+        info = Slot(3)
+        self.box.addWidget(info)
+        more, less = button("Punkt einfügen", self.doc.insert_point), button("Punkt löschen", self.doc.remove_point)
+        self.box.addLayout(cells(more, less))
+        line = None
+        if isinstance(e, Obstacle) and e.kind in ("wall", "glass", "hedge"):
+            line = button("Linie weiterzeichnen", self.extend_line.emit)
+            self.box.addWidget(line)
+
+        def show():
+            held, spot, mpp = self._held([e]), self.doc.point, self.doc.sheet.m_per_px
+            on = not held and shapes.has(e, spot)
+            all_ = shapes.spots(e)
+            if held:
+                info.setText("Gesperrt. Entsperren mit Strg+L.")
+            elif on:
+                at = shapes.ring(e, spot[0])[spot[1]]
+                long = [f"{num(math.dist(at, q) * mpp, 2)} m" for q in shapes.neighbours(e, spot)] if mpp else []
+                info.setText(f"Punkt {all_.index(spot) + 1} von {len(all_)} gewählt." + (f"\nAngrenzend: {' und '.join(long)}" if long else ""))
+            elif len(all_) > shapes.MANY:
+                info.setText(f"{len(all_)} Punkte. Zum Ändern heranzoomen, bis im Plan die Quadrate erscheinen.")
+            else:
+                info.setText(f"{len(all_)} Punkte. Im Plan am Quadrat ziehen verschiebt einen, das Plus setzt einen neuen.")
+            more.setEnabled(not held)
+            more.setToolTip("Mitten in der Seite nach dem gewählten Punkt, sonst in der längsten (Einfg)")
+            less.setEnabled(on and shapes.can_remove(e, spot))
+            less.setToolTip("" if less.isEnabled() else "Gesperrt" if held else
+                            f"Es müssen mindestens {shapes.least(e, spot[0])} Punkte bleiben" if on else "Zuerst im Plan einen Punkt anklicken")
+            if line:
+                line.setEnabled(not held and shapes.extendable(e))
+                line.setToolTip("" if line.isEnabled() else "Gesperrt" if held else "Nur bei offenen Linien")
+        self._refresh.append(show)
+
     def _obstacle(self, sel):
         self.box.addWidget(label(catalog.OBSTACLES.get(sel[0].kind, "Hindernis") if len(sel) == 1 else f"{len(sel)} Hindernisse", "heading"))
         f = self._form(sel)
