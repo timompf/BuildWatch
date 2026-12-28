@@ -15,9 +15,9 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar,
                                QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, notes, products, racks, scale, store
+from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, naming, notes, products, racks, scale, store
 from ..docs.engine import Book
-from ..model import Note, Obstacle, Project, floors_of, new_id
+from ..model import Device, Note, Obstacle, Project, floors_of, new_id
 from . import datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
 from .canvas import PAN, Canvas
 from .devices import DevicePanel, ProductDialog
@@ -26,6 +26,7 @@ from .floorbar import FloorBar
 from .finder import FunctionFinder
 from .inspector import Inspector, ProjectPage, zone_text
 from .layertree import LayerTree
+from .numberdialog import NumberDialog
 from .printdialog import PrintDialog
 from .render import num
 from .widgets import CheckMenu, Combo, Spin, button, commit_input, fixed_scroll, keep_space, label
@@ -177,6 +178,12 @@ class MainWindow(QMainWindow):
         self.statusBar().setSizeGripEnabled(False)
         self.pos_label, self.scale_label = QLabel(), QLabel()
         self.statusBar().addWidget(self.pos_label, 1)
+        self.doubles_btn = button("", lambda: self.renumber(True))
+        self.doubles_btn.setProperty("alert", True)
+        self.doubles_btn.setFixedWidth(196)
+        self.doubles_btn.setToolTip("Kennzeichen, die im Projekt mehrfach vorkommen. Ein Klick zeigt sie und schlägt neue vor.")
+        keep_space(self.doubles_btn)
+        self.statusBar().addPermanentWidget(self.doubles_btn)
         self.scale_label.setFixedWidth(168)
         self.scale_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.statusBar().addPermanentWidget(self.scale_label)
@@ -399,6 +406,8 @@ class MainWindow(QMainWindow):
         self._act("Löschen", self.delete, S.Delete, menu=m)
         self._act("Alles auswählen", self.select_all, S.SelectAll, menu=m)
         m.addSeparator()
+        self._act("Geräte neu nummerieren …", self.renumber, "Ctrl+Shift+N", menu=m).setProperty("words", "Kennzeichen Bezeichnung Nummer doppelt durchnummerieren Reihenfolge Kameras")
+        m.addSeparator()
         self._act("Sperren oder entsperren", lambda: self._mark_selection("locked"), "Ctrl+L", menu=m)
         self._act("Alles entsperren", lambda: self.doc.sheet and self.doc.unlock_all(), "Ctrl+Shift+L", menu=m)
         self._act("Ausblenden", lambda: self._mark_selection("hidden"), "Ctrl+H", menu=m)
@@ -562,6 +571,10 @@ class MainWindow(QMainWindow):
         self.scale_label.setText("" if not s else f"1 Pixel = {num(s.m_per_px * 100, 2)} cm" if s.m_per_px else "Kein Maßstab")
         if s and self.tabs.count() > self.doc.index and self.tabs.tabText(self.doc.index) != s.name:
             self.tabs.setTabText(self.doc.index, s.name)
+        n = len(naming.doubles(p))
+        if n:
+            self.doubles_btn.setText(f"{n} Kennzeichen doppelt")
+        self.doubles_btn.setVisible(n > 0)
         page = self.side.currentWidget()
         if page is self.tree:
             self.tree.sync()
@@ -782,6 +795,8 @@ class MainWindow(QMainWindow):
             if len(sel) == 1 and hasattr(sel[0], "bearing"):
                 m.addAction("Notiz …", lambda: self.edit_device_note(sel[0]))
             self._rack_actions(m, sel)
+            if any(isinstance(e, Device) for e in sel):
+                m.addAction("Neu nummerieren …", self.renumber)
             if len(sel) == 1 and hasattr(sel[0], "bearing") and catalog.get(sel[0].type).coverage == "camera":
                 m.addSeparator()
                 m.addAction("Axis-Modell wählen …", self.pick_product)
@@ -810,6 +825,18 @@ class MainWindow(QMainWindow):
     def delete(self):
         if self.doc.selection:
             self.inspector.delete()
+
+    def renumber(self, only_doubles: bool = False):
+        """Fenster zum Nummerieren. Die Änderung ist ein Rückgängig-Schritt."""
+        commit_input()
+        dlg = NumberDialog(self, self.doc, only_doubles)
+        if dlg.exec() and (changed := [c for c in dlg.changes if c.differs]):
+            self.doc.commit()  # vorherige Eingaben bleiben ein eigener Schritt
+            for c in changed:
+                c.device.name = c.new
+            self.doc.touch()
+            self.doc.commit()
+            self.doc.told.emit(f"{len(changed)} Kennzeichen geändert. Rückgängig mit Strg+Z.")
 
     def select_all(self):
         """Alles Sichtbare auf dem gewählten Geschoss, ohne Gesperrtes."""
@@ -1428,6 +1455,7 @@ HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tip
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Eine andere Maustaste wählst du unter „Bearbeiten“, „Einstellungen“. Strg+0 zeigt den ganzen Plan.
 <p><b>Kabel (K)</b><br>Geräte nacheinander anklicken, jedes wird mit dem vorigen verbunden. Ein Ring endet mit einem Klick auf die Zentrale, an der er begonnen hat. Klicks neben Geräte setzen Ecken, Doppelklick oder Eingabetaste beendet. Danach sind alle neuen Kabel ausgewählt, rechts lässt sich ihre Art auf einmal ändern. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu. Alle Kabel liegen auf der Ebene „Kabel“.
 <p><b>Strangschema (Strg+Umschalt+B)</b><br>Entsteht aus den Kabeln: Ein Weg von der Zentrale über mehrere Melder und zurück ist ein Ring, ohne Rückweg ein Stich. Abzweige stehen am Teilnehmer, alles andere auf dem Blatt „Allgemein“. Geräte ohne Kabel fehlen im Schema und stehen als Hinweis im Fenster. Ausgabe als PDF oder als Datei für das Prüfbuch.
+<p><b>Kennzeichen (Strg+Umschalt+N)</b><br>„Bearbeiten“, „Geräte neu nummerieren“ vergibt fortlaufende Kennzeichen, für das Projekt, einen Plan, ein Geschoss oder die Auswahl. Die Vorschau zeigt alt und neu. Eigene Namen wie „Einfahrt“ bleiben, solange der Haken fehlt. Doppelte Kennzeichen stehen im Plan rot, unter dem Feld „Kennzeichen“ und unten in der Statuszeile. Ein Klick dort behebt nur die doppelten.
 <p><b>Netzwerkschrank</b><br>Switch, Rekorder, USV, Patchfeld, Monitor und Einbruchmelderzentrale lassen sich einbauen: im Plan auf den Schrank ziehen, oder am Schrank rechts „Einbauen“ und „Aus dem Plan …“. Im Plan steht dann nur der Schrank. Ein Klick auf ein Gerät in seiner Liste öffnet dessen Eigenschaften, unter „Schrank“ kommt es wieder einzeln in den Plan. Ein Kabel zum Schrank führt zum Switch darin.
 <p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.

@@ -34,6 +34,7 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
    Zonen der Sichtbereiche ausblenden: in der Legende anklicken, Rechtsklick blendet alles ab dieser Zone aus.
    Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
 5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
+   **Geräte neu nummerieren** (Strg+Umschalt+N) vergibt fortlaufende Kennzeichen. Doppelte stehen im Plan rot und in der Statuszeile.
 6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
 7. **PDF ausgeben** (Strg+P): je Geschoss und Planart (Gesamt, Kameras, Zonen, Kabel, Montage, Alarm) ein Blatt, mit Vorschau.
    Papier A4 bis A0, Hoch- oder Querformat, fester Maßstab notfalls auf mehrere Blätter verteilt, dazu Blattverzeichnis und Listen.
@@ -76,6 +77,8 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Strangschema: `buildwatch/strang.py` macht aus den Kabeln ein Bild im Datenmodell des Prüfbuchs, `buildwatch/blockbild.py` zeichnet es, `ui/strangdialog.py` ist das Fenster. Die Zeichnung ist Zeichen für Zeichen die des Prüfbuchs. `tests/data/blockschaltbild.json` hält dafür Prüfsummen, die dessen eigener Code erzeugt hat; Änderungen an der Zeichnung gehören deshalb in beide Programme. Neue Kabelarten in `catalog.CABLES` und `strang.CABLES` eintragen, neue Gerätearten bei den Rollen in `strang.py`.
 
 - Zeichen für Brand und Einbruch: `buildwatch/data/symbole.json`, aus dem Prüfbuch und nach dem Prospekt „BHE-Zeichensymbole“ nachgezeichnet (`quelle`).
+
+- Kennzeichen: `buildwatch/naming.py` findet doppelte und nummeriert neu, `ui/numberdialog.py` ist das Fenster mit Vorschau. Verweise zwischen Geräten laufen über IDs, ein neues Kennzeichen bricht sie nicht. Neue Gerätearten zählen je Kürzel (`DeviceType.prefix`) von selbst mit.
 
 - Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
 

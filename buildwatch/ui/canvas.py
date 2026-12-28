@@ -8,7 +8,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
-from .. import calc, catalog, coverage, floors, layers, notes, products, racks, trees
+from .. import calc, catalog, coverage, floors, layers, naming, notes, products, racks, trees
 from ..model import Cable, Note, Obstacle, Zone, floors_of
 from . import picking, render
 from .doc import Doc
@@ -725,7 +725,7 @@ class Canvas(QWidget):
         view = QRectF(QPointF(*self.to_img(QPointF(0, 0))), QPointF(*self.to_img(QPointF(self.width(), self.height()))))
         sel = self.doc.selected()
         # Bei einer gewählten Kamera stehen dort die Entfernungen
-        opt = replace(self.opt, zone_labels=not (len(sel) == 1 and hasattr(sel[0], "bearing")),
+        opt = replace(self.opt, alert=frozenset(d.id for g in naming.doubles(self.doc.project) for d in g), zone_labels=not (len(sel) == 1 and hasattr(sel[0], "bearing")),
                       floor=self.doc.floor)
         render.paint_sheet(p, s, self.doc.project.settings, self.doc.coverages(), self.u, self.doc.background(s),
                            opt, self._marked(s, sel), self.doc.zone_results, view, (self._note_mode(), notes.numbers(self.doc.project)))
