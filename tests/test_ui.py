@@ -50,6 +50,8 @@ def with_plan(win, mpp=0.02):
     win.add_image(plan(), "EG")
     win.doc.sheet.m_per_px = mpp
     win.canvas.fit()
+    if win.canvas.zoom < 0.5:  # schmaler Bildschirm: die Maus trifft nur ganze Pixel, sonst wären das mehrere Bildpunkte
+        win.canvas.zoom, win.canvas.origin = 0.5, QPointF(24, 24)
     win.doc.touch()
     win.doc.commit()
     return win.doc.sheet

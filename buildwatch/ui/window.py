@@ -19,15 +19,16 @@ from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, no
 from ..docs.engine import Book
 from ..model import Note, Obstacle, Project, floors_of, new_id
 from . import datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
-from .canvas import Canvas
+from .canvas import PAN, Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
 from .floorbar import FloorBar
-from .inspector import Inspector, zone_text
+from .finder import FunctionFinder
+from .inspector import Inspector, ProjectPage, zone_text
 from .layertree import LayerTree
 from .printdialog import PrintDialog
 from .render import num
-from .widgets import CheckMenu, Spin, button, commit_input, fixed_scroll, keep_space, label
+from .widgets import CheckMenu, Combo, Spin, button, commit_input, fixed_scroll, keep_space, label
 
 FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
 PLANS = "Pläne (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif *.svg *.pdf *.dxf *.dwg);;Alle Dateien (*)"
@@ -110,6 +111,40 @@ class Banner(QFrame):
         self.raise_()
 
 
+class SettingsDialog(QDialog):
+    """Einstellungen des Programms. Sie gelten sofort und auf diesem Rechner, nicht im Projekt."""
+    NOTES = {"Karte und Plan verschieben mit": "Leertaste mit linker Maustaste geht immer.\n"
+             "Rechts: Ein Klick ohne Ziehen öffnet weiter das Menü.\n"
+             "Links: verschiebt auf freier Fläche, den Auswahlrahmen zieht dann Umschalt.\n"
+             "In der Karte mit Haussuche verschiebt jede Maustaste."}
+
+    def __init__(self, parent, choices: dict[str, QActionGroup]):
+        super().__init__(parent)
+        self.setWindowTitle("Einstellungen")
+        self.setMinimumWidth(520)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(16, 16, 16, 16)
+        box.setSpacing(8)
+        for title, group in choices.items():
+            w = Combo()
+            for a in group.actions():
+                w.addItem(a.text())
+            w.setCurrentIndex(group.actions().index(group.checkedAction()))
+            w.currentIndexChanged.connect(lambda i, group=group: group.actions()[i].trigger())
+            w.setAccessibleName(title)
+            w.setFixedHeight(theme.ROW)
+            head = label(title, "section")
+            head.setBuddy(w)
+            box.addWidget(head)
+            box.addWidget(w)
+            if title in self.NOTES:
+                box.addWidget(label(self.NOTES[title], "muted", True))
+        box.addStretch()
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        bb.rejected.connect(self.reject)
+        box.addWidget(bb)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, open_path: str | None = None):
         super().__init__()
@@ -174,6 +209,7 @@ class MainWindow(QMainWindow):
         self.canvas.image_dropped.connect(lambda i: self.add_image(QImage(i), "Bild"))
         self.canvas.context.connect(self._context)
         self.canvas.tool_changed.connect(self._tool_changed)
+        self.canvas.opened.connect(self.show_properties)
         self.canvas.level_clicked.connect(self.toggle_level)
         self.canvas.level_menu.connect(self._level_menu)
         QGuiApplication.styleHints().colorSchemeChanged.connect(lambda _: self._style())
@@ -200,6 +236,7 @@ class MainWindow(QMainWindow):
         self.tabs.currentChanged.connect(lambda i: self.doc.set_index(i))
         self.tabs.tabCloseRequested.connect(self.close_sheet)
         self.tabs.tabBarDoubleClicked.connect(self.rename_sheet)
+        self.tabs.setAccessibleName("Pläne")
         self.tabs.setElideMode(Qt.TextElideMode.ElideRight)
         self.tabs.setFixedHeight(40)  # auch ohne Plan, sonst rückt beim ersten alles nach unten
         box.addWidget(self.tabs)
@@ -251,8 +288,8 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         s = Qt.ToolButtonStyle
-        for b in self._compact:  # sonst verschwindet die Ausgabe am rechten Rand
-            b.setToolButtonStyle(s.ToolButtonTextBesideIcon if self.width() >= 1100 else s.ToolButtonIconOnly)
+        for b, wide in self._compact:  # sonst verschwindet die Ausgabe am rechten Rand
+            b.setToolButtonStyle(s.ToolButtonTextBesideIcon if self.width() >= wide else s.ToolButtonIconOnly)
 
     def _fit_rail(self):
         """In niedrigen Fenstern nur Symbole, damit alle Werkzeuge sichtbar bleiben."""
@@ -297,9 +334,12 @@ class MainWindow(QMainWindow):
         self.side.setDocumentMode(True)
         self.side.tabBar().setDrawBase(False)
         self.side.tabBar().setExpanding(True)
-        self.side.addTab(self.inspector, "Eigenschaften")
-        self.side.addTab(self.tree, "Ebenen")
-        self.side.addTab(self.report_view, "Auswertung")
+        self.project = ProjectPage(self.doc)
+        self.inspector.project_asked.connect(self.show_project)
+        for page, title in ((self.inspector, "Eigenschaften"), (self.project, "Projekt"), (self.tree, "Ebenen"), (self.report_view, "Auswertung")):
+            self.side.addTab(page, title)
+            page.setAccessibleName(title)
+        self.side.tabBar().setAccessibleName("Seite rechts")
         self.side.currentChanged.connect(lambda _: self._sync())
         self.right = self._dock("Eigenschaften", self.side, Qt.DockWidgetArea.RightDockWidgetArea, theme.RIGHT_W)
         self.doc.selection_changed.connect(self._selection)
@@ -365,7 +405,17 @@ class MainWindow(QMainWindow):
         self._act("Alles einblenden", self.show_all, "Ctrl+Shift+H", menu=m)
         self._act("In den Vordergrund", lambda: self.doc.selection and self.doc.arrange(self.doc.selected(), True), "Ctrl+PgUp", menu=m)
         self._act("In den Hintergrund", lambda: self.doc.selection and self.doc.arrange(self.doc.selected(), False), "Ctrl+PgDown", menu=m)
+        m.addSeparator()
+        self._act("Einstellungen …", self.open_settings, "Ctrl+,", menu=m)
+        m = mb.addMenu("Projekt")
+        a_project = self._act("Projekt-Eigenschaften", self.show_project, "F4", "project", menu=m)
+        a_project.setProperty("words", "Name Nummer Kunde Adresse Bearbeiter Notiz")
+        m.addSeparator()
+        for title, words in ProjectPage.SECTIONS.items():
+            self._act(title, lambda title=title: self.show_project(title), menu=m).setProperty("words", words)
         m = mb.addMenu("Plan")
+        self._act("Plan-Eigenschaften", self.show_plan, menu=m).setProperty("words", "Name Norden Graustufen Abblenden Geschoss Fußboden")
+        m.addSeparator()
         self._act("Maßstab automatisch erkennen", lambda: self.detect_scale(True), menu=m)
         self._act("Maßstab mit Strecke anlegen", lambda: self.canvas.set_tool("scale"), menu=m)
         self._act("Maßstab aus Google-Maps-Link …", self.scale_from_link, menu=m)
@@ -373,6 +423,7 @@ class MainWindow(QMainWindow):
         self._act("Wände im Plan erkennen", self.find_walls, menu=m)
         self._act("Plan umbenennen …", lambda: self.rename_sheet(self.doc.index), "F2", menu=m)
         self._act("Plan entfernen", lambda: self.close_sheet(self.doc.index), menu=m)
+        self.tools_menu = mb.addMenu("Werkzeuge")
         m = CheckMenu("Ansicht", self)
         mb.addMenu(m)
         a_fit = self._act("Ganzen Plan zeigen", self.canvas.fit, "Ctrl+0", "fit", menu=m)
@@ -393,15 +444,16 @@ class MainWindow(QMainWindow):
         self.layers.addMenu(self.levels)
         self.levels.aboutToShow.connect(self._fill_levels)
         m.addSeparator()
-        t = m.addMenu("Farben")
-        g = QActionGroup(self)
-        for text, mode in (("Wie das System", "auto"), ("Hell", "light"), ("Dunkel", "dark")):
-            a = QAction(text, self, checkable=True)
-            a.setChecked(self.settings.value("ansicht/farben", "auto") == mode)
-            a.triggered.connect(lambda _, mode=mode: (self.settings.setValue("ansicht/farben", mode), self._style()))
-            g.addAction(a)
-            t.addAction(a)
+        for i in range(self.side.count()):
+            self._act(f"{self.side.tabText(i)} zeigen", lambda i=i: self.show_page(self.side.widget(i)), f"Ctrl+{i + 1}", menu=m)
+        self._act("Geräte und Katalog durchsuchen", self._search_devices, "Ctrl+Shift+F", menu=m)
+        m.addSeparator()
+        self.choices: dict[str, QActionGroup] = {}  # Einstellungen mit genau einem Wert, im Menü und im Fenster dieselben
+        self._choice(m, "Farben", "ansicht/farben", "auto", (("auto", "Wie das System"), ("light", "Hell"), ("dark", "Dunkel")), lambda _: self._style())
+        self._choice(m, "Karte und Plan verschieben mit", "bedienung/verschieben", "mitte", [(k, v[0]) for k, v in PAN.items()],
+                     lambda k: setattr(self.canvas, "pan_button", PAN[k][1]))
         m = mb.addMenu("Hilfe")
+        a_find = self._act("Funktion suchen …", self.find_function, "F3", "search", menu=m)
         self._act("Bedienung", self.help, "F1", menu=m)
         self._act("Zonen der Bildqualität", lambda: zonehelp.show(self, self.doc.project.settings.norm), menu=m)
         self._act(f"Über {APP_NAME}", self.about, menu=m)
@@ -413,7 +465,8 @@ class MainWindow(QMainWindow):
         bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         bar.setIconSize(QSize(20, 20))
         self.addToolBar(bar)
-        for e in ((a_open, "Öffnen"), (a_save, "Speichern"), None, (a_map, "Karte"), (a_plan, "Plan laden"), None,
+        self._bar = bar
+        for e in ((a_open, "Öffnen"), (a_save, "Speichern"), (a_project, "Projekt"), None, (a_map, "Karte"), (a_plan, "Plan laden"), None,
                   (self.a_undo, "Rückgängig"), (self.a_redo, "Wiederholen"), None, (self.a_night, "Nacht")):
             if not e:
                 bar.addSeparator()
@@ -431,19 +484,22 @@ class MainWindow(QMainWindow):
         space = QWidget()
         space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(space)
+        a_find.setIconText(" Funktion suchen")
+        bar.addAction(a_find)
         a_docs.setIconText(" Dokumente")
         bar.addAction(a_docs)
         a_pdf.setIconText(" PDF ausgeben")
         a_pdf.on_accent = True
         bar.addAction(a_pdf)
         bar.widgetForAction(a_pdf).setObjectName("primaryTool")
-        self._compact = [bar.widgetForAction(a) for a in (a_open, a_save, self.a_night, layers)]
+        self._compact = [(bar.widgetForAction(a), 1300) for a in (a_open, a_save, a_project, self.a_night, layers)] + [(bar.widgetForAction(a_find), 1440)]
 
         self.tool_actions = {}
         group = QActionGroup(self)
         for t in TOOLS:
             if not t:
                 self.rail.addSeparator()
+                self.tools_menu.addSeparator()
                 continue
             a = QAction(t[1], self, checkable=True)
             a.setShortcut(QKeySequence(t[2]))
@@ -452,10 +508,27 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _, k=t[0]: self._pick_tool(k))
             group.addAction(a)
             self.rail.addAction(a)
+            self.tools_menu.addAction(a)
             self.icon_actions.append(a)
             self.tool_actions[t[0]] = a
         group.setExclusionPolicy(QActionGroup.ExclusionPolicy.ExclusiveOptional)
         self.tool_actions["select"].setChecked(True)
+
+    def _choice(self, menu, title, key, default, options, apply):
+        """Untermenü mit genau einem gültigen Wert. Er bleibt gespeichert und gilt sofort."""
+        now = self.settings.value(key, default)
+        if now not in dict(options):
+            now = default
+        sub, g = menu.addMenu(title), QActionGroup(self)
+        for value, text in options:
+            a = QAction(text, self, checkable=True)
+            a.setChecked(value == now)
+            a.triggered.connect(lambda _, value=value: (self.settings.setValue(key, value), apply(value)))
+            g.addAction(a)
+            sub.addAction(a)
+        self.choices[title] = g
+        if key != "ansicht/farben":  # die Farben setzt _style, sobald alles steht
+            apply(now)
 
     def _style(self):
         app = QApplication.instance()
@@ -489,10 +562,10 @@ class MainWindow(QMainWindow):
         self.scale_label.setText("" if not s else f"1 Pixel = {num(s.m_per_px * 100, 2)} cm" if s.m_per_px else "Kein Maßstab")
         if s and self.tabs.count() > self.doc.index and self.tabs.tabText(self.doc.index) != s.name:
             self.tabs.setTabText(self.doc.index, s.name)
-        i = self.side.currentIndex()
-        if i == 1:
+        page = self.side.currentWidget()
+        if page is self.tree:
             self.tree.sync()
-        elif i == 2:
+        elif page is self.report_view:
             self._fill_report()
 
     def _sheets(self):
@@ -513,6 +586,31 @@ class MainWindow(QMainWindow):
     def show_properties(self):
         self.side.setCurrentWidget(self.inspector)
 
+    def show_page(self, page):
+        """Zeigt einen Reiter rechts und setzt den Fokus hinein, damit es mit der Tastatur weitergeht."""
+        self.side.setCurrentWidget(page)
+        inside = [w for w in (page, *page.findChildren(QWidget)) if w.focusPolicy() & Qt.FocusPolicy.TabFocus and w.isEnabled() and w.isVisible()]
+        if inside:
+            inside[0].setFocus(Qt.FocusReason.ShortcutFocusReason)
+
+    def show_project(self, section: str = ""):
+        self.side.setCurrentWidget(self.project)
+        self.project.open_section(section)
+
+    def show_plan(self):
+        self.doc.select([])
+        self.show_page(self.inspector)
+
+    def _search_devices(self):
+        self.devices.search.setFocus()
+        self.devices.search.selectAll()
+
+    def find_function(self):
+        FunctionFinder(self).exec()
+
+    def open_settings(self):
+        SettingsDialog(self, self.choices).exec()
+
     def _layer(self, attr: str, on: bool):
         setattr(self.canvas.opt, attr, on)
         self.canvas.update()
@@ -531,7 +629,7 @@ class MainWindow(QMainWindow):
         if self.side.currentWidget() is self.tree:
             self.tree.sync()
         elif self.doc.selection:
-            self.side.setCurrentIndex(0)
+            self.show_properties()
 
     def _fill_report(self):
         from html import escape
@@ -671,6 +769,7 @@ class MainWindow(QMainWindow):
         if not m.isEmpty():
             m.addSeparator()
         if self.doc.selection:
+            m.addAction("Eigenschaften", self.show_properties)
             m.addAction("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24))
             m.addAction("Löschen", self.delete)
             sel = self.doc.selected()
@@ -692,6 +791,9 @@ class MainWindow(QMainWindow):
         else:
             m.addAction("Einfügen", self.paste)
             m.addAction("Ganzen Plan zeigen", self.canvas.fit)
+            m.addSeparator()
+            m.addAction("Plan-Eigenschaften", self.show_plan)
+            m.addAction("Projekt-Eigenschaften", self.show_project)
         return m
 
     def _rack_actions(self, m, sel):
@@ -1282,7 +1384,7 @@ class MainWindow(QMainWindow):
         self.doc.set_index(i)
         self.tabs.setCurrentIndex(i)
         self.doc.select([id_])
-        self.side.setCurrentIndex(0)
+        self.show_properties()
         self.raise_()
         self.activateWindow()
 
@@ -1308,7 +1410,9 @@ class MainWindow(QMainWindow):
                           "<p>Sichtbereiche sind Planungswerte. Sie ersetzen keine Probeaufnahme vor Ort.")
 
 
-HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“. „Filter“ grenzt nach Produktlinie, Serie, Bauform, Öffnungswinkel, Reichweite je Zone und Ausstattung ein. Die Zahl hinter jeder Auswahl nennt die Treffer, ein Klick auf „×“ über der Liste oder im Feld löst einen Filter, „Alle zurücksetzen“ leert alles auf einmal. Ein zweiter Klick auf eine Auswahl schließt sie aus, etwa alle Dome-Kameras, ein dritter hebt sie auf. Daneben wählst du, wonach sortiert wird. Alles bleibt gespeichert, links und beim Modellwechsel getrennt. Ist im Plan nur die Art gesetzt, etwa „Dome-Kamera“, schlägt die Modellwahl Modelle dieser Art vor, ohne die gespeicherten Filter. Ein Klick nimmt sie dazu, Änderungen gelten dann nur in diesem Fenster.
+HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tippen, Eingabetaste führt aus. F4 zeigt die Projekt-Eigenschaften, Strg+1 bis Strg+4 wechseln rechts den Reiter. Ein Doppelklick auf ein Element zeigt seine Eigenschaften.
+<p><b>Mit der Tastatur zeichnen</b><br>Werkzeug über sein Kürzel wählen. Die Pfeiltasten bewegen ein Fadenkreuz, mit Umschalt schneller. Die Eingabetaste setzt einen Punkt, noch einmal an derselben Stelle beendet. Ohne Werkzeug und Auswahl verschieben die Pfeiltasten den Plan.
+<p><b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“. „Filter“ grenzt nach Produktlinie, Serie, Bauform, Öffnungswinkel, Reichweite je Zone und Ausstattung ein. Die Zahl hinter jeder Auswahl nennt die Treffer, ein Klick auf „×“ über der Liste oder im Feld löst einen Filter, „Alle zurücksetzen“ leert alles auf einmal. Ein zweiter Klick auf eine Auswahl schließt sie aus, etwa alle Dome-Kameras, ein dritter hebt sie auf. Daneben wählst du, wonach sortiert wird. Alles bleibt gespeichert, links und beim Modellwechsel getrennt. Ist im Plan nur die Art gesetzt, etwa „Dome-Kamera“, schlägt die Modellwahl Modelle dieser Art vor, ohne die gespeicherten Filter. Ein Klick nimmt sie dazu, Änderungen gelten dann nur in diesem Fenster.
 <p><b>Brand und Einbruch</b><br>Links unter „Allgemein“ stehen die Bauarten, zum Aufklappen die Modelle: Hekatron und Esser für Brand, Telenot und Honeywell für Einbruch. Die Suche findet Bauart, Hersteller, Modell, Artikelnummer und VdS-Anerkennung. An einem gesetzten Gerät steht rechts „Modell wählen“. Lieferbarkeit und Anerkennung vor der Bestellung beim Hersteller prüfen.
 <p><b>Zonen</b><br>Was Überblicken bis Begutachten bedeutet, steht unter „Hilfe“, „Zonen der Bildqualität“.
 <p><b>Ebenen</b><br>Kleine Flächen liegen über großen. Noch ein Klick auf dieselbe Stelle wählt das nächste Element darunter, Rechtsklick und „Hier auswählen“ zeigt alle. Zonen und Gebäude lassen sich in der Fläche erst verschieben, wenn sie gewählt sind, am Rand immer. Rechts im Reiter „Ebenen“ steht alles nach Geschoss und Ebene. Das Auge blendet aus, das Schloss sperrt, jeweils für ein Element, eine Ebene oder ein ganzes Geschoss. Doppelklick benennt um, Ziehen legt auf ein anderes Geschoss. Ausgeblendetes fehlt im Plan, im PDF und im Bild, zählt aber weiter in der Berechnung und steht in den Dokumenten. Kürzel: Strg+L sperrt, Strg+H blendet aus, mit Umschalt wird alles frei oder sichtbar. Bild auf und Bild ab wechselt das Geschoss.
@@ -1321,12 +1425,12 @@ HELP = """<b>Axis-Katalog</b><br>Links nach Modell oder Schlagwort suchen, auch 
 <p><b>Von oben nach unten sehen</b><br>Kameras auf Balkon, Terrasse und Dach zeigen ihren Bereich auch auf tieferen offenen Geschossen und unter „Außen“ und zählen dort in den Zonen. Gebäude, Wände und Brüstungen verdecken in ihrer Höhe. Den Boden des Geschosses mit „Fläche“ zeichnen, dann verdeckt auch er. Innenräume sind durch Wände und Decken abgeschlossen.
 <p><b>Ein Element für mehrere Geschosse</b><br>Wände, Gebäude, Flächen, Zonen und Texte haben in den Eigenschaften „Gilt auch für“. Mit Haken gilt dasselbe Element auf weiteren Geschossen, Änderungen wirken überall.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
-<p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Strg+0 zeigt den ganzen Plan.
+<p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Eine andere Maustaste wählst du unter „Bearbeiten“, „Einstellungen“. Strg+0 zeigt den ganzen Plan.
 <p><b>Kabel (K)</b><br>Geräte nacheinander anklicken, jedes wird mit dem vorigen verbunden. Ein Ring endet mit einem Klick auf die Zentrale, an der er begonnen hat. Klicks neben Geräte setzen Ecken, Doppelklick oder Eingabetaste beendet. Danach sind alle neuen Kabel ausgewählt, rechts lässt sich ihre Art auf einmal ändern. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu. Alle Kabel liegen auf der Ebene „Kabel“.
 <p><b>Strangschema (Strg+Umschalt+B)</b><br>Entsteht aus den Kabeln: Ein Weg von der Zentrale über mehrere Melder und zurück ist ein Ring, ohne Rückweg ein Stich. Abzweige stehen am Teilnehmer, alles andere auf dem Blatt „Allgemein“. Geräte ohne Kabel fehlen im Schema und stehen als Hinweis im Fenster. Ausgabe als PDF oder als Datei für das Prüfbuch.
 <p><b>Netzwerkschrank</b><br>Switch, Rekorder, USV, Patchfeld, Monitor und Einbruchmelderzentrale lassen sich einbauen: im Plan auf den Schrank ziehen, oder am Schrank rechts „Einbauen“ und „Aus dem Plan …“. Im Plan steht dann nur der Schrank. Ein Klick auf ein Gerät in seiner Liste öffnet dessen Eigenschaften, unter „Schrank“ kommt es wieder einzeln in den Plan. Ein Kabel zum Schrank führt zum Switch darin.
 <p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.
-<p><b>Hinweisschild</b><br>Ohne Auswahl zeigt die rechte Seite „Hinweisschild“: Nutzung und Bundesland wählen, dann steht dort, ob ein Schild vorgeschrieben ist. „Übernimmt: Betreiber“ übergibt die Aufgabe im Übergabeprotokoll. Das Gerät „Hinweisschild“ markiert die Standorte im Plan.
+<p><b>Hinweisschild</b><br>Unter „Projekt“ steht der Abschnitt „Hinweisschild“: Nutzung und Bundesland wählen, dann steht dort, ob ein Schild vorgeschrieben ist. „Übernimmt: Betreiber“ übergibt die Aufgabe im Übergabeprotokoll. Das Gerät „Hinweisschild“ markiert die Standorte im Plan.
 <p><b>Notizen</b><br>An einer Kamera: Rechtsklick und „Notiz …“, oder rechts bei den Eigenschaften. Frei im Plan: Werkzeug „Notiz“ (O). Bei der Ausgabe wählst du, ob der Text im Plan steht oder dort nur eine Nummer und der Text im Anhang. „Text“ ist eine Beschriftung und steht immer im Plan.
 <p><b>Verdeckung</b><br>Wände, Hecken und Gebäude werfen Sichtschatten nach ihrer Höhe. Glas ist am Tag durchsichtig und sperrt nachts, weil es das IR-Licht spiegelt."""

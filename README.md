@@ -88,7 +88,13 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
   - Rollbalken über `fixed_scroll`. Zustände ändern Farbe und Fläche, nie Schriftstärke oder Rand.
 - Höhen: Unter jedem Höhenfeld steht der Bezug (`Inspector._height_hint`), in Dokumenten schreibt ihn `floors.height_text`. Neue Höhenfelder bitte auch.
 - Farben, Abstände (4, 8, 12, 16) und Rundungen (5, Karten 8) stehen nur in `buildwatch/ui/theme.py`.
-- Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Auswahl, Ebenen, Auswertung.
+- Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Eigenschaften (Auswahl oder Plan), Projekt, Ebenen, Auswertung.
+- Erreichbarkeit, `tests/test_bedienung.py` prüft das:
+  - Jede Funktion steht in einem Menü. Dort findet sie auch „Funktion suchen“ (F3, `ui/finder.py`), Stichwörter kommen in die Eigenschaft `words`.
+  - Was für das ganze Projekt gilt, steht im Reiter „Projekt“ (`inspector.ProjectPage`). Neue Abschnitte in `SECTIONS` eintragen, das ergibt den Menüpunkt.
+  - Einstellungen des Programms: `MainWindow._choice`. Sie erscheinen im Menü „Ansicht“ und unter „Einstellungen“.
+  - Zeichnen geht auch mit Pfeiltasten und Eingabetaste (`Canvas._key`). Neue Werkzeuge gehören in `Canvas._use_tool`, dann gilt es für sie mit.
+  - Text hat mindestens 4,5:1 Kontrast, Ränder von Eingabefeldern (`edge`) 3:1. Der Fokus ist immer zu sehen.
 - Menüs mit Haken sind ein `CheckMenu`: Sie bleiben beim An- und Abwählen offen.
 - Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.
 - Schlagwörter der Katalogsuche: `products.keywords`. Filter nach Winkel und Zonen: `products.aim`. Gemerkt werden Filter je Ort in den Einstellungen unter `katalog/`.
