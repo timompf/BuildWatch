@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, QStandardPaths, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QTextDocument
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QTextCursor, QTextDocument
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QMessageBox, QProgressBar, QTextBrowser, QVBoxLayout
 
@@ -181,6 +181,7 @@ class Notes(QTextBrowser):
         text = re.sub(r"^## Installieren\s*$.*?(?=^## |\Z)", "", text, flags=re.M | re.S).strip()
         f = QTextDocument.MarkdownFeature
         self.document().setMarkdown(text or "Keine Angaben zu den Neuerungen.", f.MarkdownDialectGitHub | f.MarkdownNoHTML)
+        self.moveCursor(QTextCursor.MoveOperation.Start)  # setMarkdown lässt sie am Ende stehen
         fixed_scroll(self)
 
     def loadResource(self, kind, name):
