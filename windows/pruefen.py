@@ -87,11 +87,12 @@ def bausteine(out: Path):
 
 
 def tests(platform: str):
-    """Verteilt die Testdateien auf vier Läufe nebeneinander."""
+    """Verteilt die Testdateien auf sechs Läufe nebeneinander."""
     import subprocess
     big = ["test_ui.py", "test_docwindow.py", "test_review.py"]
     folder = here.parent / "tests"
-    groups = [[b] for b in big] + [sorted(p.name for p in folder.glob("test_*.py") if p.name not in big)]
+    rest = sorted(p.name for p in folder.glob("test_*.py") if p.name not in big)
+    groups = [[b] for b in big] + [rest[i::3] for i in range(3)]
     env = dict(os.environ, QT_QPA_PLATFORM=platform)
     runs = [subprocess.Popen([sys.executable, "--python", __file__, "teil", *(str(folder / n) for n in g)], text=True, encoding="utf-8",
                              errors="replace", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) for g in groups]

@@ -16,7 +16,7 @@ function Py($name, $argv, $sec) {
     $null = $p.Handle
     if (-not $p.WaitForExit($sec * 1000)) { $p.Kill(); $script:bad += "$name dauert zu lange" }
     elseif ($p.ExitCode) { $script:bad += "$name meldet $($p.ExitCode)" }
-    Get-Content "$out\$name.txt", "$out\$name-fehler.txt" -Tail 200 -Encoding utf8
+    Get-Content "$out\$name.txt", "$out\$name-fehler.txt" -Tail 2000 -Encoding utf8
 }
 function Shot($name) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
