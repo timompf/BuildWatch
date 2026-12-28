@@ -113,34 +113,8 @@ def teil(files):
     return pytest.main(["-q", "--tb=short", "-p", "no:cacheprovider", *files])
 
 
-def renumber(msi: Path, version: str):
-    """Macht aus dem Paket eine neuere Fassung mit eigener Kennung. Windows ersetzt nur dann, sonst repariert es."""
-    import ctypes
-    import uuid
-    from ctypes import byref, c_uint, c_void_p, c_wchar_p
-    api = ctypes.WinDLL("msi")
-
-    def do(name, *a):
-        rc = getattr(api, name)(*a)
-        assert not rc, f"{name}: {rc}"
-    db, view, info = c_uint(), c_uint(), c_uint()
-    do("MsiOpenDatabaseW", c_wchar_p(str(msi)), c_void_p(1), byref(db))
-    for k, v in (("ProductCode", f"{{{uuid.uuid4()}}}".upper()), ("ProductVersion", version)):
-        do("MsiDatabaseOpenViewW", db, c_wchar_p(f"UPDATE `Property` SET `Value`='{v}' WHERE `Property`='{k}'"), byref(view))
-        do("MsiViewExecute", view, 0)
-        do("MsiViewClose", view)
-        do("MsiCloseHandle", view)
-    do("MsiGetSummaryInformationW", db, None, 1, byref(info))
-    do("MsiSummaryInfoSetPropertyW", info, 9, 30, 0, None, c_wchar_p(f"{{{uuid.uuid4()}}}".upper()))  # Kennung der Datei
-    do("MsiSummaryInfoPersist", info)
-    do("MsiCloseHandle", info)
-    do("MsiDatabaseCommit", db)
-    do("MsiCloseHandle", db)
-
-
 def update(msi: Path):
     """Installiert wie das Update im Programm. Danach muss BuildWatch von selbst wieder starten."""
-    renumber(msi, "99.0.0")
     from buildwatch import updates
     assert updates.kind() == "windows", sys.executable
     updates.install_windows(msi)

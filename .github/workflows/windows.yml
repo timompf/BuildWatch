@@ -24,9 +24,11 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends wixl msitools gcc-mingw-w64-x86-64 imagemagick
           python -m pip install -q pefile
-          windows/build.sh
+          PRUEFPAKET=Pruefpaket.msi windows/build.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with: {name: BuildWatch-msi, path: BuildWatch.msi, compression-level: 0}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: Pruefpaket, path: Pruefpaket.msi, compression-level: 0, retention-days: 1}
   test:
     needs: msi
     defaults: {run: {shell: bash}}
@@ -39,6 +41,8 @@ jobs:
         with: {python-version: "3.13"}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
         with: {name: BuildWatch-msi}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with: {name: Pruefpaket}
       - run: |
           python -m pip install -q --target pruef-lib pytest pytest-qt pytest-timeout pytest-xdist
           python -m pip install -q --no-deps --target pruef-qt "$(grep PySide6_Essentials flatpak/requirements.txt)"

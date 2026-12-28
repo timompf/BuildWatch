@@ -56,7 +56,7 @@ else {
 
 Write-Host "== Update aus dem Programm"
 $new = "$env:TEMP\Prüfung & Köln.msi"
-Copy-Item $msi $new
+Copy-Item Pruefpaket.msi $new
 Py "update" @("windows\pruefen.py", "update", "`"$new`"") 60
 $end = (Get-Date).AddSeconds(240); $p = $null
 while (-not $p -and (Get-Date) -lt $end) { Start-Sleep 3; $p = Get-Process BuildWatch -ErrorAction SilentlyContinue | Where-Object MainWindowTitle }
@@ -70,7 +70,7 @@ $found = @(Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uni
 Write-Host "Installiert nach dem Update: $found"
 if ("$found" -eq "99.0.0") { $msi = $new } else {
     $bad += "Update nicht installiert, vorhanden: $found"
-    Get-Content "$new.log" -Tail 60 -ErrorAction Continue
+    Get-Content "$new.log" -TotalCount 60 -ErrorAction Continue
     Get-WinEvent -FilterHashtable @{LogName = "Application"; ProviderName = "MsiInstaller"} -MaxEvents 6 | ForEach-Object Message
 }
 
