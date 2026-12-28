@@ -106,10 +106,10 @@ def test_old_legal_frame_survives():
 def test_choose_in_the_side_panel(win):  # noqa: F811
     win.doc.select([])
     before = json.dumps(win.doc.project.docs)
-    win.inspector.rebuild()
+    win.project.rebuild()
     assert json.dumps(win.doc.project.docs) == before
     for name, value in (("Nutzung", signs.AMT), ("Bundesland", "Niedersachsen"), ("Übernimmt", "Betreiber")):
-        w = next(c for c in win.inspector.findChildren(Combo) if c.accessibleName() == name)
+        w = next(c for c in win.project.findChildren(Combo) if c.accessibleName() == name)
         w.setCurrentIndex(w.findData(value))
     p = win.doc.project
     assert (signs.use(p), signs.land(p), signs.who(p)) == (signs.AMT, "Niedersachsen", "Betreiber")

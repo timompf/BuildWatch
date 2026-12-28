@@ -4,11 +4,11 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
-from .. import calc, catalog, coverage, floors, layers, notes, products, racks, trees
+from .. import calc, catalog, coverage, floors, heads, layers, limits, naming, notes, products, racks, shapes, trees
 from ..model import Cable, Note, Obstacle, Zone, floors_of
 from . import picking, render
 from .doc import Doc
@@ -35,6 +35,13 @@ HINTS = {
 }
 
 
+PAN = {"mitte": ("Mittlere Maustaste", Qt.MouseButton.MiddleButton), "rechts": ("Rechte Maustaste", Qt.MouseButton.RightButton),
+       "links": ("Linke Maustaste", Qt.MouseButton.LeftButton), "zurueck": ("Seitentaste „Zurück“", Qt.MouseButton.BackButton),
+       "vor": ("Seitentaste „Vor“", Qt.MouseButton.ForwardButton)}  # womit sich der Plan verschieben lässt
+SIDE = 48  # Ausgabepunkte, ab dieser Länge bekommt eine Seite ein Plus
+ARROWS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
+
+
 class Canvas(QWidget):
     tool_changed = Signal(str)
     scale_drawn = Signal(tuple, tuple)
@@ -44,6 +51,7 @@ class Canvas(QWidget):
     image_dropped = Signal(object)
     context = Signal(object)
     zoomed = Signal()
+    opened = Signal()  # Doppelklick auf ein Element
     level_clicked = Signal(float)  # Stufe in der Legende, px/m
     level_menu = Signal(float, object)
 
@@ -54,6 +62,7 @@ class Canvas(QWidget):
         self.device_template: dict = {}
         self.opt = render.Options()
         self._legend: list[tuple[QRectF, float]] = []  # Zeilen der Legende mit ihrer Stufe
+        self._legend_right = 0.0
         self.theme = LIGHT
         self.zoom = 1.0  # Ausgabepunkte je Bildpixel
         self.origin = QPointF(0, 0)  # Lage der Bildecke im Fenster
@@ -72,15 +81,21 @@ class Canvas(QWidget):
         self.here_locked: list = []
         self._target = None  # Schrank, in den das Gezogene beim Loslassen kommt
         self._fit_sheet = None
+        self.pan_button = Qt.MouseButton.MiddleButton
+        self._fresh: QPointF | None = None  # Klick, unter dem gerade erst ein Plus erschienen sein kann
+        self._extend: tuple[str, bool] | None = None  # Linie, die weitergezeichnet wird, und ob an ihrem Anfang
+        self.here_side = None  # fürs Kontextmenü: wo ein Klick auf eine Seite einen Punkt einfügte
+        self._key: tuple[float, float] | None = None  # Fadenkreuz der Tastatur, in Bildpunkten
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setMinimumSize(320, 240)
+        self.setMinimumSize(240, 240)  # breiter ragt die rechte Spalte im kleinsten Fenster hinaus
         self.setAccessibleName("Plan")
         doc.changed.connect(self.update)
         doc.selection_changed.connect(self.update)
         doc.replaced.connect(self._replaced)
         doc.floor_changed.connect(self._floor_changed)
+        doc.point_changed.connect(self._point_changed)
 
     # --- Ansicht ---
     @property
@@ -132,7 +147,7 @@ class Canvas(QWidget):
         self.update()
 
     def _replaced(self) -> None:
-        self.points = []
+        self.points, self._extend = [], None
         self._drag = None
         s = self.doc.sheet
         if s and s.id != self._fit_sheet:
@@ -141,7 +156,7 @@ class Canvas(QWidget):
         self.update()
 
     def _floor_changed(self) -> None:
-        self.points = []
+        self.points, self._extend = [], None
         self.update()
 
     def resizeEvent(self, e):
@@ -153,8 +168,9 @@ class Canvas(QWidget):
 
     # --- Werkzeuge ---
     def set_tool(self, tool: str, template: dict | None = None) -> None:
-        self.points, self._run = [], []
+        self.points, self._run, self._extend = [], [], None
         self.tool = tool
+        self._key = None
         self.device_template = template or {}
         self.setCursor(Qt.CursorShape.ArrowCursor if tool == "select" else Qt.CursorShape.CrossCursor)
         if tool != "select":
@@ -198,6 +214,9 @@ class Canvas(QWidget):
         """Begonnene Linie oder Fläche abschließen."""
         pts, tool, s = self._clean(self.points), self.tool, self.doc.sheet
         self.points = []
+        if self._extend:
+            self._finish_extend(pts)
+            return
         if s and len(pts) >= (3 if tool in AREA_TOOLS else 2):
             if tool == "cable":
                 e = self._new_cable(pts)
@@ -219,6 +238,32 @@ class Canvas(QWidget):
             self.doc.select([c.id for c in s.cables if c.id in self._run])
             self._run = []
         self.update()
+
+    def extend(self) -> None:
+        """Gewählte Linie an ihrem Ende weiterzeichnen, am Anfang, wenn dessen Punkt näher liegt."""
+        e, spot = self.doc.shape, self.doc.point
+        if not e or not shapes.extendable(e):
+            self.doc.told.emit("Weiterzeichnen geht bei einer einzelnen offenen Linie: Wand, Glas oder Hecke.")
+            return
+        start = spot is not None and spot[1] < (len(e.points) - 1) / 2
+        self.set_tool(e.kind)
+        self._extend = e.id, start
+        self.points = [e.points[0 if start else -1]]
+        self.setFocus()
+        self.update()
+
+    def _finish_extend(self, pts) -> None:
+        id_, start = self._extend
+        self.set_tool("select")
+        if (e := self.doc.sheet.find(id_)) and len(pts) > 1:
+            new = pts[:0:-1] + e.points if start else e.points + pts[1:]
+            if len(new) > 3 and math.dist(new[0], new[-1]) < 10 * self.u:  # am anderen Ende angekommen
+                new.pop(0 if start else -1)
+                e.closed = True
+            e.points = new
+            self.doc.touch()
+            self.doc.commit()
+        self.doc.select([id_])
 
     def _cable_click(self, x: float, y: float) -> None:
         """Am Gerät endet ein Kabel und das nächste beginnt, daneben entsteht eine Ecke."""
@@ -256,24 +301,34 @@ class Canvas(QWidget):
     def _snap(self, pos, mods) -> tuple[float, float]:
         x, y = self.to_img(pos)
         if self.points and mods & Qt.KeyboardModifier.ShiftModifier:  # Raster von 45°
-            px, py = self.points[-1]
-            r, a = math.hypot(x - px, y - py), math.atan2(y - py, x - px)
-            a = round(a / (math.pi / 4)) * math.pi / 4
-            return px + r * math.cos(a), py + r * math.sin(a)
+            return _straight(self.points[-1], x, y)
         if self.tool == "cable" and self.doc.sheet and (d := self._device_at(x, y)):
             return d.x, d.y
         if self.tool in POLY_TOOLS and self.doc.sheet:  # an vorhandene Ecken heften
-            best, dist = None, 9 * self.u
-            seen = layers.visible(self.doc.sheet, self.doc.floor)
-            for o in [*seen.obstacles, *seen.zones]:
-                for q in o.points:
-                    if (n := math.dist(q, (x, y))) < dist:
-                        best, dist = q, n
-            if self.points and math.dist(self.points[0], (x, y)) < dist:
+            best = self._corner(x, y)
+            if self.points and math.dist(self.points[0], (x, y)) < (math.dist(best, (x, y)) if best else 9 * self.u):
                 best = self.points[0]
             if best:
                 return tuple(best)
         return x, y
+
+    def _corner(self, x: float, y: float, without: str = ""):
+        """Nächste vorhandene Ecke, an die sich ein Punkt heftet. `without`: ID der Form, die sich gerade ändert."""
+        seen = layers.visible(self.doc.sheet, self.doc.floor)
+        near = [q for o in [*seen.obstacles, *seen.zones] if o.id != without for q in o.points if math.dist(q, (x, y)) < 9 * self.u]
+        return min(near, key=lambda q: math.dist(q, (x, y)), default=None)
+
+    def _drag_point(self, e, spot, x: float, y: float, mods) -> None:
+        """Zieht einen Punkt. Er heftet sich an fremde Ecken, Kabelenden an Geräte, mit Umschalt rastet der Winkel zum Nachbarn ein."""
+        at = None
+        if mods & Qt.KeyboardModifier.ShiftModifier and (near := shapes.neighbours(e, spot)):
+            at = _straight(near[0], x, y)
+        elif isinstance(e, Cable):
+            if spot[1] in (0, len(e.points) - 1) and (d := self._device_at(x, y)):
+                at = d.x, d.y
+        else:
+            at = self._corner(x, y, e.id)
+        shapes.move(e, spot, tuple(at) if at else (x, y))
 
     # --- Treffer ---
     def _rack_at(self, x: float, y: float):
@@ -303,21 +358,73 @@ class Canvas(QWidget):
         if trees.is_ring(e):
             return [("crown", self.to_win(*e.points[0]), None)]
         if hasattr(e, "points"):
-            return [("vertex", self.to_win(*q), i) for i, q in enumerate(e.points)] if len(e.points) <= 60 else []
+            return self._point_handles(e)
         if not hasattr(e, "bearing") or catalog.get(e.type).coverage == "none":
             return []
         c = self.to_win(e.x, e.y)
         cov = self.doc.coverages().get(e.id)
         mpp = self.doc.sheet.m_per_px
-        reach = max(cov.reach / mpp * self.zoom, 46) if cov and mpp else 90
-        dx, dy = coverage.direction(e.bearing)
+        multi = self._multi(e)
+        eye = heads.targets(e, self.doc.head)[0] if multi else e  # ohne gewählten Sensor stellt der erste den Winkel für alle
+        if cov and cov.heads:
+            cov = cov.heads[self.doc.head or 0]
+        reach = max(cov.reach / mpp * self.zoom, 76 if multi else 46) if cov and mpp else 90
+        dx, dy = coverage.direction(e.bearing if self.doc.head is None else eye.bearing)
         out = [("aim", QPointF(c.x() + dx * reach, c.y() + dy * reach), None)]
-        if e.hfov < 360:
-            r = max(reach * 0.55, 40)
+        if eye.hfov < 360:
+            r = max(reach * 0.55, 72 if multi else 40)
             for side in (-1, 1):
-                ax, ay = coverage.direction(e.bearing + side * e.hfov / 2)
+                ax, ay = coverage.direction(eye.bearing + side * eye.hfov / 2)
                 out.append(("angle", QPointF(c.x() + ax * r, c.y() + ay * r), side))
+        return self._head_marks(e, c) + out if multi else out
+
+    def _multi(self, e) -> bool:
+        """Mehrere Sensoren? Vergisst dabei einen gewählten Sensor, den es nicht mehr gibt, etwa nach Rückgängig."""
+        n = len(e.heads) if catalog.get(e.type).coverage == "camera" else 1
+        if self.doc.head is not None and self.doc.head >= n:
+            self.doc.head = None
+        return n > 1
+
+    def _head_marks(self, e, c) -> list:
+        """Nummern der Sensoren rund um das Symbol. Blicken zwei in dieselbe Richtung, stehen sie hintereinander."""
+        out = []
+        for i, v in enumerate(heads.views(e)):
+            dx, dy = coverage.direction(v.bearing)
+            r = 46
+            while any((q - QPointF(c.x() + dx * r, c.y() + dy * r)).manhattanLength() < 20 for _, q, _ in out):
+                r += 20
+            out.append(("head", QPointF(c.x() + dx * r, c.y() + dy * r), i))
         return out
+
+    def _point_handles(self, e) -> list:
+        """Griffe der Punkte im Fenster, dazu ein Plus auf jeder Seite, die lang genug ist."""
+        room = QRectF(self.rect()).adjusted(-8, -8, 8, 8)
+        out = [("vertex", q, (r, i)) for r, pts in shapes.rings(e) for i, v in enumerate(pts) if room.contains(q := self.to_win(*v))]
+        if len(out) > shapes.MANY:
+            return []
+        plus = [("side", q, spot) for spot, a, b in shapes.sides(e)
+                if math.dist(a, b) * self.zoom >= SIDE and room.contains(q := self.to_win(*shapes.middle(a, b)))]
+        return out + plus if len(out) + len(plus) <= shapes.MANY else out
+
+    def _handle_at(self, pos):
+        """Der nächste Griff unter dem Mauszeiger. Das Plus ist kleiner, damit die Linie daneben greifbar bleibt."""
+        near = [(h[0] == "side", (h[1] - pos).manhattanLength(), n, h) for n, h in enumerate(self._handles())]
+        near = [v for v in near if v[1] <= (12 if v[0] else 13)]
+        return min(near)[3] if near else None
+
+    def _point_changed(self) -> None:
+        """Hält den gewählten Punkt im Fenster und nennt ihn Hilfsmitteln."""
+        text = self.point_text()
+        self.setAccessibleDescription(text)
+        e, spot = self.doc.shape, self.doc.point
+        if text and not self._drag:
+            at = self.to_win(*shapes.ring(e, spot[0])[spot[1]])
+            self.origin += QPointF(min(max(at.x(), 24), self.width() - 24), min(max(at.y(), 24), self.height() - 24)) - at
+        self.update()
+
+    def point_text(self) -> str:
+        e, spot = self.doc.shape, self.doc.point
+        return f"Punkt {shapes.spots(e).index(spot) + 1} von {len(shapes.spots(e))}" if e and shapes.has(e, spot) else ""
 
     def hits(self, pos, locked: bool = False) -> list:
         """Alles Greifbare unter `pos`, oberstes zuerst. `locked`: stattdessen das Gesperrte."""
@@ -338,14 +445,24 @@ class Canvas(QWidget):
         self.here, self.here_locked = self.hits(pos), self.hits(pos, locked=True)
         if self.here and not self._holds(self.here, pos):
             self.doc.select([self.here[0].id])
+        self.here_side = None
+        if e := self.doc.shape:
+            h = self._handle_at(pos)
+            self.doc.set_point(h[2] if h and h[0] == "vertex" else None)
+            side = shapes.nearest(e, *self.to_img(pos))
+            if not self.doc.point and side and side[2] <= picking.NEAR * self.u:
+                self.here_side = side[:2]
 
     # --- Maus ---
+    _double = False  # Drücken aus einem Doppelklick
+
     def mousePressEvent(self, e):
         self.setFocus()
         pos = e.position()
-        if e.button() == Qt.MouseButton.MiddleButton or (e.button() == Qt.MouseButton.LeftButton and self._space):
-            self._drag = ("pan", pos, QPointF(self.origin))
-            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        self._key = None
+        left, right = e.button() == Qt.MouseButton.LeftButton, e.button() == Qt.MouseButton.RightButton
+        if left and self._space or not left and not right and e.button() == self.pan_button:
+            self._start_pan(pos)
             return
         s = self.doc.sheet
         if not s:
@@ -356,31 +473,49 @@ class Canvas(QWidget):
             elif e.button() == Qt.MouseButton.RightButton:
                 self.level_menu.emit(px, e.globalPosition().toPoint())
             return
-        if e.button() == Qt.MouseButton.RightButton:
-            if self.points:
-                self.finish()
-            elif self.tool != "select":
-                self.set_tool("select")
+        if right:
+            at = e.globalPosition().toPoint()
+            if self.pan_button == e.button():  # erst beim Loslassen steht fest, ob es ein Klick war
+                self._start_pan(pos, lambda: self._right_click(pos, at))
             else:
-                self.look(pos)
-                self.context.emit(e.globalPosition().toPoint())
+                self._right_click(pos, at)
             return
         if e.button() != Qt.MouseButton.LeftButton:
             return
         if self.tool == "select":
             self._press_select(e, pos)
             return
-        x, y = self._snap(pos, e.modifiers())
+        self._use_tool(pos, e.modifiers())
+
+    def _start_pan(self, pos, click=None) -> None:
+        """Verschieben ab `pos`. `click` läuft, wenn die Taste ohne Bewegung losgelassen wird."""
+        self._drag = ("pan", pos, QPointF(self.origin))
+        self._click, self._panned = click, click is None
+        if self._panned:
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+
+    def _right_click(self, pos, at) -> None:
+        if self.points:
+            self.finish()
+        elif self.tool != "select":
+            self.set_tool("select")
+        else:
+            self.look(pos)
+            self.context.emit(at)
+
+    def _use_tool(self, pos, mods) -> None:
+        """Ein Klick mit dem gewählten Werkzeug."""
+        x, y = self._snap(pos, mods)
         if self.tool.startswith("device:"):
             self.place_device(self.tool[7:], x, y, self.device_template)
-            if not e.modifiers() & Qt.KeyboardModifier.ControlModifier:  # Strg: mehrere nacheinander
+            if not mods & Qt.KeyboardModifier.ControlModifier:  # Strg: mehrere nacheinander
                 keep = set(self.doc.selection)
                 self.set_tool("select")
                 self.doc.select(keep)
                 self._drag = ("aim", pos, None)  # gleich weiterziehen richtet aus
         elif self.tool == "tree":
             self.place_tree(x, y)
-            if not e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            if not mods & Qt.KeyboardModifier.ControlModifier:
                 keep = set(self.doc.selection)
                 self.set_tool("select")
                 self.doc.select(keep)
@@ -411,16 +546,26 @@ class Canvas(QWidget):
         self.update()
 
     def _press_select(self, e, pos):
-        for kind, q, extra in self._handles():
-            if (q - pos).manhattanLength() <= 13:
-                self._drag = (kind, pos, extra)
-                return
+        if h := self._handle_at(pos):
+            kind, _, extra = h
+            self._drag = (kind, pos, extra)
+            if kind == "vertex":
+                self.doc.set_point(extra)
+            elif kind == "head":
+                self._again = self.doc.head == extra
+                self.doc.pick_head(extra)
+            elif kind == "side":
+                self.doc.set_point(None)
+                if self._fresh is not None:  # das Plus erschien erst mit dem Klick davor: ein weiterer gilt der Form
+                    self._press, self._held = self.hits(pos), True
+            return
+        self.doc.set_point(None)
         found = self.hits(pos)
         multi = e.modifiers() & (Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier)
         if not found:
             if not multi:
                 self.doc.select([])
-            self._drag = ("rubber", pos, None)
+            self._drag_empty(pos, multi)
             return
         top = found[0]
         if multi:
@@ -429,24 +574,34 @@ class Canvas(QWidget):
             self._press, self._held = found, self._holds(found, pos)
             if not self._held:
                 if picking.inside(top, *self.to_img(pos), self.u):  # erst Gewähltes lässt sich in der Fläche ziehen
-                    self._drag = ("rubber", pos, None)
+                    self._drag_empty(pos)
                     return
                 self.doc.select([top.id])
         start = [(d, _pos_of(d)) for d in self.doc.selected() if not layers.is_locked(self.doc.sheet, d)]
         self._drag = ("move", pos, start)
+
+    def _drag_empty(self, pos, frame: bool = False) -> None:
+        """Ziehen auf freier Fläche: Auswahlrahmen, oder Verschieben, wenn die linke Taste dafür eingestellt ist."""
+        if self.pan_button == Qt.MouseButton.LeftButton and not frame:
+            self._start_pan(pos, lambda: None)
+        else:
+            self._drag = ("rubber", pos, None)
 
     def _clicked(self, pos) -> None:
         """Klick ohne Ziehen: das oberste wählen, bei Wiederholung an derselben Stelle das nächste darunter."""
         found, again = self._press, self._held and self._last is not None and (pos - self._last).manhattanLength() <= 4
         at = next((i for i, h in enumerate(found) if h.id in self.doc.selection), -1) if again else -1
         self._was = set(self.doc.selection) if again else None
-        self._last = QPointF(pos)
+        self._last = self._fresh = QPointF(pos)
         self.doc.select([found[(at + 1) % len(found)].id])
 
     def mouseMoveEvent(self, e):
         pos = e.position()
+        self._key = None
         self.cursor_pos = self._snap(pos, e.modifiers()) if self.doc.sheet else None
         self._emit_status()
+        if self._fresh is not None and (pos - self._fresh).manhattanLength() > 4:
+            self._fresh = None
         if not self._drag:
             if self.legend_level(pos) is not None:
                 self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -455,13 +610,18 @@ class Canvas(QWidget):
                     self.setCursor(Qt.CursorShape.CrossCursor)
                 self.update()
             elif self.doc.sheet and not self._space:
-                over = any((q - pos).manhattanLength() <= 13 for _, q, _ in self._handles())
+                over = self._handle_at(pos)
                 h = self._hit(pos)
                 grip = h and (h.id in self.doc.selection or not picking.inside(h, *self.to_img(pos), self.u))
                 self.setCursor(Qt.CursorShape.PointingHandCursor if over or grip else Qt.CursorShape.ArrowCursor)
             return
         kind, start, extra = self._drag
         if kind == "pan":
+            if not self._panned:
+                if (pos - start).manhattanLength() < 5:
+                    return
+                self._panned = True
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
             self.origin = extra + (pos - start)
             self.update()
             return
@@ -482,18 +642,32 @@ class Canvas(QWidget):
             if len(sel) != 1:
                 return
             el = sel[0]
+            if kind == "side":  # erst mit dem Ziehen entsteht der Punkt
+                self._press = []
+                kind = "vertex"
+                self._drag = kind, start, extra
+                shapes.insert(el, extra, (x, y))
+                self.doc.set_point(extra)
             if kind == "vertex":
-                pts = list(el.points)
-                pts[extra] = (x, y)
-                el.points = pts
+                self._drag_point(el, extra, x, y, e.modifiers())
             elif kind == "crown":
                 trees.resize(el, max(math.dist(trees.trunk(el), (x, y)), 4 * self.u))
             elif math.dist((x, y), (el.x, el.y)) > 4 * self.u:
                 a = math.degrees(math.atan2(x - el.x, -(y - el.y))) % 360
-                if kind == "aim":
+                many = self._multi(el)
+                aims = heads.targets(el, self.doc.head) if many else [el]
+                if kind in ("aim", "head"):
                     if e.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                         a = round(a / 15) * 15 % 360
-                    el.bearing = round(a, 1)
+                    if not many or self.doc.head is None:
+                        el.bearing = round(a, 1)
+                    elif "bearing" not in limits.head_locks(el):
+                        aims[0].bearing = round(a, 1)
+                elif many:
+                    if self.doc.head is None or "hfov" not in limits.head_locks(el):
+                        wide = 2 * abs((a - aims[0].bearing + 180) % 360 - 180)
+                        for h in aims:
+                            h.hfov = min(max(wide, 2), 359)
                 elif not el.hfov >= 360:
                     diff = abs((a - el.bearing + 180) % 360 - 180)
                     a = min(max(2 * diff, 2), 359)
@@ -501,18 +675,35 @@ class Canvas(QWidget):
         self.doc.touch()
 
     def mouseReleaseEvent(self, e):
+        double, self._double = self._double, False
         if not self._drag:
             return
         kind, start, extra = self._drag
+        if kind == "pan" and not self._panned and not self._press:
+            self._drag = None
+            self._click()
+            return
         rack = self._target  # der Schrank, der zuletzt hervorgehoben war
         still = bool(self._press) and not self._moving and (e.position() - start).manhattanLength() < 5
         self._drag = self._target = None
-        self._moving = False
+        moved, self._moving = self._moving, False
         if still:
             self._clicked(e.position())
         self._press = []
         if still:
             pass
+        elif kind == "side":
+            if not double and (el := self.doc.shape):
+                self.doc.insert_point(extra, shapes.middle(*next(s[1:] for s in shapes.sides(el) if s[0] == extra)))
+        elif kind == "vertex":
+            if moved and (el := self.doc.shape):
+                if isinstance(el, Cable) and self._device_at(*el.points[extra[1]]):
+                    self.doc.end_moved(el, extra, render.SYMBOL * 0.62 * self.u)
+                self.doc.commit()
+                self.doc.warn_crossed(el)
+        elif kind == "head" and not moved:
+            if self._again:  # noch einmal auf dieselbe Nummer: wieder alle
+                self.doc.pick_head(None)
         elif kind == "pan":
             self.setCursor(Qt.CursorShape.OpenHandCursor if self._space else
                            Qt.CursorShape.ArrowCursor if self.tool == "select" else Qt.CursorShape.CrossCursor)
@@ -538,9 +729,12 @@ class Canvas(QWidget):
                 self.doc.select(self._was)
                 self._was = None
             h = self._hit(e.position())
-            if isinstance(h, Note):
-                self.note_placed.emit(h)
-                return
+            if e.button() == Qt.MouseButton.LeftButton and h:
+                if isinstance(h, Note):
+                    self.note_placed.emit(h)
+                    return
+                self.opened.emit()
+        self._double = True  # der zweite Klick setzt keinen Punkt mehr
         self.mousePressEvent(e)
         self._press = []
 
@@ -551,19 +745,13 @@ class Canvas(QWidget):
             e.accept()
 
     def leaveEvent(self, e):
-        self.cursor_pos = None
+        if not self._key:
+            self.cursor_pos = None
         self.status.emit("")
         self.update()
 
     # --- Tastatur ---
     _space = False
-
-    def event(self, e):
-        if e.type() == QEvent.Type.ShortcutOverride and e.key() in (
-                Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space, Qt.Key.Key_Backspace):
-            e.accept()
-            return True
-        return super().event(e)
 
     def keyPressEvent(self, e):
         k = e.key()
@@ -571,25 +759,46 @@ class Canvas(QWidget):
             self._space = True
             self.setCursor(Qt.CursorShape.OpenHandCursor)
         elif k == Qt.Key.Key_Escape:
-            if self.points:
+            if self._extend:
+                id_ = self._extend[0]
+                self.set_tool("select")
+                self.doc.select([id_])
+            elif self.points:
                 self.points, self._run = [], []
             elif self.tool != "select":
                 self.set_tool("select")
+            elif self.doc.point:
+                self.doc.set_point(None)
             else:
                 self.measures = []
                 self.doc.select([])
             self.update()
+        elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self._key:
+            self._key_click(e.modifiers())
         elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.points:
             self.finish()
-        elif k == Qt.Key.Key_Backspace and self.points:
+        elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.tool == "select" and self.doc.shape:
+            self.doc.step_point(-1 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1)
+        elif k in ARROWS and self.doc.sheet and self.tool != "select":
+            self._move_key(*ARROWS[k], 40 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 5)
+        elif k in ARROWS and self.doc.sheet and not self.doc.selection:
+            dx, dy = ARROWS[k]
+            self.origin -= QPointF(80 * dx, 80 * dy)
+            self.update()
+        elif k == Qt.Key.Key_Backspace and len(self.points) > bool(self._extend):
             self.points.pop()
             self.update()
         elif k in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down) and self.doc.selection:
             n = (10 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1) * self.u
             dx = {Qt.Key.Key_Left: -n, Qt.Key.Key_Right: n}.get(k, 0)
             dy = {Qt.Key.Key_Up: -n, Qt.Key.Key_Down: n}.get(k, 0)
-            for el in self.doc.free(self.doc.selected()):
-                _move_to(el, _pos_of(el), dx, dy)
+            if (el := self.doc.shape) and shapes.has(el, self.doc.point):
+                x, y = shapes.ring(el, self.doc.point[0])[self.doc.point[1]]
+                shapes.move(el, self.doc.point, (x + dx, y + dy))
+                self._point_changed()  # bleibt im Fenster
+            else:
+                for el in self.doc.free(self.doc.selected()):
+                    _move_to(el, _pos_of(el), dx, dy)
             self.doc.touch()
         elif k in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown) and self.doc.sheet:  # kein Menükürzel, sonst rollen Listen nicht mehr
             s = self.doc.sheet
@@ -598,6 +807,28 @@ class Canvas(QWidget):
             self.doc.set_floor(on[min(max(i, 0), len(on) - 1)])
         else:
             super().keyPressEvent(e)
+
+    def _move_key(self, dx: int, dy: int, step: int) -> None:
+        """Bewegt das Fadenkreuz. Es beginnt in der Mitte und schiebt den Plan am Rand mit."""
+        at = self.to_win(*self._key) if self._key else QPointF(self.width() / 2, self.height() / 2)
+        at += QPointF(dx * step, dy * step)
+        inside = QPointF(min(max(at.x(), 24), self.width() - 24), min(max(at.y(), 24), self.height() - 24))
+        self._key = self.to_img(at)
+        self.origin += inside - at
+        self.cursor_pos = self._snap(inside, Qt.KeyboardModifier.NoModifier)
+        self._emit_status()
+        self.update()
+
+    def _key_click(self, mods) -> None:
+        """Eingabetaste am Fadenkreuz: setzt einen Punkt, noch einmal an derselben Stelle beendet."""
+        at = self.to_win(*self._key)
+        if self.points and math.dist(self.points[-1], self._snap(at, Qt.KeyboardModifier.NoModifier)) < 2 * self.u:
+            self.finish()
+            return
+        self._use_tool(at, mods & Qt.KeyboardModifier.ControlModifier)
+        self._drag = None  # nichts wird gezogen
+        if self.tool == "select":
+            self._key = None
 
     def keyReleaseEvent(self, e):
         if e.key() == Qt.Key.Key_Space and not e.isAutoRepeat():
@@ -653,7 +884,7 @@ class Canvas(QWidget):
         view = QRectF(QPointF(*self.to_img(QPointF(0, 0))), QPointF(*self.to_img(QPointF(self.width(), self.height()))))
         sel = self.doc.selected()
         # Bei einer gewählten Kamera stehen dort die Entfernungen
-        opt = replace(self.opt, zone_labels=not (len(sel) == 1 and hasattr(sel[0], "bearing")),
+        opt = replace(self.opt, alert=frozenset(d.id for g in naming.doubles(self.doc.project) for d in g), zone_labels=not (len(sel) == 1 and hasattr(sel[0], "bearing")),
                       floor=self.doc.floor)
         render.paint_sheet(p, s, self.doc.project.settings, self.doc.coverages(), self.u, self.doc.background(s),
                            opt, self._marked(s, sel), self.doc.zone_results, view, (self._note_mode(), notes.numbers(self.doc.project)))
@@ -661,7 +892,7 @@ class Canvas(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._paint_selection(p, s)
         self._paint_tool(p, s)
-        self._legend = []
+        self._legend, self._legend_right = [], 0
         if s.m_per_px:
             self._paint_legend(p, s)
         if s.attribution:
@@ -674,10 +905,14 @@ class Canvas(QWidget):
             p.setPen(QColor("#1A2A37"))
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, s.attribution)
         hint = HINTS.get(self.tool)
+        if self.tool == "select" and (n := self.point_text()):
+            hint = f"{n}: ziehen oder Pfeiltasten. Entf löscht, Einfg fügt ein, Eingabetaste: nächster"
         if self.tool.startswith("device:"):
             hint = f"{catalog.get(self.tool[7:]).label} setzen: anklicken und in Blickrichtung ziehen. Strg setzt mehrere"
         if hint:
-            render.plate(p, self.width() / 2, self.height() - 74, hint, 1, bg="#1A2A37", fg="#FFFFFF", px=13)
+            left = self._legend_right if self.width() - self._legend_right >= 300 else 0  # neben die Legende, solange dort Platz ist
+            text = _wrapped(QFontMetricsF(font(13)), hint, self.width() - left - 40)
+            render.plate(p, (left + self.width()) / 2, self.height() - 74 - 16 * text.count("\n"), text, 1, bg="#1A2A37", fg="#FFFFFF", px=13)
 
     def _marked(self, s, sel) -> set[str]:
         """Hervorgehoben: die Auswahl, bei Eingebautem dessen Schrank, beim Ziehen der Schrank unter dem Mauszeiger."""
@@ -693,7 +928,10 @@ class Canvas(QWidget):
         return replace(self.opt, floor=None if self.opt.others else self.doc.floor)
 
     def _paint_legend(self, p, s):
-        """Maßstabsleiste und darüber die Farben der Qualitätsstufen, die nächste zuerst. Ausgeblendete behalten ihre Zeile."""
+        """Maßstabsleiste und darüber die Farben der Qualitätsstufen, die nächste zuerst. Ausgeblendete behalten ihre Zeile.
+
+        Unter dem Namen steht, was in der Zone zu erkennen ist, solange daneben genug vom Plan frei bleibt.
+        """
         cams = self.opt.legend and self.opt.coverage and any(
             d.show_area and catalog.get(d.type).coverage == "camera" for d in s.devices)
         rows = list(reversed(catalog.levels(self.doc.project.settings.norm))) if cams else []
@@ -701,17 +939,23 @@ class Canvas(QWidget):
         p.setFont(font(12))
         fm = p.fontMetrics()
         width = max([w] + [fm.horizontalAdvance(v.name.split(" (")[0]) + 18 for v in rows]) + 20
-        h = 34 + (len(rows) * 18 + 8 if rows else 0)
+        small = QFontMetricsF(font(11))
+        full = max([width] + [math.ceil(small.horizontalAdvance(v.hint)) + 38 for v in rows])
+        described = self.width() - full >= 312 and self.height() >= 2 * (42 + len(rows) * 32)
+        row = 32 if described else 18
+        width = full if described else width
+        h = 34 + (len(rows) * row + 8 if rows else 0)
         x, y = 12, self.height() - h - 12
+        self._legend_right = x + width
         card = QColor(self.theme["panel"])
         card.setAlpha(240)
         p.setPen(QPen(QColor(self.theme["line"]), 1))
         p.setBrush(card)
         p.drawRoundedRect(QRectF(x, y, width, h), 6, 6)
         for i, lev in enumerate(rows):
-            top = y + 7 + i * 18
+            top = y + 7 + i * row
             off = lev.px_m in self.doc.project.settings.hidden_levels
-            self._legend.append((QRectF(x, top, width, 18), lev.px_m))
+            self._legend.append((QRectF(x, top, width, row), lev.px_m))
             p.setPen(QPen(QColor(lev.color), 1.4))
             p.setBrush(Qt.BrushStyle.NoBrush if off else QColor(lev.color))
             p.drawRoundedRect(QRectF(x + 10.5, top + 3.5, 10, 10), 2, 2)
@@ -720,6 +964,10 @@ class Canvas(QWidget):
             f.setStrikeOut(off)
             p.setFont(f)
             p.drawText(QRectF(x + 28, top, width, 18), Qt.AlignmentFlag.AlignVCenter, lev.name.split(" (")[0])
+            if described:
+                p.setFont(font(11))
+                p.setPen(QColor(self.theme["muted"]))
+                p.drawText(QRectF(x + 28, top + 14, width, 16), Qt.AlignmentFlag.AlignVCenter, lev.hint)
         p.setFont(font(12))
         render.draw_scale_bar(p, x + 10, y + h - 8, 130, s.m_per_px * self.u, fg=self.theme["text"], bg=self.theme["panel"])
 
@@ -727,10 +975,18 @@ class Canvas(QWidget):
         """Stufe der Legendenzeile unter `pos`. Während des Zeichnens gehört der Klick dem Plan."""
         return None if self.points else next((px for r, px in self._legend if r.contains(QPointF(pos))), None)
 
+    def legend_tip(self, px: float | None) -> str:
+        """Hinweis zu einer Zeile der Legende: was die Zone zeigt und was ein Klick bewirkt."""
+        lev = next((v for v in catalog.levels(self.doc.project.settings.norm) if v.px_m == px), None)
+        return f"{render.level_text(lev)}\n{lev.more}\n\nKlick: Zone aus- oder einblenden\nRechtsklick: alles ab dieser Zone" if lev else ""
+
     def event(self, e):
+        if e.type() == e.Type.ShortcutOverride and e.key() in (
+                Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space, Qt.Key.Key_Backspace):
+            e.accept()
+            return True
         if e.type() == e.Type.ToolTip:
-            on = self.legend_level(e.pos()) is not None
-            QToolTip.showText(e.globalPos(), "Klick: Zone aus- oder einblenden\nRechtsklick: alles ab dieser Zone" if on else "", self)
+            QToolTip.showText(e.globalPos(), self.legend_tip(self.legend_level(e.pos())), self)
             return True
         return super().event(e)
 
@@ -746,7 +1002,12 @@ class Canvas(QWidget):
                 # Symbol, Kennzeichen und Griff bleiben frei, Schilder überdecken sich nicht
                 taken = [QRectF(c.x() - r, c.y() - r / 2, 2 * r, r * 1.9)]
                 taken += [QRectF(q.x() - 9, q.y() - 9, 18, 18) for kind, q, _ in self._handles() if kind == "aim"]
-                for lev, g, x, y in reversed(render.level_marks(d, cov, self.doc.project.settings, s.m_per_px)):
+                pairs = [(d, cov)]
+                if self._multi(d) and cov.heads:
+                    pairs = list(zip(heads.views(d), cov.heads))
+                    pairs = [pairs[self.doc.head or 0]] if self.doc.head is not None or not heads.mixed(d) else pairs
+                    taken += [QRectF(q.x() - 9, q.y() - 9, 18, 18) for kind, q, _ in self._handles() if kind == "head"]
+                for lev, g, x, y in (m for v, c in pairs for m in reversed(render.level_marks(v, c, self.doc.project.settings, s.m_per_px))):
                     q = self.to_win(x, y)
                     text = f"{lev.name.split(' (')[0]} {render.num(g)} m"
                     w = fm.horizontalAdvance(text) + 14
@@ -760,17 +1021,54 @@ class Canvas(QWidget):
             p.setBrush(QColor(224, 33, 138, 22))
             p.drawRect(QRectF(self._drag[1], QPointF(pos)).normalized())
         if self.tool == "select":
-            for kind, q, _ in self._handles():
+            self._paint_sides(p, s)
+            for kind, q, extra in self._handles():
                 p.setPen(QPen(QColor(MARK), 2))
                 p.setBrush(QColor("white"))
-                if kind == "aim":
+                if kind == "head":
+                    on = self.doc.head == extra
+                    p.setBrush(QColor(MARK if on else "white"))
+                    p.drawEllipse(q, 9, 9)
+                    p.setPen(QColor("white" if on else "#1A2A37"))
+                    p.setFont(font(12))
+                    p.drawText(QRectF(q.x() - 9, q.y() - 9, 18, 18), Qt.AlignmentFlag.AlignCenter, str(extra + 1))
+                elif kind == "aim":
                     p.drawEllipse(q, 7, 7)
                     p.setBrush(QColor(MARK))
                     p.drawEllipse(q, 2.5, 2.5)
                 elif kind == "angle":
                     p.drawPolygon(QPolygonF([q + QPointF(0, -6), q + QPointF(6, 0), q + QPointF(0, 6), q + QPointF(-6, 0)]))
+                elif kind == "side":
+                    p.setPen(QPen(QColor(MARK), 1.4))
+                    p.drawEllipse(q, 6, 6)
+                    p.drawLine(q - QPointF(3, 0), q + QPointF(3, 0))
+                    p.drawLine(q - QPointF(0, 3), q + QPointF(0, 3))
+                elif extra is not None and extra == self.doc.point:  # größer und gefüllt, nicht nur andere Farbe
+                    p.setPen(QPen(QColor("white"), 2))
+                    p.setBrush(QColor(MARK))
+                    p.drawRect(QRectF(q.x() - 7, q.y() - 7, 14, 14))
                 else:
                     p.drawRect(QRectF(q.x() - 4, q.y() - 4, 8, 8))
+
+    def _paint_sides(self, p, s) -> None:
+        """Längen der Seiten am gewählten Punkt."""
+        e, spot = self.doc.shape, self.doc.point
+        if not s.m_per_px or not e or not shapes.has(e, spot):
+            return
+        pts = shapes.ring(e, spot[0])
+        at, inner = pts[spot[1]], self.to_win(*(sum(v) / len(pts) for v in zip(*pts)))
+        for q in shapes.neighbours(e, spot):
+            a, b = self.to_win(*at), self.to_win(*q)
+            long = math.hypot(b.x() - a.x(), b.y() - a.y())
+            if long < SIDE:
+                continue
+            m, out = (a + b) / 2, QPointF(a.y() - b.y(), b.x() - a.x()) / long
+            if QPointF.dotProduct(out, m - inner) < 0:  # außen neben die Seite, dort verdeckt es weder Griffe noch Form
+                out = -out
+            text = f"{render.num(math.dist(at, q) * s.m_per_px, 2)} m"
+            w, h = render.plate_size(p, text)
+            c = m + out * (10 + abs(out.x()) * w / 2 + abs(out.y()) * h / 2)
+            render.plate(p, c.x(), c.y() - h / 2, text, 1)
 
     def _paint_tool(self, p, s):
         for a, b in self.measures:
@@ -801,11 +1099,19 @@ class Canvas(QWidget):
                     total = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * s.m_per_px
                     text = f"{render.num(seg, 2)} m" + (f", gesamt {render.num(total, 2)} m" if len(pts) > 2 else "")
                     render.plate(p, q[-1].x() + 14, q[-1].y() + 12, text, 1, center=False)
-        if self.tool == "cable" and self.cursor_pos and (d := self._device_at(*self.cursor_pos)):  # hier endet das Kabel
+        pulled = self.doc.shape if self._moving and self._drag and self._drag[0] == "vertex" else None
+        if (self.tool == "cable" or isinstance(pulled, Cable) and self._drag[2][1] in (0, len(pulled.points) - 1)) \
+                and self.cursor_pos and (d := self._device_at(*self.cursor_pos)):  # hier endet das Kabel
             p.setPen(QPen(QColor(MARK), 2.2))
             p.setBrush(Qt.BrushStyle.NoBrush)
             r = render.SYMBOL * 0.72
             p.drawEllipse(self.to_win(d.x, d.y), r, r)
+        if self._key and self.tool != "select":
+            c = self.to_win(*(self.cursor_pos or self._key))
+            for color, w in (("white", 4), (MARK, 2)):
+                p.setPen(QPen(QColor(color), w))
+                p.drawLine(c + QPointF(-14, 0), c + QPointF(14, 0))
+                p.drawLine(c + QPointF(0, -14), c + QPointF(0, 14))
         for v in self.points:
             p.setPen(QPen(QColor(MARK), 2))
             p.setBrush(QColor("white"))
@@ -829,6 +1135,26 @@ class Canvas(QWidget):
                 self.status.emit(f"x {render.num(x * s.m_per_px, 2)} m   y {render.num(y * s.m_per_px, 2)} m")
             else:
                 self.status.emit(f"x {x:.0f}   y {y:.0f} Pixel")
+
+
+def _wrapped(fm: QFontMetricsF, text: str, width: float) -> str:
+    """Bricht `text` an Wörtern um, damit er in schmalen Fenstern ganz zu lesen ist."""
+    lines = [""]
+    for word in text.split():
+        longer = f"{lines[-1]} {word}".strip()
+        if lines[-1] and fm.horizontalAdvance(longer) > width:
+            lines.append(word)
+        else:
+            lines[-1] = longer
+    return "\n".join(lines)
+
+
+def _straight(near, x, y) -> tuple[float, float]:
+    """Stelle auf dem nächsten Vielfachen von 45° um `near`."""
+    px, py = near
+    r, a = math.hypot(x - px, y - py), math.atan2(y - py, x - px)
+    a = round(a / (math.pi / 4)) * math.pi / 4
+    return px + r * math.cos(a), py + r * math.sin(a)
 
 
 def _pos_of(e):

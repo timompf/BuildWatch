@@ -102,7 +102,7 @@ def test_columns_keep_width(cam):
         win.doc.select([e.id])
         places(win)
         assert (win.left.width(), win.canvas.geometry(), win.right.width()) == wide, t
-    for i in range(3):
+    for i in range(win.side.count()):
         win.side.setCurrentIndex(i)
         places(win)
         assert (win.left.width(), win.canvas.geometry(), win.right.width()) == wide
@@ -145,7 +145,7 @@ def test_slot_keeps_height_and_full_text(qtbot):
 
 def test_catalog_filters_keep_layout(win):  # noqa: F811
     v = win.devices.catalog
-    win.devices.tabs.setCurrentWidget(v)
+    win.devices.show_catalog("Axis")
     before = places(win)
     for b in [*v.lines.values(), *v.forms.values(), *v.chips.values()]:
         if b.isEnabled():
@@ -225,8 +225,9 @@ def test_floors_keep_layout(cam):
 
 def test_long_text_is_not_squeezed(win):  # noqa: F811
     from PySide6.QtWidgets import QPlainTextEdit
+    win.show_project()
     places(win)
-    assert {w.height() for w in win.inspector.findChildren(QPlainTextEdit) if w.isVisible()} == {72}
+    assert {w.height() for w in win.project.findChildren(QPlainTextEdit) if w.isVisible()} == {72}
 
 
 def test_buildings_in_zone_keep_layout(cam):
@@ -267,15 +268,15 @@ def test_notes_keep_layout(cam):
     next(c for c in win.inspector.findChildren(QCheckBox) if c.text() == "Notiz mit Nummer").click()
     assert n.numbered and not moved(before, places(win.inspector.widget()))
 
-    win.doc.select([])
-    fold = next(f for f in win.inspector.findChildren(Fold) if f.title == "Notizen")
+    win.show_project()
+    fold = next(f for f in win.project.findChildren(Fold) if f.title == "Notizen")
     fold.head.setChecked(True)
-    before = places(win.inspector.widget())
+    before = places(win.project.widget())
     area = fold.findChild(QScrollArea).widget()  # dessen Inhalt darf wachsen, er rollt
     inner = {id(area), *map(id, area.findChildren(QWidget))}
     win.doc.sheet.notes += [Note(text=f"Notiz {i} " * 12, x=i, y=i, numbered=True) for i in range(12)]
     win.doc.touch()
-    after = places(win.inspector.widget())
+    after = places(win.project.widget())
     assert not moved({k: v for k, v in before.items() if k not in inner}, {k: v for k, v in after.items() if k not in inner})
 
 

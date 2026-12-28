@@ -42,6 +42,7 @@ class Options:
     others: bool = True  # die übrigen Geschosse blass dazu
     hidden: bool = True  # im Plan Ausgeblendetes weglassen
     groups: frozenset | None = None  # nur Geräte dieser Gewerke, None = alle
+    alert: frozenset = frozenset()  # Geräte mit doppeltem Kennzeichen, nur in der Ansicht
     symbol: float = 1.0  # Größe der Gerätesymbole, im Ausdruck kleiner
 
 
@@ -118,6 +119,10 @@ def plate(p: QPainter, x: float, y: float, text: str, u: float, bg="#FFFFFF", fg
 
 def num(v: float, digits: int = 1) -> str:
     return f"{v:.{digits}f}".replace(".", ",")
+
+
+def level_text(lev: catalog.Level) -> str:
+    return f"{lev.name}, ab {num(lev.px_m, 0 if lev.px_m % 1 == 0 else 1)} px/m"
 
 
 def paint_sheet(p: QPainter, sheet: Sheet, st: Settings, covs: dict, u: float, bg: Background | None = None,
@@ -280,7 +285,7 @@ def _device(p, d, u, opt, selection):
     icons.draw_device(p, d.type, SYMBOL * opt.symbol, d.bearing, MARK if d.id in selection else None)
     p.restore()
     if opt.labels and d.name:
-        plate(p, d.x, d.y + SYMBOL * opt.symbol * 0.62 * u, d.name, u)
+        plate(p, d.x, d.y + SYMBOL * opt.symbol * 0.62 * u, d.name, u, *(("#B3261E", "#FFFFFF") if d.id in opt.alert else ()))
 
 
 def _notes(p, sheet: Sheet, u, opt, selection, marks):

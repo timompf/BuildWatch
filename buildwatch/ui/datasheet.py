@@ -8,9 +8,9 @@ from PySide6.QtCore import QMarginsF, QPointF, QRectF, Qt, QUrl
 from PySide6.QtGui import QColor, QImage, QPageLayout, QPageSize, QPainter, QPalette, QPdfWriter, QPen, QTextDocument
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QMessageBox, QTextBrowser, QVBoxLayout
 
-from .. import catalog, limits, optics, products
+from .. import alarm, catalog, limits, optics, products
 from ..model import Settings
-from . import theme
+from . import makersheet, theme
 from .render import num
 from .widgets import button, fixed_scroll
 
@@ -194,8 +194,11 @@ def document(p: products.Product, norm: str, colors: dict, parent=None) -> QText
     doc = QTextDocument(parent)
     doc.setDefaultFont(theme.font(14))
     doc.setDocumentMargin(4)
-    doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl("sicht"), drawing(p, norm, colors))
-    doc.setHtml(html(p, norm, colors))
+    if isinstance(p, alarm.Model):
+        doc.setHtml(makersheet.html(p, colors))
+    else:
+        doc.addResource(QTextDocument.ResourceType.ImageResource, QUrl("sicht"), drawing(p, norm, colors))
+        doc.setHtml(html(p, norm, colors))
     doc.setMetaInformation(QTextDocument.MetaInformation.DocumentTitle, f"Datenblatt {p.name}")
     return doc
 
@@ -233,7 +236,7 @@ class DataSheet(QDialog):
         super().__init__(parent)
         self.product, self.norm = p, norm
         self.setWindowTitle(f"Datenblatt {p.name}")
-        self.resize(W + 90, 780)
+        self.resize(W + 90, 620 if isinstance(p, alarm.Model) else 780)
         self.view = QTextBrowser()
         self.view.setAccessibleName(f"Datenblatt {p.name}")
         self.view.setOpenExternalLinks(True)

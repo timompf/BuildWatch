@@ -37,6 +37,7 @@ const js = (expression, ms = 20000) => new Promise((j, n) => {
 /** Element antippen wie ein Finger, an seiner Stelle auf dem Bildschirm. */
 async function tippe(q, dx = .5, dy = .5) {
   const lage = () => js(`(() => { const b = document.querySelector(${JSON.stringify(q)}).getBoundingClientRect(); return [(b.x + b.width * ${dx}) * devicePixelRatio, (b.y + b.height * ${dy}) * devicePixelRatio]; })()`);
+  await bis(`Element ${q}`, () => js(`!!document.querySelector(${JSON.stringify(q)})`), 20000);
   let [x, y] = await lage();
   for (let n = 0; n < 20; n++) { // Tastatur und Fenster können sich noch bewegen
     await warte(250);
@@ -44,8 +45,15 @@ async function tippe(q, dx = .5, dy = .5) {
     if (a === x && b === y) break;
     [x, y] = [a, b];
   }
-  sh(`input tap ${Math.round(x)} ${Math.round(y + oben)}`);
-  await warte(600);
+  // Nach einem Wechsel der Ansicht verschluckt der Emulator manchmal einen Tipp. Wiederholt wird nur, was die Seite nicht erreicht hat
+  const vorher = await js("globalThis.tipps");
+  for (let n = 0; n < 3; n++) {
+    sh(`input tap ${Math.round(x)} ${Math.round(y + oben)}`);
+    await warte(600);
+    for (let k = 0; k < 10 && await js("globalThis.tipps") === vorher; k++) await warte(300);
+    if (await js("globalThis.tipps") !== vorher) return;
+    console.log(`Tipp auf ${q} kam nicht an`);
+  }
 }
 let oben = 0;
 
@@ -60,10 +68,10 @@ sh(`am start -W -n ${APP}/.Haupt`);
 await verbinden();
 await bis("Übersicht", () => js(`document.body.innerText.includes("Noch kein Projekt")`));
 // Abstand der Seite zum oberen Rand messen: einmal tippen und nachsehen, wo es ankommt. Die Angaben von dumpsys stimmen kurz nach dem Start nicht
-await js(`addEventListener("pointerdown", e => { globalThis.tipp = e.clientY; }, true)`);
+await js(`addEventListener("pointerdown", e => { globalThis.tipp = e.clientY; globalThis.tipps = (globalThis.tipps ?? 0) + 1; }, true)`);
 await warte(2000);
-sh("input tap 540 1200");
-oben = 1200 - await bis("Probetipp", () => js("globalThis.tipp")) * await js("devicePixelRatio");
+// Kurz nach dem Start verschluckt der Emulator manchmal einen Tipp, deshalb wiederholen, bis einer ankommt
+oben = 1200 - await bis("Probetipp", async () => { sh("input tap 540 1200"); await warte(1000); return js("globalThis.tipp"); }) * await js("devicePixelRatio");
 bild("1-start");
 const [w, h, d] = await js("[innerWidth, innerHeight, devicePixelRatio]");
 sag(`App startet, ${w} × ${h} Punkte bei ${d}-facher Auflösung, Statusleiste ${Math.round(oben)} px, ${await js("navigator.userAgent.match(/Chrome\\/\\d+/)[0]")}`);
@@ -140,7 +148,7 @@ await tippe(".fotos .neu");
 const kamera = await bis("Kamera geöffnet", () => { const v = vorn(); return !v.startsWith(APP) && v; }, 20000);
 sag(`Kamera öffnet: ${kamera}`);
 // Erst wieder „Zurück“, wenn die Kamera sicher noch offen ist: Ein zweites trifft sonst die App und schließt das Projekt
-for (let i = 0; i < 6 && !vorn().startsWith(APP); i++) { sh("input keyevent KEYCODE_BACK"); for (let n = 0; n < 12 && !vorn().startsWith(APP); n++) await warte(500); }
+for (let i = 0; i < 6 && !vorn().startsWith(APP); i++) { sh("input keyevent KEYCODE_BACK"); for (let n = 0; n < 40 && !vorn().startsWith(APP); n++) await warte(500); }
 await bis("Zurück aus der Kamera", () => vorn().startsWith(APP));
 await tippe(".werkzeug button:nth-child(3)");
 for (const [x, y] of [[.3, .4], [.7, .4], [.7, .6]]) await tippe(".flaeche canvas", x, y);

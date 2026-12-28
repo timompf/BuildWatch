@@ -1,4 +1,4 @@
-"""Prüfungen im installierten Windows-Programm: BuildWatch.exe --python windows\\pruefen.py bausteine|tests|summe"""
+"""Prüfungen im installierten Windows-Programm: BuildWatch.exe --python windows\\pruefen.py bausteine|tests|summe|update"""
 import hashlib
 import importlib
 import os
@@ -87,11 +87,12 @@ def bausteine(out: Path):
 
 
 def tests(platform: str):
-    """Verteilt die Testdateien auf vier Läufe nebeneinander."""
+    """Verteilt die Testdateien auf sechs Läufe nebeneinander."""
     import subprocess
     big = ["test_ui.py", "test_docwindow.py", "test_review.py"]
     folder = here.parent / "tests"
-    groups = [[b] for b in big] + [sorted(p.name for p in folder.glob("test_*.py") if p.name not in big)]
+    rest = sorted(p.name for p in folder.glob("test_*.py") if p.name not in big)
+    groups = [[b] for b in big] + [rest[i::3] for i in range(3)]
     env = dict(os.environ, QT_QPA_PLATFORM=platform)
     runs = [subprocess.Popen([sys.executable, "--python", __file__, "teil", *(str(folder / n) for n in g)], text=True, encoding="utf-8",
                              errors="replace", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env) for g in groups]
@@ -113,6 +114,13 @@ def teil(files):
     return pytest.main(["-q", "--tb=short", "-p", "no:cacheprovider", *files])
 
 
+def update(msi: Path):
+    """Installiert wie das Update im Programm. Danach muss BuildWatch von selbst wieder starten."""
+    from buildwatch import updates
+    assert updates.kind() == "windows", sys.executable
+    updates.install_windows(msi)
+
+
 def summe(root: Path):
     """Eine Prüfsumme je Teil: zeigt, ob zwei Bauten denselben Inhalt haben."""
     parts = {}
@@ -129,4 +137,4 @@ if __name__ == "__main__":
         sys.exit(tests(sys.argv[2]))
     if sys.argv[1] == "teil":
         sys.exit(teil(sys.argv[2:]))
-    {"bausteine": bausteine, "summe": summe}[sys.argv[1]](Path(sys.argv[2]).resolve())
+    {"bausteine": bausteine, "summe": summe, "update": update}[sys.argv[1]](Path(sys.argv[2]).resolve())

@@ -12,7 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import QBuffer, QIODevice, QMarginsF, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
-from .. import APP_NAME, __version__, calc, catalog, floors, layers, notes, plansets, products, racks
+from .. import APP_NAME, __version__, calc, catalog, floors, heads, layers, notes, plansets, products, racks
 from ..model import PrintSet, floors_of
 from . import icons, render
 from .doc import Doc
@@ -43,6 +43,11 @@ def shown_notes(doc: Doc, opt, sheet=None) -> list:
     return [x for x in notes.items(doc.project) if x.id in ids]
 
 
+def _each(d, field: str) -> str:
+    """Wert des Geräts, bei einzeln eingestellten Sensoren alle der Reihe nach."""
+    return " / ".join(num(getattr(v, field), 0) for v in (heads.views(d) if heads.mixed(d) else [d]))
+
+
 def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
     head = ["Kennzeichen", "Gerät", "Produkt", "Plan", "Höhe ab Boden (m)", "Über Gelände (m)", "Ausrichtung (°)", "Winkel (°)", "Reichweite (m)",
             "Auflösung", "PoE (W)", "Preis (€)", "Notiz"]
@@ -52,8 +57,8 @@ def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
         for d in sorted(s.devices, key=lambda d: d.name):
             t = catalog.get(d.type)
             area, cam, cov = t.coverage != "none", t.coverage == "camera", covs.get(d.id)
-            rows.append([d.name, t.label, d.product, s.place(d), "" if d.rack else num(d.height, 2), num(floors.base(s, d.floor) + d.height, 2) if s.floors and not d.rack else "", num(d.bearing, 0) if area else "",
-                         num(d.hfov, 0) if area else "", num(cov.far) if cov else "",
+            rows.append([d.name, t.label, d.product, s.place(d), "" if d.rack else num(d.height, 2), num(floors.base(s, d.floor) + d.height, 2) if s.floors and not d.rack else "", _each(d, "bearing") if area else "",
+                         _each(d, "hfov") if area else "", num(cov.far) if cov else "",
                          f"{d.res_w} × {d.res_h}" if cam else "", num(d.poe_w) if d.poe_w else "",
                          num(d.price, 2) if d.price else "", d.note.replace("\n", " ")])
     return head, rows
@@ -342,8 +347,9 @@ class Page:
                 c.setAlpha(110)
                 p.setBrush(c)
                 p.drawRect(QRectF(lx, ly + 1, 12, 9))
-                self.text(QRectF(lx + 18, ly - 0.5, side - 18, 12), f"{lev.name}, ab {num(lev.px_m, 0 if lev.px_m % 1 == 0 else 1)} px/m", 8.2)
-                ly += 13
+                self.text(QRectF(lx + 18, ly - 0.5, side - 18, 12), render.level_text(lev), 8.2)
+                self.text(QRectF(lx + 18, ly + 10, side - 18, 10), lev.hint, 7.2, MUTED)
+                ly += 21.5
             if gone := catalog.hidden(st):
                 text = "Nicht gezeichnet: " + ", ".join(v.name.split(" (")[0] for v in reversed(gone)) + "."
                 h = 11 * (1 + len(text) // 62)
@@ -384,10 +390,11 @@ class Page:
             ly += 8
         if part.zones and opt.zones and space(50):
             section("Zonen")
-            for z, r in part.zone_pairs(zones):
-                if floor is not None and r.floor != floor or r.floor not in floors_of(z):
-                    continue
-                if not space(40):
+            pairs = [(z, r) for z, r in part.zone_pairs(zones) if (floor is None or r.floor == floor) and r.floor in floors_of(z)]
+            for i, (z, r) in enumerate(pairs):
+                if not space(40 if i == len(pairs) - 1 else 52):
+                    n = len(pairs) - i
+                    self.text(QRectF(lx, ly, side, 12), f"und {n} weitere Zone{'n' if n > 1 else ''} ohne Platz auf diesem Blatt", 7.5, MUTED)
                     break
                 self.text(QRectF(lx, ly, side, 11), f"{z.name}, {sheet.floor_name(r.floor)}" if floor is None and z.also else z.name, 8.2, weight=QFont.Weight.DemiBold)
                 used = self.text(QRectF(lx, ly + 10, side, 60), zone_text(self.doc, z, r, sheet), 7.4, MUTED if r.ok else QColor("#B3261E"))

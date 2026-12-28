@@ -292,6 +292,10 @@ def _tool(p: QPainter, name: str, c: QColor) -> None:
         path.arcTo(R(9, 9, 10, 10), 90, -180)
         path.lineTo(9, 19)
         p.drawPath(path), L(5, 9, 9, 5), L(5, 9, 9, 13)
+    elif name == "project":
+        p.drawRoundedRect(R(4, 7, 16, 13), 1.5, 1.5), p.drawPolyline(_poly((9, 7), (9, 4), (15, 4), (15, 7))), L(8, 12, 16, 12), L(8, 16, 13, 16)
+    elif name == "search":
+        p.drawEllipse(R(4, 4, 12, 12)), L(14.3, 14.3, 20, 20)
     elif name == "layers":
         p.drawPolygon(_poly((12, 3), (21, 8), (12, 13), (3, 8)))
         p.drawPolyline(_poly((3, 12), (12, 17), (21, 12))), p.drawPolyline(_poly((3, 16), (12, 21), (21, 16)))

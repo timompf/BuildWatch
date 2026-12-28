@@ -52,7 +52,8 @@ def test_hint_of_walls_zones_buildings_and_floors(plan):
     win.doc.set_floor("ba")
     assert "3,00 m über Gelände. Alle Höhen" in hints(win)
     win.doc.set_floor("")
-    assert "Gelände ist 0,00 m" in hints(win) and "Gilt ab dem Boden des Geschosses" in hints(win)
+    assert "Gelände ist 0,00 m" in hints(win)
+    assert any("Gilt ab dem Boden des Geschosses" in w.text() for w in win.project.widget().findChildren(Slot))
 
 
 def test_plan_with_one_level_does_not_claim_ground(plan):

@@ -1,10 +1,12 @@
-"""Rechte Seite: Eigenschaften der Auswahl oder des Projekts."""
+"""Rechte Seite: Eigenschaften der Auswahl, des Plans und des Projekts."""
 from __future__ import annotations
+
+import math
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, layers, limits, optics, products, racks, trees
+from .. import calc, catalog, coverage, floors, heads, layers, limits, naming, optics, products, racks, shapes, trees
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
@@ -18,27 +20,18 @@ RESOLUTIONS = [(1920, 1080, "2 MP (1920 × 1080)"), (2560, 1440, "4 MP (2560 × 
                (4096, 1800, "7 MP Panorama (4096 × 1800)"), (1280, 720, "1 MP (1280 × 720)")]
 
 
-class Inspector(QScrollArea):
-    save_template = Signal(object)
-    measure_scale = Signal()
-    detect_scale = Signal()
-    find_walls = Signal()
-    pick_product = Signal()
+class Page(QScrollArea):
+    """Rollende Seite aus Formularen, die sich mit jeder Änderung auffrischt."""
 
     def __init__(self, doc: Doc):
         super().__init__()
         self.doc = doc
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # sonst ein leerer Halt beim Tabben, die Felder rollen von selbst ins Bild
         fixed_scroll(self)
-        self._shown = None
         self.forms: list[Form] = []
         self._refresh = []
-        doc.selection_changed.connect(self.rebuild)
-        doc.replaced.connect(self.rebuild)
-        doc.floor_changed.connect(self.rebuild)
-        doc.changed.connect(self.refresh)
-        self.rebuild()
 
     def _form(self, targets) -> Form:
         f = Form(self.doc.touch)
@@ -52,37 +45,142 @@ class Inspector(QScrollArea):
         for r in self._refresh:
             r()
 
-    def rebuild(self):
+    def _section(self, text):
+        self.box.addWidget(label(text, "section"))
+
+    def _fold(self, title, hint=None, open_=False) -> QVBoxLayout:
+        f = Fold(title, open_, hint)
+        self.box.addWidget(f)
+        self._refresh.append(f.refresh)
+        return f.box
+
+    def _build(self, fill, at: int):
+        """Baut die Seite mit `fill` neu auf und rollt an die Stelle `at`."""
         self.forms, self._refresh = [], []
         body = QWidget()
         body.setObjectName("side")
         self.box = QVBoxLayout(body)
         self.box.setContentsMargins(16, 16, 16, 16)
         self.box.setSpacing(8)
+        fill()
+        self.box.addStretch()
+        self.setWidget(body)
+        self.refresh()
+        body.adjustSize()
+        self.verticalScrollBar().setValue(at)
+
+
+class ProjectPage(Page):
+    """Reiter „Projekt“: alles, was für das ganze Projekt gilt, unabhängig von der Auswahl im Plan."""
+    # Abschnitt: Stichwörter, unter denen ihn die Funktionssuche findet
+    SECTIONS = {"Bewertung": "Norm Zielhöhe Nachtansicht", "Speicher und Kabel": "Speicherdauer Kabelreserve Aufzeichnung",
+                "Hinweisschild": "Nutzung Bundesland Datenschutz", "Notizen": "Ausgabe Anhang", "Änderungsstand": "Revision Version",
+                "Varianten": "Kopie Alternative", "Fotos der Begehung": "Bilder", "Preise für Material": "Kosten Zubehör"}
+
+    def __init__(self, doc: Doc):
+        super().__init__(doc)
+        doc.replaced.connect(self.rebuild)
+        doc.changed.connect(self.refresh)
+        self.rebuild()
+
+    def rebuild(self):
+        self._build(self._fill, self.verticalScrollBar().value())
+
+    def open_section(self, title: str = ""):
+        """Klappt einen Abschnitt auf und zeigt ihn, ohne Titel das erste Feld."""
+        fold = next((f for f in self.widget().findChildren(Fold) if f.title == title), None)
+        if not fold:
+            self.verticalScrollBar().setValue(0)
+            self.first.setFocus(Qt.FocusReason.ShortcutFocusReason)
+            return
+        fold.head.setChecked(True)
+        fold.head.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        QTimer.singleShot(0, fold, lambda: self.verticalScrollBar().setValue(fold.y()))  # die Höhe steht erst nach dem Aufklappen fest
+
+    def _fill(self):
+        p, st = self.doc.project, self.doc.project.settings
+        self.box.addWidget(label("Projekt", "heading"))
+        f = self._form([p])
+        self.first = f.text("Name", "name")
+        f.text("Projektnummer", "number")
+        f.text("Kunde", "customer")
+        f.text("Adresse", "address")
+        f.text("Bearbeiter", "author")
+        f.long_text("Notiz", "note")
+        self.box.addLayout(f)
+        box = self._fold("Bewertung", lambda: catalog.NORMS[st.norm][0], True)
+        f = self._form([st])
+        old = st.norm
+
+        def norm_changed(_):
+            nonlocal old
+            catalog.change_norm(p, old, st.norm)
+            old = st.norm
+        f.choice("Norm", "norm", [(k, v[0]) for k, v in catalog.NORMS.items()], after=norm_changed)
+        f.number("Zielhöhe", "target_h", 0, 10, 0.1, 2, "m", tip="Höhe, in der eine Person erfasst werden soll, meist das Gesicht")
+        f.addRow(aim := Slot(2))
+        aim.setText("Gilt ab dem Boden des Geschosses, auf dem das Ziel steht, im Freien ab Gelände.")
+        f.check("Nachtansicht", "night", tip="Sichtweite höchstens bis zur IR-Reichweite. Glas spiegelt das IR-Licht und sperrt.")
+        box.addLayout(f)
+        box = self._fold("Speicher und Kabel", lambda: f"{num(st.retention_days, 0 if st.retention_days % 1 == 0 else 1)} Tage, {st.cable_reserve:.0f} %")
+        f = self._form([st])
+        f.number("Speicherdauer", "retention_days", 0.5, 365, 1, 1, "Tage",
+                 tip="Übliche Obergrenze der Datenschutzbehörden: 72 Stunden, in Niedersachsen 48 Stunden")
+        f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
+        box.addLayout(f)
+        details.sign(self)
+        details.notes_fold(self)
+        details.revisions(self)
+        details.variants(self)
+        details.photos(self, None)
+        details.prices(self)
+
+
+class Inspector(Page):
+    """Reiter „Eigenschaften“: Auswahl im Plan, ohne Auswahl der Plan und sein Geschoss."""
+    save_template = Signal(object)
+    measure_scale = Signal()
+    detect_scale = Signal()
+    find_walls = Signal()
+    pick_product = Signal()
+    project_asked = Signal()
+    extend_line = Signal()
+
+    def __init__(self, doc: Doc):
+        super().__init__(doc)
+        self._shown = None
+        doc.selection_changed.connect(self.rebuild)
+        doc.replaced.connect(self.rebuild)
+        doc.floor_changed.connect(self.rebuild)
+        doc.point_changed.connect(self.refresh)
+        doc.changed.connect(self.refresh)
+        self.rebuild()
+
+    def rebuild(self):
         sel = self.doc.selected()
-        kinds = {type(e) for e in sel}
         shown = {(type(e).__name__, (catalog.get(e.type).coverage or e.type) if isinstance(e, Device) else "") for e in sel}
         at = self.verticalScrollBar().value() if shown == self._shown else 0  # gleiche Art: Stelle beibehalten
         self._shown = shown
+        self._build(lambda: self._fill(sel), at)
+
+    def _fill(self, sel):
+        kinds = {type(e) for e in sel}
         if not sel:
-            self._project()
+            self._plan()
         elif len(kinds) > 1:
             self.box.addWidget(label(f"{len(sel)} Elemente ausgewählt", "heading"))
             self.box.addWidget(label("Verschieben, duplizieren oder löschen. Eigenschaften gibt es für Elemente gleicher Art.", "muted", True))
         else:
             {Device: self._device, Obstacle: self._obstacle, Zone: self._zone, Cable: self._cable,
              Note: self._note}[kinds.pop()](sel)
+            if len(sel) == 1 and shapes.editable(sel[0]):
+                self._points(sel[0])
         if sel:
             self._floor_choice(sel)
             camera = len(sel) == 1 and isinstance(sel[0], Device) and catalog.get(sel[0].type).coverage == "camera"
             self.box.addSpacing(8)
             self.box.addLayout(cells(button("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24)), button("Löschen", self.delete),
                                      button("Als Vorlage", lambda: self.save_template.emit(sel[0])) if camera else None))
-        self.box.addStretch()
-        self.setWidget(body)
-        self.refresh()
-        body.adjustSize()
-        self.verticalScrollBar().setValue(at)
 
     def _floor_choice(self, sel):
         s = self.doc.sheet
@@ -240,20 +338,11 @@ class Inspector(QScrollArea):
                 w.setText(f"{lead} je Geschoss ab dessen Boden.\n{what}" + " und ".join(tops))
         self._refresh.append(show)
 
-    def _section(self, text):
-        self.box.addWidget(label(text, "section"))
-
-    def _fold(self, title, hint=None, open_=False) -> QVBoxLayout:
-        f = Fold(title, open_, hint)
-        self.box.addWidget(f)
-        self._refresh.append(f.refresh)
-        return f.box
-
-    # --- Projekt und Plan ---
-    def _project(self):
-        p, s, st = self.doc.project, self.doc.sheet, self.doc.project.settings
+    # --- Plan ---
+    def _plan(self):
+        s = self.doc.sheet
+        self.box.addWidget(label("Plan", "heading"))
         if s:
-            self.box.addWidget(label("Plan", "heading"))
             f = self._form([s])
             f.text("Name", "name")
             self.box.addLayout(f)
@@ -271,7 +360,7 @@ class Inspector(QScrollArea):
                     info.setObjectName("bad")
                 info.style().polish(info)
             self._refresh.append(scale_text)
-            self.box.addLayout(cells(button("Anlegen", self.measure_scale.emit), button("Erkennen", self.detect_scale.emit)))
+            self.box.addLayout(cells(button("Maßstab anlegen", self.measure_scale.emit), button("Maßstab erkennen", self.detect_scale.emit)))
             self.box.addWidget(button("Wände im Plan erkennen", self.find_walls.emit))
             f = self._form([s])
             f.check("Plan in Graustufen", "gray")
@@ -285,42 +374,10 @@ class Inspector(QScrollArea):
                      tip="Richtung von Norden im Plan, 0° zeigt nach oben. Damit prüft BuildWatch das Gegenlicht.")
             self.box.addLayout(f)
             self._floor(s)
-
-        box = self._fold("Bewertung", lambda: catalog.NORMS[st.norm][0], True)
-        f = self._form([st])
-        old = st.norm
-
-        def norm_changed(_):
-            nonlocal old
-            catalog.change_norm(p, old, st.norm)
-            old = st.norm
-        f.choice("Norm", "norm", [(k, v[0]) for k, v in catalog.NORMS.items()], after=norm_changed)
-        f.number("Zielhöhe", "target_h", 0, 10, 0.1, 2, "m", tip="Höhe, in der eine Person erfasst werden soll, meist das Gesicht")
-        f.addRow(aim := Slot(2))
-        aim.setText("Gilt ab dem Boden des Geschosses, auf dem das Ziel steht, im Freien ab Gelände.")
-        f.check("Nachtansicht", "night", tip="Sichtweite höchstens bis zur IR-Reichweite. Glas spiegelt das IR-Licht und sperrt.")
-        box.addLayout(f)
-        box = self._fold("Speicher und Kabel", lambda: f"{num(st.retention_days, 0 if st.retention_days % 1 == 0 else 1)} Tage, {st.cable_reserve:.0f} %")
-        f = self._form([st])
-        f.number("Speicherdauer", "retention_days", 0.5, 365, 1, 1, "Tage",
-                 tip="Übliche Obergrenze der Datenschutzbehörden: 72 Stunden, in Niedersachsen 48 Stunden")
-        f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
-        box.addLayout(f)
-        details.sign(self)
-        details.notes_fold(self)
-        box = self._fold("Projekt", lambda: p.name, True)
-        f = self._form([p])
-        f.text("Name", "name")
-        f.text("Projektnummer", "number")
-        f.text("Kunde", "customer")
-        f.text("Adresse", "address")
-        f.text("Bearbeiter", "author")
-        f.long_text("Notiz", "note")
-        box.addLayout(f)
-        details.revisions(self)
-        details.variants(self)
-        details.photos(self, None)
-        details.prices(self)
+        else:
+            self.box.addWidget(label("Noch kein Plan geladen. Danach stehen hier Maßstab und Geschosse, nach einem Klick im Plan die Angaben zum Element.", "muted", True))
+        self.box.addSpacing(8)
+        self.box.addWidget(button("Projekt-Eigenschaften", self.project_asked.emit))
 
     # --- Geräte ---
     def _device(self, sel: list[Device]):
@@ -331,6 +388,18 @@ class Inspector(QScrollArea):
         f = self._form(sel)
         if len(sel) == 1:
             f.text("Kennzeichen", "name")
+            f.addRow(taken := Slot(1))
+
+            def show_taken():
+                same = naming.twins(self.doc.project, d)
+                name = "bad" if same else "muted"
+                if taken.objectName() != name:
+                    taken.setObjectName(name)
+                    taken.style().polish(taken)
+                where = {e.id: s.place(e) for s in self.doc.project.sheets for e in s.devices}
+                taken.setText("Doppelt, auch: " + "; ".join(f"{where[e.id]}, {catalog.get(e.type).label}" for e in same) if same else
+                              "Im Projekt nur einmal vergeben." if d.name.strip() else "Kein Kennzeichen.")
+            self._refresh.append(show_taken)
         f.text("Produkt", "product", tip="Hersteller und Modell")
         camera = same and t.coverage == "camera"
         if not camera:
@@ -386,11 +455,25 @@ class Inspector(QScrollArea):
     def _camera(self, sel: list[Device]):
         d = sel[0]
 
+        multi = all(len(e.heads) > 1 for e in sel)
+        head = self.doc.head if multi and len(sel) == 1 and (self.doc.head or 0) < len(d.heads) else None
+        aims = [t for e in sel for t in heads.targets(e, head)] if multi else sel  # ein Sensor grenzt seine Werte selbst ein
+        eye = aims[0]
+
         def from_focal(c):
-            products.set_focal(c, c.focal)
+            if isinstance(c, Device):
+                if c.head_hfov:
+                    c.focal = heads.view(c, 0).focal
+                else:
+                    products.set_focal(c, c.focal)
 
         def from_angle(c):
-            products.set_hfov(c, c.hfov)
+            if isinstance(c, Device):
+                products.set_hfov(c, c.hfov)
+
+        def fit_in(c):
+            if isinstance(c, Device):
+                limits.clamp(c)
 
         prod = products.find(d.product)
         spec = Slot(2)
@@ -420,7 +503,9 @@ class Inspector(QScrollArea):
             fit.style().polish(fit)
             fit_btn.setEnabled(bool(bad) or old)
             why_not = {k: v for e in sel for k, v in limits.locks(e).items()}
-            if d.tilt_auto:
+            if head is not None:
+                why_not |= limits.head_locks(d)
+            if eye.tilt_auto:
                 why_not.setdefault("tilt", "Folgt der Reichweite. Zum Einstellen „Neigung automatisch“ abwählen")
             for key, w in fields.items():
                 if w.property("tip") is None:
@@ -428,11 +513,15 @@ class Inspector(QScrollArea):
                 w.setEnabled(key not in why_not)
                 w.setToolTip(why_not.get(key) or w.property("tip"))
             if p:
-                span = limits.tilt(d) or (-45, 90)
-                self._span(fields["tilt"], *span, fields["tilt"].value() if d.tilt_auto else d.tilt)
+                lim = limits.tilt(d if head is None else eye.view)
+                span = lim or (-45, 90)
+                self._span(fields["tilt"], *span, fields["tilt"].value() if eye.tilt_auto else eye.tilt)
                 self._span(fields["pan_range"], 0, limits.pan_max(p), d.pan_range)
                 self._span(fields["fps"], 1, p.spec.fps or 120, d.fps)
-                fields["tilt"].setToolTip(fields["tilt"].toolTip() + (f"\nMöglich {num(span[0], 0)}° bis {num(span[1], 0)}°" if limits.tilt(d) else ""))
+                fields["tilt"].setToolTip(fields["tilt"].toolTip() + (f"\nMöglich {num(span[0], 0)}° bis {num(span[1], 0)}°" if lim else ""))
+                if head is not None and (way := limits.turn(d, head)):
+                    a, b = ((d.bearing + way[0] + v) % 360 for v in way[1:])
+                    fields["bearing"].setToolTip(fields["bearing"].toolTip() + f"\nMöglich im Uhrzeigersinn von {num(a, 0)}° bis {num(b, 0)}°")
         self._section("Reichweite")
         bars = Levels()
         self.box.addWidget(bars)
@@ -456,6 +545,18 @@ class Inspector(QScrollArea):
             sheet, st = self.doc.sheet, self.doc.project.settings
             cov = self.doc.coverages().get(d.id) if sheet else None
             far, text = {}, ""
+
+            def eyes(c):
+                """Sensoren, um die es geht, mit ihrem Sichtbereich."""
+                pairs = list(zip(heads.views(d), c.heads)) if c.heads else [(d, c)]
+                return pairs if head is None else [pairs[head]]
+
+            def collect(c, drop):
+                """Weiteste Entfernung je Stufe, bei mehreren Sensoren die des besten."""
+                for lev in catalog.levels(st.norm):
+                    gs = [(coverage.ground(optics.distance_for(lev.px_m, v.res_w, v.hfov, v.lens), v.height + drop - st.target_h), e) for v, e in eyes(c)]
+                    if got := [min(g, e.reach) for g, e in gs if g > e.near and not e.visible.is_empty]:
+                        far[lev.px_m] = max(got)
             if not sheet or not sheet.m_per_px:
                 text = "Der Sichtbereich erscheint, sobald der Plan einen Maßstab hat."
             elif floors.in_building(sheet, d):
@@ -463,24 +564,18 @@ class Inspector(QScrollArea):
             elif cov and cov.below and cov.visible.is_empty:
                 text = f"Auf „{sheet.floor_name(d.floor)}“ nichts im Bild, Werte für unten."
                 k, c = next(iter(cov.below.items()))  # das tiefste Geschoss
-                drop = sheet.floor(d.floor).base - (sheet.floor(k).base if k else 0.0)
-                for lev in catalog.levels(st.norm):
-                    g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens), d.height + drop - st.target_h)
-                    if g > c.near:
-                        far[lev.px_m] = min(g, c.reach)
-            elif not cov or cov.visible.is_empty:
+                collect(c, sheet.floor(d.floor).base - (sheet.floor(k).base if k else 0.0))
+            elif not cov or eyes(cov)[0][1].visible.is_empty and (head is not None or cov.visible.is_empty):
                 text = "Kein Ziel in dieser Höhe im Bild. Neigung, Montagehöhe oder IR-Reichweite prüfen."
             else:
-                for lev in reversed(catalog.levels(st.norm)):
-                    g = coverage.ground(optics.distance_for(lev.px_m, d.res_w, d.hfov, d.lens), d.height - st.target_h)
-                    if g > cov.near:
-                        far[lev.px_m] = min(g, cov.reach)
-                text = f"Sichtbar ab {num(cov.near)} m bis {num(cov.reach)} m, {cov.visible.area:.0f} m²"
+                collect(cov, 0.0)
+                c = cov if head is None else cov.heads[head]
+                text = ("" if head is None else f"Sensor {head + 1}: ") + f"Sichtbar ab {num(c.near)} m bis {num(c.reach)} m, {c.visible.area:.0f} m²"
                 if st.night and d.ir_m is None:
                     text += "\nIR-Reichweite unbekannt, Nacht nicht begrenzt."
             if cov and cov.below:
                 text += "\nDarunter: " + ", ".join(f"{sheet.floor_name(k)} {c.visible.area:.0f} m²" for k, c in cov.below.items())
-            if cov and not cov.visible.is_empty and limits.tilt_stops(d, cov.tilt, cov.reach, st.target_h):
+            if cov and any(not c.visible.is_empty and limits.tilt_stops(v, c.tilt, c.reach, st.target_h) for v, c in eyes(cov)):
                 text += "\nFlacher lässt sich das Modell nicht neigen." + (" An der Wand reicht es weiter." if d.mounting == "decke" else "")
             bars.set_rows([(lev.name.split(" (")[0], lev.color, far.get(lev.px_m)) for lev in reversed(catalog.levels(st.norm))])
             info.setText(text)
@@ -488,8 +583,12 @@ class Inspector(QScrollArea):
         self._refresh.append(show_reach)
 
         self._section("Blickfeld")
+        if multi:
+            self._sensors(sel, head)
         f = self._form(sel)
-        f.number("Ausrichtung", "bearing", 0, 359.9, 5, 1, "°", tip="0° zeigt im Plan nach oben").setWrapping(True)
+        f.special = {"hfov": aims} | ({"bearing": aims} if head is not None else {})
+        turn = f.number("Ausrichtung", "bearing", 0, 359.9, 5, 1, "°", tip="0° zeigt im Plan nach oben" + (". Dreht das ganze Gerät" if multi and head is None else ""))
+        turn.setWrapping(True)
         lo, hi = (d.zoom[3], d.zoom[2]) if d.zoom else (1, 360)
         ang = f.number("Öffnungswinkel", "hfov", lo, hi, 1, 1, "°", after=from_angle, tip="Waagerechter Bildwinkel")
         f.number("Montagehöhe", "height", 0, 60, 0.1, 2, "m")
@@ -498,24 +597,25 @@ class Inspector(QScrollArea):
         self.box.addLayout(f)
 
         details.task(self, sel)
-        box = self._fold("Objektiv und Neigung", lambda: f"{num(d.focal)} mm, {num(tilt.value(), 0)}°")
+        box = self._fold("Objektiv und Neigung", lambda: f"{num(eye.focal)} mm, {num(tilt.value(), 0)}°")
         f = self._form(sel)
+        f.special = dict.fromkeys(("focal", "tilt", "tilt_auto"), aims)
         lo, hi = (d.zoom[0], d.zoom[1]) if d.zoom else (0.8, 300)
         foc = f.number("Brennweite", "focal", lo, hi, 0.1, 2, "mm", after=from_focal)
         lock = f.check("Winkel laut Datenblatt festhalten", "fov_locked", tip="Brennweite und Sensor ändern den Winkel dann nicht mehr")
         mount = f.choice("Montage an", "mounting", list(limits.MOUNTS.items()), after=limits.clamp, tip="Bestimmt bei Kuppeln, wie flach sich die Kamera neigen lässt")
-        auto = f.check("Neigung automatisch", "tilt_auto", after=limits.clamp, tip="Oberer Bildrand trifft das Ende der Reichweite")
-        tilt = f.number("Neigung", "tilt", -45, 90, 1, 1, "°", after=limits.clamp, tip="Nach unten, 90° blickt senkrecht nach unten")
+        auto = f.check("Neigung automatisch", "tilt_auto", after=fit_in, tip="Oberer Bildrand trifft das Ende der Reichweite")
+        tilt = f.number("Neigung", "tilt", -45, 90, 1, 1, "°", after=fit_in, tip="Nach unten, 90° blickt senkrecht nach unten")
 
         def show_tilt():
             cov = self.doc.coverages().get(d.id)
-            if d.tilt_auto and cov:
+            if eye.tilt_auto and cov:
                 tilt.blockSignals(True)
-                tilt.setValue(cov.tilt)
+                tilt.setValue(cov.heads[head or 0].tilt if cov.heads else cov.tilt)
                 tilt.blockSignals(False)
         self._refresh.append(show_tilt)
         pan = f.number("Schwenkbereich", "pan_range", 0, 360, 10, 0, "°", after=limits.clamp, tip="Bereich, den die Kamera im Betrieb abfährt. Nur für PTZ-Kameras, sonst 0")
-        fields |= dict(hfov=ang, focal=foc, fov_locked=lock, mounting=mount, tilt_auto=auto, tilt=tilt, pan_range=pan)
+        fields |= dict(bearing=turn, hfov=ang, focal=foc, fov_locked=lock, mounting=mount, tilt_auto=auto, tilt=tilt, pan_range=pan)
         box.addLayout(f)
 
         box = self._fold("Grenzen der Reichweite", lambda: ", ".join(
@@ -561,6 +661,43 @@ class Inspector(QScrollArea):
         details.site(self, sel)
         details.accessories(self, sel)
 
+    def _sensors(self, sel, head):
+        """Auswahl des Sensors, den die Felder darunter betreffen, und der Stand aller Sensoren."""
+        d, n = sel[0], len(sel[0].heads)
+        pick = Combo()
+        for i, text in enumerate(["Alle gemeinsam", *(f"Sensor {k + 1}" for k in range(n))] if len(sel) == 1 else ["Alle gemeinsam"]):
+            pick.addItem(text, i - 1)
+        pick.setCurrentIndex(0 if head is None else head + 1)
+        pick.setEnabled(len(sel) == 1)
+        pick.setAccessibleName("Einstellen")
+        pick.setToolTip("Welchen Sensor Ausrichtung, Winkel, Brennweite und Neigung betreffen.\nIm Plan die Nummer am Gerät anklicken oder ziehen")
+        # Erst nach dem Klick umschalten, der Wechsel baut diese Seite neu auf
+        pick.activated.connect(lambda i: QTimer.singleShot(0, lambda: self.doc.pick_head(i - 1 if i else None)))
+        f = self._form(sel)
+        f.row("Einstellen", pick)
+        self.box.addLayout(f)
+        state = Slot(n)
+        self.box.addWidget(state)
+        back = button("Sensoren zurücksetzen", lambda: self._even_out(sel))
+        back.setToolTip("Alle Sensoren wie Sensor 1 einstellen und in ihre Grundrichtung drehen")
+        self.box.addWidget(back)
+
+        def show():
+            cov = self.doc.coverages().get(d.id) if self.doc.sheet else None
+            lines = []
+            for i, v in enumerate(heads.views(d)):
+                lean = cov.heads[i].tilt if cov and cov.heads and v.tilt_auto else None if v.tilt_auto else v.tilt
+                lines.append(f"{i + 1}: {num(v.bearing, 0)}°, Winkel {num(v.hfov, 0)}°, Neigung " + ("automatisch" if lean is None else f"{num(lean, 0)}°"))
+            state.setText("\n".join(lines))
+            back.setEnabled(any(heads.mixed(e) for e in sel))
+        self._refresh.append(show)
+
+    def _even_out(self, sel):
+        for e in sel:
+            heads.reset(e)
+        self.doc.touch()
+        self.doc.commit()
+
     def _conform(self, sel):
         for e in sel:
             limits.conform(e)
@@ -580,6 +717,42 @@ class Inspector(QScrollArea):
         w.blockSignals(False)
 
     # --- Übriges ---
+    def _points(self, e):
+        """Punkte der Form: Stand des gewählten Punkts und was sich damit tun lässt."""
+        self._section("Punkte")
+        info = Slot(3)
+        self.box.addWidget(info)
+        more, less = button("Punkt einfügen", self.doc.insert_point), button("Punkt löschen", self.doc.remove_point)
+        self.box.addLayout(cells(more, less))
+        line = None
+        if isinstance(e, Obstacle) and e.kind in ("wall", "glass", "hedge"):
+            line = button("Linie weiterzeichnen", self.extend_line.emit)
+            self.box.addWidget(line)
+
+        def show():
+            held, spot, mpp = self._held([e]), self.doc.point, self.doc.sheet.m_per_px
+            on = not held and shapes.has(e, spot)
+            all_ = shapes.spots(e)
+            if held:
+                info.setText("Gesperrt. Entsperren mit Strg+L.")
+            elif on:
+                at = shapes.ring(e, spot[0])[spot[1]]
+                long = [f"{num(math.dist(at, q) * mpp, 2)} m" for q in shapes.neighbours(e, spot)] if mpp else []
+                info.setText(f"Punkt {all_.index(spot) + 1} von {len(all_)} gewählt." + (f"\nAngrenzend: {' und '.join(long)}" if long else ""))
+            elif len(all_) > shapes.MANY:
+                info.setText(f"{len(all_)} Punkte. Zum Ändern heranzoomen, bis im Plan die Quadrate erscheinen.")
+            else:
+                info.setText(f"{len(all_)} Punkte. Im Plan am Quadrat ziehen verschiebt einen, das Plus setzt einen neuen.")
+            more.setEnabled(not held)
+            more.setToolTip("Mitten in der Seite nach dem gewählten Punkt, sonst in der längsten (Einfg)")
+            less.setEnabled(on and shapes.can_remove(e, spot))
+            less.setToolTip("" if less.isEnabled() else "Gesperrt" if held else
+                            f"Es müssen mindestens {shapes.least(e, spot[0])} Punkte bleiben" if on else "Zuerst im Plan einen Punkt anklicken")
+            if line:
+                line.setEnabled(not held and shapes.extendable(e))
+                line.setToolTip("" if line.isEnabled() else "Gesperrt" if held else "Nur bei offenen Linien")
+        self._refresh.append(show)
+
     def _obstacle(self, sel):
         self.box.addWidget(label(catalog.OBSTACLES.get(sel[0].kind, "Hindernis") if len(sel) == 1 else f"{len(sel)} Hindernisse", "heading"))
         f = self._form(sel)

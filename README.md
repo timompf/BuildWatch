@@ -11,6 +11,8 @@ flatpak run io.github.timompf.BuildWatch
 
 Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
+Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Windows installiert es sie auf Klick, unter Linux nennt es den Befehl. Abschalten: „Hilfe“, „Nach Updates suchen“.
+
 ### Windows
 
 `BuildWatch.msi` doppelklicken (Windows 10 oder 11, 64 Bit). Eine neue Fassung ersetzt die alte. Das Paket ist nicht signiert, SmartScreen fragt daher nach.
@@ -25,15 +27,20 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 1. Bild, PDF, DXF oder DWG öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
 2. Erkannten Maßstab prüfen und übernehmen, sonst eine bekannte Strecke anlegen.
-3. Kamera aus der Palette setzen oder ein Axis-Modell wählen, am Griff drehen.
+3. Gerät aus „Allgemein“ setzen oder unter **Kataloge** ein Modell von Axis, Hekatron, Esser, Telenot oder Honeywell wählen, am Griff drehen.
+   Mehrere Sensoren: Nummer am Gerät anklicken oder ziehen, dann gelten Ausrichtung, Zoom und Neigung nur für diesen Sensor.
+   Die Leiste links lässt sich an ihrem rechten Rand breiter und schmaler ziehen.
 4. Wände, Hecken, Bäume, Gegenstände und Zonen einzeichnen. Kabel ziehen (K): Geräte nacheinander anklicken.
    Switch, Rekorder oder USV auf einen Netzwerkschrank ziehen baut sie ein, im Plan bleibt nur der Schrank.
    Innenraum, Etage, Balkon oder Dach: **+ Geschoss** über dem Plan. Jedes Geschoss hat eigene Geräte, Wände und Zonen.
    Was auf mehreren gilt, nur einmal zeichnen und in den Eigenschaften unter „Gilt auch für“ anhaken.
    Liegt etwas übereinander: noch einmal klicken wählt das nächste darunter. Im Reiter **Ebenen** lässt sich alles suchen, sperren und ausblenden.
+   Gezeichnetes anpassen: anklicken, Quadrate ziehen, mit dem Plus auf einer Seite neue Punkte setzen, Entf löscht den gewählten Punkt.
    Zonen der Sichtbereiche ausblenden: in der Legende anklicken, Rechtsklick blendet alles ab dieser Zone aus.
+   Unter jeder Zone steht dort, was in ihr zu erkennen ist, ebenso in der PDF.
    Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
 5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
+   **Geräte neu nummerieren** (Strg+Umschalt+N) vergibt fortlaufende Kennzeichen. Doppelte stehen im Plan rot und in der Statuszeile.
 6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
 7. **PDF ausgeben** (Strg+P): je Geschoss und Planart (Gesamt, Kameras, Zonen, Kabel, Montage, Alarm) ein Blatt, mit Vorschau.
    Papier A4 bis A0, Hoch- oder Querformat, fester Maßstab notfalls auf mehrere Blätter verteilt, dazu Blattverzeichnis und Listen.
@@ -54,13 +61,20 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 - Tests: `pytest -n4 -q` (zusätzlich `pytest-qt`, `pytest-xdist`, `pytest-timeout`)
 - Paket: `PYTHON=python3.13 flatpak/build.sh`, danach installieren und `flatpak/pruefen.sh` laufen lassen. Das prüft in der echten Laufzeit, ob alle Bibliotheken und Module laden.
 - Windows: `PYTHON=python3.13 windows/build.sh` baut unter Linux `BuildWatch.msi`, mit denselben Paketversionen. `windows/pakete.py check` prüft dabei, ob jede verlangte DLL beiliegt. Das ersetzt keinen Start unter echtem Windows.
-- Veröffentlichen: Version in `buildwatch/__init__.py` und in der metainfo-Datei erhöhen, `docs/releases/<Version>.md` schreiben, bei GitHub Actions „Release“ mit „veroeffentlichen“ starten. Der Ablauf baut und prüft Flatpak und MSI aus demselben Stand.
+- Veröffentlichen: Version in `buildwatch/__init__.py` und in der metainfo-Datei erhöhen, `docs/releases/<Version>.md` schreiben, bei GitHub Actions „Release“ mit „veroeffentlichen“ starten, danach signieren (siehe „Updates“). Der Ablauf baut und prüft Flatpak und MSI aus demselben Stand.
+- Updates: `buildwatch/updates.py` liest die neueste Veröffentlichung bei GitHub, `ui/updatedialog.py` lädt und prüft.
+  - Angeboten wird nur, was signiert ist. Nach jeder Veröffentlichung `./signieren.sh <Version>` ausführen, das legt `SHA256SUMS.sig` dazu.
+  - Der geheime Schlüssel liegt nur auf Timons Rechner, nie im Repo und nie als Secret bei GitHub. Den öffentlichen Teil enthält `KEYS`. Ohne Eintrag gibt es keine Updates.
+  - Die Pakete müssen `BuildWatch-<Version>.flatpak` und `BuildWatch-<Version>.msi` heißen, der Tag `v<Version>`. So legt der Ablauf „Release“ sie an.
+  - Unter Windows installiert das Programm selbst. Das Flatpak bleibt in der Sandbox und zeigt den Befehl. `org.freedesktop.Flatpak` nicht freigeben: Ein Fehler beim Lesen fremder PDF- oder DWG-Dateien dürfte sonst beliebige Befehle ausführen.
+- Abläufe bei GitHub nennen fremde Actions mit fester Prüfsumme statt Versionsnummer und haben nur Leserechte, bis auf das Veröffentlichen.
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
 - Rekorder und Switches: `buildwatch/data/axis-technik.txt`. Zubehör: `buildwatch/data/axis-zubehoer.txt`.
-- Brand und Einbruch: Bauarten in `catalog.py` (`_alarm`, mit BHE-Kürzel in `symbol`), Modelle von Hekatron, Esser, Telenot und Honeywell in `buildwatch/data/melder.txt`, gelesen von `buildwatch/alarm.py`. Quellen stehen im Kopf der Datei. Leere Felder heißen: nicht gefunden.
+- Brand und Einbruch: Bauarten in `catalog.py` (`_alarm`, mit BHE-Kürzel in `symbol`), Modelle von Hekatron, Esser, Telenot und Honeywell in `buildwatch/data/melder.txt`, gelesen von `buildwatch/alarm.py`. Ein weiterer Hersteller braucht Zeilen dort und einen Eintrag in `alarm.MAKERS`, dann hat er seinen Katalog. Filtermerkmale stehen als Muster in `alarm.MARKS`. Quellen stehen im Kopf der Datei. Leere Felder heißen: nicht gefunden.
 - DWG liest das eigenständige Programm `dwg2dxf` aus LibreDWG 0.13.3 (GPL-3.0-or-later). `flatpak/libredwg.sh` lädt den Quelltext und baut es.
 - Technik je Modell (Schwenken, Neigen, Zoom, senkrechter Winkel, Bildrate, Ton, Leistung): `buildwatch/data/axis-datenblatt.txt`, aus den Axis-Datenblättern, Stand 27.12.2026. Der Kopf der Datei erklärt die Kürzel. Jedes neue Modell braucht dort eine Zeile, sonst schlägt der Test fehl.
 - Sperren und Grenzen je Modell: `buildwatch/limits.py`. Fehlt eine Angabe oder ist ihr Nullpunkt unklar, sperrt BuildWatch nichts. Vorhandene Projekte behalten ihre Werte, bis jemand „An Datenblatt anpassen“ wählt.
+- Mehrere Sensoren: `buildwatch/data/axis-sensoren.txt` sagt je Modell, was sich je Sensor einzeln einstellen lässt, mit Beleg. Ein Modell ohne Zeile lässt sich nur im Ganzen einstellen. Gespeichert wird in `Device.heads`, `head_hfov` und `head_tilt`. Rechnen und Ausgeben immer über `heads.views(d)`, das jeden Sensor als eigene Kamera liefert, ändern über `heads.Head`. Welcher Sensor gewählt ist, steht in `Doc.head`.
 - Datenblatt im Programm: `buildwatch/ui/datasheet.py`, eigene Zusammenfassung mit Verweis auf axis.com. Keine Axis-PDFs oder Produktbilder ins Repo legen.
 - Merkmale für Filter: `buildwatch/data/axis-merkmale.txt`, eine Zeile je Modell, bei Bedarf je Variante.
 - Weitere Hersteller: Datei im selben Format ablegen und in `products.py` unter `FILES` eintragen.
@@ -77,6 +91,10 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
 - Zeichen für Brand und Einbruch: `buildwatch/data/symbole.json`, aus dem Prüfbuch und nach dem Prospekt „BHE-Zeichensymbole“ nachgezeichnet (`quelle`).
 
+- Punkte gezeichneter Formen: `buildwatch/shapes.py` rechnet (Einfügen, Löschen, Seiten, Aussparungen), `Doc.point` hält den gewählten Punkt, `Canvas._point_handles` zeichnet die Griffe. Neue Elementarten mit `points` sind damit bearbeitbar, geschlossene in `shapes.closed` eintragen.
+
+- Kennzeichen: `buildwatch/naming.py` findet doppelte und nummeriert neu, `ui/numberdialog.py` ist das Fenster mit Vorschau. Verweise zwischen Geräten laufen über IDs, ein neues Kennzeichen bricht sie nicht. Neue Gerätearten zählen je Kürzel (`DeviceType.prefix`) von selbst mit.
+
 - Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
 
 ## Gestaltung
@@ -88,12 +106,20 @@ Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
   - Rollbalken über `fixed_scroll`. Zustände ändern Farbe und Fläche, nie Schriftstärke oder Rand.
 - Höhen: Unter jedem Höhenfeld steht der Bezug (`Inspector._height_hint`), in Dokumenten schreibt ihn `floors.height_text`. Neue Höhenfelder bitte auch.
 - Farben, Abstände (4, 8, 12, 16) und Rundungen (5, Karten 8) stehen nur in `buildwatch/ui/theme.py`.
-- Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Auswahl, Ebenen, Auswertung.
+- Obere Leiste: Projekt und Ansicht. Leiste über dem Plan: Geschosse. Spalte am Plan: Zeichenwerkzeuge. Links: Geräte und Katalog. Rechts: Eigenschaften (Auswahl oder Plan), Projekt, Ebenen, Auswertung.
+- Erreichbarkeit, `tests/test_bedienung.py` prüft das:
+  - Jede Funktion steht in einem Menü. Dort findet sie auch „Funktion suchen“ (F3, `ui/finder.py`), Stichwörter kommen in die Eigenschaft `words`.
+  - Was für das ganze Projekt gilt, steht im Reiter „Projekt“ (`inspector.ProjectPage`). Neue Abschnitte in `SECTIONS` eintragen, das ergibt den Menüpunkt.
+  - Einstellungen des Programms: `MainWindow._choice`. Sie erscheinen im Menü „Ansicht“ und unter „Einstellungen“.
+  - Zeichnen geht auch mit Pfeiltasten und Eingabetaste (`Canvas._key`). Neue Werkzeuge gehören in `Canvas._use_tool`, dann gilt es für sie mit.
+  - Text hat mindestens 4,5:1 Kontrast, Ränder von Eingabefeldern (`edge`) 3:1. Der Fokus ist immer zu sehen.
 - Menüs mit Haken sind ein `CheckMenu`: Sie bleiben beim An- und Abwählen offen.
 - Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.
 - Schlagwörter der Katalogsuche: `products.keywords`. Filter nach Winkel und Zonen: `products.aim`. Gemerkt werden Filter je Ort in den Einstellungen unter `katalog/`.
-- Filterauswahl und Sortierung: `buildwatch/ui/catalogview.py`. Drei Seiten (Modell, Bild und Reichweite, Ausstattung), gesetzte Filter stehen als Schilder über der Liste. Jedes Eingabefeld hat ein `FieldReset` („×“ im Feld), neue Felder bitte auch. Sortierungen stehen in `SORTS`. Die Kurzbeschreibung beginnt immer mit der Bauform (`facts`).
+- Herstellerkataloge: `ui/filterlist.py` ist der gemeinsame Aufbau, `ui/catalogview.py` der Katalog von Axis, `ui/makerview.py` die übrigen und die Wahl des Herstellers, `ui/makersheet.py` deren Datenblatt. Modelle stehen nur in den Katalogen, unter „Allgemein“ nur Bauarten.
+- Breite der linken Leiste: `DevicePanel.set_width`, gezogen am `widgets.Grip`, gemerkt unter `ansicht/katalogbreite`. Der Plan behält `DevicePanel.PLAN`.
+- Filterauswahl und Sortierung bei Axis: `buildwatch/ui/catalogview.py`. Drei Seiten (Modell, Bild und Reichweite, Ausstattung), gesetzte Filter stehen als Schilder über der Liste. Jedes Eingabefeld hat ein `FieldReset` („×“ im Feld), neue Felder bitte auch. Sortierungen stehen in `SORTS`. Die Kurzbeschreibung beginnt immer mit der Bauform (`facts`).
 - Vorschlag zur geplanten Kameraart: `products.SUGGEST`. Neue Kameraarten dort eintragen.
 - Produktlinien M, P, Q, V: `products.LINES`, nach dem „Product naming structure guide“ von Axis. Axis veröffentlicht keine aktuellen Preiskategorien, BuildWatch leitet deshalb keine ab.
-- Erklärungen der Zonen stehen bei den Stufen in `buildwatch/catalog.py`.
+- Erklärungen der Zonen stehen bei den Stufen in `buildwatch/catalog.py`: `hint` in der Legende von Plan und PDF, `more` im Hinweis und in der Hilfe.
 - Ausgeblendete Zonen der Sichtbereiche stehen in `Settings.hidden_levels` (px/m) und gelten für jede Zeichnung. Berechnung und Auswertung lesen das Feld nicht. Wer Sichtbereiche zeichnet, nimmt `Coverage.without`.

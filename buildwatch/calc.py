@@ -5,7 +5,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import alarm, catalog, floors, hardware, limits, optics, racks, signs
+from . import alarm, catalog, floors, hardware, heads, limits, naming, optics, racks, signs
 from .model import Cable, Device, Project, Sheet
 
 # Bit je Pixel und Bild, Richtwerte für bewegte Szenen am Tag. H.265 bei 4 MP und 15 B/s: rund 3 Mbit/s.
@@ -156,20 +156,20 @@ def compass_text(a: float) -> str:
 
 def sun_hint(d: Device, sheet: Sheet) -> str:
     """Tiefstehende Sonne in Deutschland: Aufgang 50 bis 130°, Untergang 230 bis 310°, winters mittags im Süden."""
-    a, half = compass(d, sheet), d.hfov / 2
-    if a is None or d.hfov >= 180 or not catalog.is_camera(d):
+    if compass(d, sheet) is None or d.hfov >= 180 or not catalog.is_camera(d):
         return ""
+    looks = [(compass(v, sheet), v.hfov / 2) for v in heads.views(d)]
 
     def sees(lo, hi):
         mid, w = (lo + hi) / 2, (hi - lo) / 2
-        return abs((a - mid + 180) % 360 - 180) < half + w - 10  # Streiflicht am Rand zählt nicht
+        return any(abs((a - mid + 180) % 360 - 180) < half + w - 10 for a, half in looks)  # Streiflicht am Rand zählt nicht
     when = [t for t, lo, hi in (("morgens", 50, 130), ("im Winter mittags", 150, 210), ("abends", 230, 310)) if sees(lo, hi)]
     return "Gegenlicht möglich: " + ", ".join(when) if when else ""
 
 
 def density_at(sheet: Sheet, d: Device, dist: float, target_h: float) -> float:
-    """px/m in waagerechter Entfernung `dist`."""
-    return optics.density(d.res_w, d.hfov, math.hypot(dist, d.height + floors.depth(sheet, d, dist) - target_h), d.lens)
+    """px/m in waagerechter Entfernung `dist`, bei mehreren Sensoren der beste Wert."""
+    return max(optics.density(v.res_w, v.hfov, math.hypot(dist, v.height + floors.depth(sheet, v, dist) - target_h), v.lens) for v in heads.views(d))
 
 
 # --- Kennzeichen ---
@@ -191,6 +191,7 @@ class Plate:
 
 def plate(sheet: Sheet, d: Device) -> Plate:
     """Vorgaben von Axis: 130 px bei einer, 70 px bei zwei Zeilen, höchstens 30° in jede Richtung."""
+    d = min(heads.views(d), key=lambda v: v.hfov)  # bei mehreren Sensoren der mit dem engsten Winkel
     dist = max(d.lpr_dist, 0.5)
     drop = d.height + floors.depth(sheet, d, dist) - PLATE_H
     v = math.degrees(math.atan2(abs(drop), dist))
@@ -326,10 +327,8 @@ def check(p: Project) -> list[Issue]:
     add = lambda text, d=None, must=False: out.append(Issue(text, d.id if d else "", must))
     has_sw = any(d.type in ("switch", "nvr") and d.poe_budget for d in p.devices())
     has_rec = any(d.type == "nvr" for d in p.devices())
-    names = Counter(d.name for d in p.devices() if d.name)
-    for n, k in names.items():
-        if k > 1:
-            add(f"Kennzeichen {n} ist {k}-mal vergeben", next(d for d in p.devices() if d.name == n), True)
+    for same in naming.doubles(p):
+        add(f"Kennzeichen {same[0].name.strip()} ist {len(same)}-mal vergeben", same[1], True)
     ips = Counter(d.ip.strip() for d in p.devices() if d.ip.strip())
     for ip, k in ips.items():
         if k > 1:

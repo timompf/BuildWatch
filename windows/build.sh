@@ -32,8 +32,13 @@ mkdir "$t/dwg2dxf"
 cp "$root/.libredwg-win/dwg2dxf.exe" "$root/.libredwg-win/COPYING" "$t/dwg2dxf/"
 echo "GNU LibreDWG 0.13.3, unverändert. Quelltext: https://github.com/LibreDWG/libredwg/releases/download/0.13.3/libredwg-0.13.3.tar.xz" > "$t/dwg2dxf/QUELLE.txt"
 "$py" "$here/pakete.py" check "$t"
-"$py" "$here/msi.py" "$t" "$version" "$b/buildwatch.wxs"
-wixl -a x64 -o "$root/BuildWatch.msi" "$b/buildwatch.wxs"
-# wixl trägt immer Englisch ein
-msibuild "$root/BuildWatch.msi" -s "BuildWatch $version" timompf "x64;1031"
+paket() { # VERSION AUSGABE
+  "$py" "$here/msi.py" "$t" "$1" "$b/buildwatch.wxs"
+  wixl -a x64 -o "$2" "$b/buildwatch.wxs"
+  # wixl trägt immer Englisch ein
+  msibuild "$2" -s "BuildWatch $1" timompf "x64;1031"
+}
+paket "$version" "$root/BuildWatch.msi"
+# Derselbe Inhalt unter höherer Nummer: damit prüft pruefen.ps1 das Update. Nie veröffentlichen.
+[ -z "${PRUEFPAKET:-}" ] || paket 99.0.0 "$root/$PRUEFPAKET"
 ls -lh "$root/BuildWatch.msi"
