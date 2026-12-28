@@ -21,7 +21,7 @@ MARK = "#E0218A"  # Auswahl und Griffe: kommt in Plänen, Luftbildern und Stufen
 ROW = 32  # Höhe jeder Zeile mit Eingabe oder Knopf
 LABEL_W = 120  # Spalte der Beschriftungen, die Felder beginnen überall an derselben Kante
 LEFT_W, RIGHT_W = 272, 372  # Seitenspalten, die linke lässt sich ziehen
-LEFT_MIN = 240
+LEFT_MIN = 248
 
 GROUP_COLORS = {"video": "#1D4F91", "net": "#4E5D68", "intrusion": "#7A3FA0", "fire": "#B3261E", "access": "#1F7A4D"}
 OBSTACLE_COLORS = {"wall": "#22313D", "glass": "#2C9BC4", "hedge": "#3F7D3A", "building": "#5B4A3F", "area": "#0C7C6C",

@@ -216,12 +216,12 @@ def test_panel_width_by_mouse(win, qtbot):  # noqa: F811
     d = win.devices
     assert d.width() == theme.LEFT_W
     plan = win.canvas.width()
-    drag(d.grip, 120)
+    drag(d.grip, 40)  # mehr Platz ist auf einem Bildschirm mit 1024 px nicht
     QApplication.processEvents()
-    assert d.width() == theme.LEFT_W + 120 and win.canvas.width() == plan - 120
+    assert d.width() == theme.LEFT_W + 40 and win.canvas.width() == plan - 40
     again = DevicePanel([])
     qtbot.addWidget(again)
-    assert again.wanted == theme.LEFT_W + 120
+    assert again.wanted == theme.LEFT_W + 40
     drag(d.grip, -900)
     assert d.width() == theme.LEFT_MIN
     QTest.mouseDClick(d.grip, Qt.MouseButton.LeftButton)
@@ -236,8 +236,8 @@ def test_panel_width_by_keyboard_and_in_small_windows(fonts, win):  # noqa: F811
     assert d.width() == theme.LEFT_W + d.grip.STEP
     QTest.keyClick(d.grip, Qt.Key.Key_End)
     wide = d.width()
-    assert wide == 1480 - theme.RIGHT_W - d.PLAN
-    win.resize(1100, 900)
+    assert wide == win.width() - theme.RIGHT_W - d.PLAN  # kleine Bildschirme begrenzen das Fenster
+    win.resize(win.width() - 40, 900)
     QApplication.processEvents()
     assert d.width() < wide
     win.resize(1480, 900)

@@ -1,16 +1,27 @@
 """Punkte gezeichneter Formen nachträglich ändern."""
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from buildwatch import shapes, trees
 from buildwatch.model import Cable, Obstacle, Zone
 from test_raster import moved, places
-from test_ui import click, drag, win, with_plan  # noqa: F401
+from test_ui import click, drag, win  # noqa: F401
+from test_ui import with_plan as loaded
 
 K = Qt.Key
 SHIFT = Qt.KeyboardModifier.ShiftModifier
 BOX = [(200, 200), (600, 200), (600, 500), (200, 500)]
+
+
+def with_plan(win):  # noqa: F811
+    """Plan geladen und ganz im Fenster, auch auf einem Bildschirm mit 1024 px."""
+    s = loaded(win)
+    if win.canvas.width() < 420:
+        win.left.hide()
+        QApplication.processEvents()
+        win.canvas.zoom, win.canvas.origin = 0.5, QPointF(24, 24)
+    return s
 
 
 def put(win, e):  # noqa: F811
@@ -110,22 +121,21 @@ def test_moving_the_whole_form_beside_the_plus_still_works(win, qtbot):  # noqa:
 
 
 def test_shift_keeps_the_angle_and_foreign_corners_attract(win, qtbot):  # noqa: F811
-    e = wall(win)
-    a, b = win.canvas.to_win(500, 100).toPoint(), win.canvas.to_win(700, 130).toPoint()
+    e = wall(win, ((100, 100), (400, 100)))
+    a, b = win.canvas.to_win(400, 100).toPoint(), win.canvas.to_win(540, 130).toPoint()  # auch auf schmalen Bildschirmen im Fenster
     qtbot.mousePress(win.canvas, Qt.MouseButton.LeftButton, SHIFT, a)
     qtbot.mouseMove(win.canvas, (a + b) / 2)
     from PySide6.QtCore import QEvent
     from PySide6.QtGui import QMouseEvent
-    from PySide6.QtWidgets import QApplication
     QApplication.sendEvent(win.canvas, QMouseEvent(QEvent.Type.MouseMove, QPointF(b), QPointF(win.canvas.mapToGlobal(b)),
                                                    Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, SHIFT))
     qtbot.mouseRelease(win.canvas, Qt.MouseButton.LeftButton, SHIFT, b)
-    assert e.points[1][1] == pytest.approx(100, abs=0.01) and e.points[1][0] > 650
+    assert e.points[1][1] == pytest.approx(100, abs=0.01) and e.points[1][0] > 500
     house(win)
     win.doc.select([e.id])
     end = tuple(e.points[1])
-    drag(qtbot, win, end, (603, 203))
-    assert e.points[1] == (600, 200)
+    drag(qtbot, win, end, (203, 203))
+    assert e.points[1] == (200, 200)
 
 
 def test_crossing_outline_is_reported(win, qtbot):  # noqa: F811
@@ -221,7 +231,7 @@ def test_locked_and_trees_have_no_points(win, qtbot):  # noqa: F811
 
 
 def test_crowded_outline_shows_points_after_zooming_in(win):  # noqa: F811
-    e = put(win, Obstacle(kind="wall", points=[(100 + i * 3, 100 + i % 2 * 9) for i in range(250)], closed=False))
+    e = put(win, Obstacle(kind="wall", points=[(100 + i * 1.5, 100 + i % 2 * 9) for i in range(250)], closed=False))
     assert win.canvas._handles() == []
     win.canvas.zoom_at(6, win.canvas.to_win(*e.points[0]))
     assert win.canvas._handles()
