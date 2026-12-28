@@ -45,8 +45,15 @@ async function tippe(q, dx = .5, dy = .5) {
     if (a === x && b === y) break;
     [x, y] = [a, b];
   }
-  sh(`input tap ${Math.round(x)} ${Math.round(y + oben)}`);
-  await warte(600);
+  // Nach einem Wechsel der Ansicht verschluckt der Emulator manchmal einen Tipp. Wiederholt wird nur, was die Seite nicht erreicht hat
+  const vorher = await js("globalThis.tipps");
+  for (let n = 0; n < 3; n++) {
+    sh(`input tap ${Math.round(x)} ${Math.round(y + oben)}`);
+    await warte(600);
+    for (let k = 0; k < 10 && await js("globalThis.tipps") === vorher; k++) await warte(300);
+    if (await js("globalThis.tipps") !== vorher) return;
+    console.log(`Tipp auf ${q} kam nicht an`);
+  }
 }
 let oben = 0;
 
@@ -61,7 +68,7 @@ sh(`am start -W -n ${APP}/.Haupt`);
 await verbinden();
 await bis("Übersicht", () => js(`document.body.innerText.includes("Noch kein Projekt")`));
 // Abstand der Seite zum oberen Rand messen: einmal tippen und nachsehen, wo es ankommt. Die Angaben von dumpsys stimmen kurz nach dem Start nicht
-await js(`addEventListener("pointerdown", e => { globalThis.tipp = e.clientY; }, true)`);
+await js(`addEventListener("pointerdown", e => { globalThis.tipp = e.clientY; globalThis.tipps = (globalThis.tipps ?? 0) + 1; }, true)`);
 await warte(2000);
 // Kurz nach dem Start verschluckt der Emulator manchmal einen Tipp, deshalb wiederholen, bis einer ankommt
 oben = 1200 - await bis("Probetipp", async () => { sh("input tap 540 1200"); await warte(1000); return js("globalThis.tipp"); }) * await js("devicePixelRatio");
