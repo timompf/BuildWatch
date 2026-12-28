@@ -130,6 +130,14 @@ def test_nur_mit_gueltiger_signatur():
         updates.verified(r, text, good, [])
 
 
+def test_hinterlegte_schluessel_sind_gueltig():
+    assert updates.KEYS
+    for k in updates.KEYS:
+        assert len(base64.b64decode(k, validate=True)) == 32
+    with pytest.raises(ValueError):  # der Testschlüssel gilt im echten Programm nicht
+        updates.verified(updates.parse(answer(), "flatpak"), sums(), signature(sums()))
+
+
 def test_alte_echte_liste_gilt_nicht_unter_neuer_nummer():
     old = sums("1.0.0")
     with pytest.raises(ValueError):
