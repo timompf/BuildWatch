@@ -1,4 +1,4 @@
-"""Prüfungen im installierten Windows-Programm: BuildWatch.exe --python windows\\pruefen.py bausteine|tests|summe"""
+"""Prüfungen im installierten Windows-Programm: BuildWatch.exe --python windows\\pruefen.py bausteine|tests|summe|update"""
 import hashlib
 import importlib
 import os
@@ -113,6 +113,13 @@ def teil(files):
     return pytest.main(["-q", "--tb=short", "-p", "no:cacheprovider", *files])
 
 
+def update(msi: Path):
+    """Installiert wie das Update im Programm. Danach muss BuildWatch von selbst wieder starten."""
+    from buildwatch import updates
+    assert updates.kind() == "windows", sys.executable
+    updates.install_windows(msi)
+
+
 def summe(root: Path):
     """Eine Prüfsumme je Teil: zeigt, ob zwei Bauten denselben Inhalt haben."""
     parts = {}
@@ -129,4 +136,4 @@ if __name__ == "__main__":
         sys.exit(tests(sys.argv[2]))
     if sys.argv[1] == "teil":
         sys.exit(teil(sys.argv[2:]))
-    {"bausteine": bausteine, "summe": summe}[sys.argv[1]](Path(sys.argv[2]).resolve())
+    {"bausteine": bausteine, "summe": summe, "update": update}[sys.argv[1]](Path(sys.argv[2]).resolve())

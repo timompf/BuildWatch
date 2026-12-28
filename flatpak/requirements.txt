@@ -7,3 +7,6 @@ tesserocr==2.13.0
 pypdfium2==5.16.1
 pillow==13.0.0
 ezdxf==1.4.5
+cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12
