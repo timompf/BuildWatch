@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar,
                                QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, notes, products, racks, scale, store
+from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, notes, products, racks, scale, shapes, store
 from ..docs.engine import Book
 from ..model import Note, Obstacle, Project, floors_of, new_id
 from . import datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
@@ -336,6 +336,7 @@ class MainWindow(QMainWindow):
         self.side.tabBar().setExpanding(True)
         self.project = ProjectPage(self.doc)
         self.inspector.project_asked.connect(self.show_project)
+        self.inspector.extend_line.connect(self.canvas.extend)
         for page, title in ((self.inspector, "Eigenschaften"), (self.project, "Projekt"), (self.tree, "Ebenen"), (self.report_view, "Auswertung")):
             self.side.addTab(page, title)
             page.setAccessibleName(title)
@@ -397,6 +398,10 @@ class MainWindow(QMainWindow):
         self._act("Einfügen", self.paste, S.Paste, menu=m)
         self._act("Duplizieren", lambda: self.doc.selection and self.doc.duplicate(self.doc.selected(), 24), "Ctrl+Shift+D", menu=m)
         self._act("Löschen", self.delete, S.Delete, menu=m)
+        points = m.addMenu("Punkte der Form")
+        for text, slot, key in (("Nächsten Punkt wählen", self.doc.step_point, None), ("Punkt einfügen", self.doc.insert_point, "Ins"),
+                                ("Punkt löschen", self.doc.remove_point, None), ("Linie weiterzeichnen", self.canvas.extend, None)):
+            self._act(text, slot, key, menu=points).setProperty("words", "Ecke Eckpunkt Umriss Gebäude Wand Zone Kabel bearbeiten anpassen")
         self._act("Alles auswählen", self.select_all, S.SelectAll, menu=m)
         m.addSeparator()
         self._act("Sperren oder entsperren", lambda: self._mark_selection("locked"), "Ctrl+L", menu=m)
@@ -768,10 +773,19 @@ class MainWindow(QMainWindow):
             m.addAction(f"{picking.title(s, e)} entsperren", lambda e=e: self.doc.unlock(e))
         if not m.isEmpty():
             m.addSeparator()
+        if e := self.doc.shape:
+            if self.doc.point:
+                m.addAction("Punkt löschen", self.doc.remove_point).setEnabled(shapes.can_remove(e, self.doc.point))
+            elif c.here_side:
+                m.addAction("Punkt hier einfügen", lambda at=c.here_side: self.doc.insert_point(*at))
+            if shapes.extendable(e):
+                m.addAction("Linie weiterzeichnen", self.canvas.extend)
+            if self.doc.point or c.here_side or shapes.extendable(e):
+                m.addSeparator()
         if self.doc.selection:
             m.addAction("Eigenschaften", self.show_properties)
             m.addAction("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24))
-            m.addAction("Löschen", self.delete)
+            m.addAction("Löschen", self.inspector.delete)
             sel = self.doc.selected()
             m.addSeparator()
             m.addAction("Sperren oder entsperren", lambda: self._mark_selection("locked"))
@@ -808,7 +822,11 @@ class MainWindow(QMainWindow):
                 sub.addAction(r.name or "Netzwerkschrank", lambda r=r: self.doc.put_in_rack(sel, r))
 
     def delete(self):
-        if self.doc.selection:
+        at = self.focusWidget()
+        listed = at is not None and (at is self.tree or self.tree.isAncestorOf(at))  # dort ist das ganze Element gemeint
+        if self.doc.shape and self.doc.point and not listed:  # ein gewählter Punkt geht vor, die Form bleibt
+            self.doc.remove_point()
+        elif self.doc.selection:
             self.inspector.delete()
 
     def select_all(self):
@@ -1425,6 +1443,7 @@ HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tip
 <p><b>Von oben nach unten sehen</b><br>Kameras auf Balkon, Terrasse und Dach zeigen ihren Bereich auch auf tieferen offenen Geschossen und unter „Außen“ und zählen dort in den Zonen. Gebäude, Wände und Brüstungen verdecken in ihrer Höhe. Den Boden des Geschosses mit „Fläche“ zeichnen, dann verdeckt auch er. Innenräume sind durch Wände und Decken abgeschlossen.
 <p><b>Ein Element für mehrere Geschosse</b><br>Wände, Gebäude, Flächen, Zonen und Texte haben in den Eigenschaften „Gilt auch für“. Mit Haken gilt dasselbe Element auf weiteren Geschossen, Änderungen wirken überall.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
+<p><b>Gezeichnetes anpassen</b><br>Gebäude, Fläche, Wand, Hecke, Objekt, Zone oder Kabel anklicken. Quadrate sind die Punkte: ziehen verschiebt sie, Umschalt hält den Winkel, fremde Ecken ziehen sie an. Das Plus auf einer Seite setzt einen neuen Punkt, anklicken oder gleich ziehen. Rechtsklick auf eine Seite setzt ihn genau dort, Rechtsklick auf einen Punkt löscht ihn. Ein Kabelende auf ein anderes Gerät ziehen schließt es dort an. Offene Wände, Glas und Hecken führt „Linie weiterzeichnen“ fort. Mit der Tastatur: Eingabetaste wählt den nächsten Punkt, mit Umschalt den vorigen, Pfeiltasten verschieben ihn, Einfg setzt einen dahinter, Entf löscht ihn, Esc beendet.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Eine andere Maustaste wählst du unter „Bearbeiten“, „Einstellungen“. Strg+0 zeigt den ganzen Plan.
 <p><b>Kabel (K)</b><br>Geräte nacheinander anklicken, jedes wird mit dem vorigen verbunden. Ein Ring endet mit einem Klick auf die Zentrale, an der er begonnen hat. Klicks neben Geräte setzen Ecken, Doppelklick oder Eingabetaste beendet. Danach sind alle neuen Kabel ausgewählt, rechts lässt sich ihre Art auf einmal ändern. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu. Alle Kabel liegen auf der Ebene „Kabel“.
 <p><b>Strangschema (Strg+Umschalt+B)</b><br>Entsteht aus den Kabeln: Ein Weg von der Zentrale über mehrere Melder und zurück ist ein Ring, ohne Rückweg ein Stich. Abzweige stehen am Teilnehmer, alles andere auf dem Blatt „Allgemein“. Geräte ohne Kabel fehlen im Schema und stehen als Hinweis im Fenster. Ausgabe als PDF oder als Datei für das Prüfbuch.
