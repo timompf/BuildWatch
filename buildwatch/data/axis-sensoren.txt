@@ -1,0 +1,21 @@
+# Kameras mit mehreren einzeln verstellbaren Sensoren. Quelle: Datenblätter, Produktseiten und Installationsanleitungen auf axis.com, abgerufen am 28.12.2026.
+# Einzeln: was sich je Sensor einstellen lässt, zoom, richtung, neigung. Was fehlt, sperrt BuildWatch je Sensor.
+# Ein Modell mit mehreren Köpfen in axis.txt, das hier fehlt, lässt sich nur im Ganzen einstellen.
+# Grundrichtung: Blickrichtung je Sensor ab Werk, bezogen auf das Gehäuse. Der Schwenkbereich aus axis-datenblatt.txt zählt von hier aus.
+# Belege:
+#   P373x-PLE   „all four varifocal camera heads can be moved and rotated“, zwei Köpfe auf dasselbe Ziel, einer weit, einer nah
+#   P374x-PLVE  alle vier Sensoren mit Motor für Schwenken, Neigen, Drehen, Zoom, im Gerät je Kamera einzeln anzusteuern. Grundrichtungen: Installationsanleitung S. 26
+#   P470x-PLVE  „each head can be controlled individually“
+# Panoramakameras wie P3818-PVE oder Q3839-PVE setzen aus ihren Sensoren ein festes Bild zusammen und zählen hier als ein Kopf.
+# Führung: schiene = die Köpfe sitzen auf einem gemeinsamen Ring und können nicht aneinander vorbei (Installationsanleitung P37-PLE, S. 21 und 31).
+#   Den kleinsten Abstand nennt Axis nicht, durch Verdrehen (±20°) schauen zwei Köpfe auf dasselbe Ziel. Gleiche Richtung ist daher erlaubt.
+#   eigen = jeder Kopf dreht für sich
+# Modell|Einzeln|Grundrichtung|Führung
+P3735-PLE|zoom,richtung,neigung|0,90,180,270|schiene
+P3737-PLE|zoom,richtung,neigung|0,90,180,270|schiene
+P3738-PLE|zoom,richtung,neigung|0,90,180,270|schiene
+P3747-PLVE|zoom,richtung,neigung|0,90,180,270|eigen
+P3748-PLVE|zoom,richtung,neigung|0,90,180,270|eigen
+P4705-PLVE|zoom,richtung,neigung|-45,45|eigen
+P4707-PLVE|zoom,richtung,neigung|-45,45|eigen
+P4708-PLVE|zoom,richtung,neigung|-45,45|eigen

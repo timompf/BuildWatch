@@ -14,6 +14,7 @@ DATA = Path(__file__).parent / "data"
 FILES = {"Axis": "axis.txt"}
 TRAIT_FILES = {"Axis": "axis-merkmale.txt"}
 SPEC_FILES = {"Axis": "axis-datenblatt.txt"}
+HEAD_FILES = {"Axis": "axis-sensoren.txt"}
 FORMS = {"dome": "Dome", "bullet": "Bullet", "box": "Box", "ptz": "PTZ", "fisheye": "360° Fisheye",
          "pano": "180° Panorama", "multi": "Mehrfachsensor", "modular": "Modular"}
 _TYPE = {"dome": "cam_dome", "bullet": "cam_bullet", "box": "cam_bullet", "ptz": "cam_ptz", "fisheye": "cam_fisheye",
@@ -88,6 +89,9 @@ class Product:
     heads: int
     traits: Traits = Traits()
     spec: Spec = Spec()
+    solo: frozenset[str] = frozenset()  # je Sensor einzeln einstellbar: zoom, richtung, neigung
+    home: tuple[float, ...] = (0.0,)  # Grundrichtung je Sensor, bezogen auf das Gehäuse
+    rail: bool = False  # Köpfe auf gemeinsamer Schiene, sie kommen nicht aneinander vorbei
 
     @property
     def megapixels(self) -> int:
@@ -162,10 +166,20 @@ def _specs(maker: str) -> dict[tuple[str, str], Spec]:
 
 
 @cache
+def _heads(maker: str) -> dict[str, tuple[frozenset[str], tuple[float, ...], bool]]:
+    out = {}
+    for line in (DATA / HEAD_FILES[maker]).read_text("utf-8").splitlines():
+        if line and not line.startswith("#"):
+            model, solo, home, guide = line.split("|")
+            out[model] = frozenset(solo.split(",")) - {"-"}, tuple(float(x) for x in home.split(",")), guide == "schiene"
+    return out
+
+
+@cache
 def all_products() -> tuple[Product, ...]:
     out = []
     for maker, file in FILES.items():
-        traits, specs = _traits(maker), _specs(maker)
+        traits, specs, single = _traits(maker), _specs(maker), _heads(maker)
         for line in (DATA / file).read_text("utf-8").splitlines():
             if not line or line.startswith("#"):
                 continue
@@ -174,7 +188,8 @@ def all_products() -> tuple[Product, ...]:
             out.append(Product(maker, form, model, variant, (int(w), int(h)), sensor, _span(focal), _span(hfov),
                                None if ir == "?" else 0.0 if ir == "-" else float(ir), int(poe), int(heads),
                                traits.get((model, variant)) or traits.get((model, "")) or Traits(),
-                               specs.get((model, variant), Spec())))
+                               specs.get((model, variant), Spec()),
+                               *single.get(model, (frozenset(), tuple(i * 360 / int(heads) for i in range(int(heads))), False))))
     return tuple(out)
 
 
@@ -344,7 +359,9 @@ def apply(p: Product, d: Device) -> Device:
     d.audio = d.audio and p.spec.audio
     if p.spec.fps:
         d.fps = min(d.fps, p.spec.fps)
-    d.heads = {1: [0.0], 2: [-45.0, 45.0], 4: [0.0, 90.0, 180.0, 270.0]}[p.heads]
+    if len(d.heads) != p.heads or "richtung" not in p.solo:  # sonst bleiben die Richtungen der Sensoren
+        d.heads = [*p.home]
+    d.head_hfov, d.head_tilt = [], []
     if p.form == "fisheye":
         d.tilt, d.tilt_auto = 90.0, False
     else:

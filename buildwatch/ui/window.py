@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar,
                                QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, notes, products, racks, scale, shapes, store
+from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, limits, notes, products, racks, scale, shapes, store
 from ..docs.engine import Book
 from ..model import Note, Obstacle, Project, floors_of, new_id
 from . import datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
@@ -703,6 +703,7 @@ class MainWindow(QMainWindow):
                 products.apply(dlg.product(), d)
                 if dlg.angle():
                     products.set_hfov(d, dlg.angle())
+                limits.clamp(d)
             self.doc.touch()
             self.doc.commit()
             self.inspector.rebuild()
@@ -1451,6 +1452,7 @@ HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tip
 <p><b>Zonen der Sichtbereiche ausblenden</b><br>Ein Klick auf eine Zone in der Legende blendet sie aus oder ein. Rechtsklick blendet ab dieser Zone alles aus, was weiter weg oder näher liegt. Dasselbe steht unter „Ebenen“, „Zonen der Sichtbereiche“. PDF, Bild und Dokumente zeigen dieselbe Auswahl, die Berechnung bleibt gleich.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
+<p><b>Kameras mit mehreren Sensoren</b><br>Die Nummern um das Gerät sind die Sensoren. Anklicken wählt einen, Ziehen dreht ihn, noch ein Klick stellt wieder alle gemeinsam ein. Rechts unter „Blickfeld“, „Einstellen“ geht dasselbe. Ausrichtung, Winkel, Brennweite und Neigung gelten dann nur für diesen Sensor, in den Grenzen des Modells.
 <p><b>Gebäude in einer Zone</b><br>Liegt ein Gebäude in einer Überwachungszone, lässt es sich in den Eigenschaften der Zone abziehen. Fläche und Abdeckung zählen dann ohne seine Grundfläche.
 <p><b>Geschosse</b><br>„+ Geschoss“ über dem Plan legt Innenraum, Etage, Balkon oder Dach an. Jedes Geschoss hat eigene Geräte, Wände und Zonen, Höhen zählen ab seinem Fußboden, unter „Außen“ ab Gelände. Unter jedem Höhenfeld steht, ab wo der Wert gilt und was er über Gelände ergibt. Das Werkzeug „Fläche“ zeichnet Balkon oder Terrasse und unter „Außen“ einen Innenhof im Gebäude. 
 <p><b>Von oben nach unten sehen</b><br>Kameras auf Balkon, Terrasse und Dach zeigen ihren Bereich auch auf tieferen offenen Geschossen und unter „Außen“ und zählen dort in den Zonen. Gebäude, Wände und Brüstungen verdecken in ihrer Höhe. Den Boden des Geschosses mit „Fläche“ zeichnen, dann verdeckt auch er. Innenräume sind durch Wände und Decken abgeschlossen.

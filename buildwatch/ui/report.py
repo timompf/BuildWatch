@@ -12,7 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import QBuffer, QIODevice, QMarginsF, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
-from .. import APP_NAME, __version__, calc, catalog, floors, layers, notes, plansets, products, racks
+from .. import APP_NAME, __version__, calc, catalog, floors, heads, layers, notes, plansets, products, racks
 from ..model import PrintSet, floors_of
 from . import icons, render
 from .doc import Doc
@@ -43,6 +43,11 @@ def shown_notes(doc: Doc, opt, sheet=None) -> list:
     return [x for x in notes.items(doc.project) if x.id in ids]
 
 
+def _each(d, field: str) -> str:
+    """Wert des Geräts, bei einzeln eingestellten Sensoren alle der Reihe nach."""
+    return " / ".join(num(getattr(v, field), 0) for v in (heads.views(d) if heads.mixed(d) else [d]))
+
+
 def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
     head = ["Kennzeichen", "Gerät", "Produkt", "Plan", "Höhe ab Boden (m)", "Über Gelände (m)", "Ausrichtung (°)", "Winkel (°)", "Reichweite (m)",
             "Auflösung", "PoE (W)", "Preis (€)", "Notiz"]
@@ -52,8 +57,8 @@ def device_rows(doc: Doc) -> tuple[list[str], list[list[str]]]:
         for d in sorted(s.devices, key=lambda d: d.name):
             t = catalog.get(d.type)
             area, cam, cov = t.coverage != "none", t.coverage == "camera", covs.get(d.id)
-            rows.append([d.name, t.label, d.product, s.place(d), "" if d.rack else num(d.height, 2), num(floors.base(s, d.floor) + d.height, 2) if s.floors and not d.rack else "", num(d.bearing, 0) if area else "",
-                         num(d.hfov, 0) if area else "", num(cov.far) if cov else "",
+            rows.append([d.name, t.label, d.product, s.place(d), "" if d.rack else num(d.height, 2), num(floors.base(s, d.floor) + d.height, 2) if s.floors and not d.rack else "", _each(d, "bearing") if area else "",
+                         _each(d, "hfov") if area else "", num(cov.far) if cov else "",
                          f"{d.res_w} × {d.res_h}" if cam else "", num(d.poe_w) if d.poe_w else "",
                          num(d.price, 2) if d.price else "", d.note.replace("\n", " ")])
     return head, rows

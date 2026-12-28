@@ -8,7 +8,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
-from .. import calc, catalog, coverage, floors, layers, notes, products, racks, shapes, trees
+from .. import calc, catalog, coverage, floors, heads, layers, limits, notes, products, racks, shapes, trees
 from ..model import Cable, Note, Obstacle, Zone, floors_of
 from . import picking, render
 from .doc import Doc
@@ -364,14 +364,36 @@ class Canvas(QWidget):
         c = self.to_win(e.x, e.y)
         cov = self.doc.coverages().get(e.id)
         mpp = self.doc.sheet.m_per_px
-        reach = max(cov.reach / mpp * self.zoom, 46) if cov and mpp else 90
-        dx, dy = coverage.direction(e.bearing)
+        multi = self._multi(e)
+        eye = heads.targets(e, self.doc.head)[0] if multi else e  # ohne gewählten Sensor stellt der erste den Winkel für alle
+        if cov and cov.heads:
+            cov = cov.heads[self.doc.head or 0]
+        reach = max(cov.reach / mpp * self.zoom, 76 if multi else 46) if cov and mpp else 90
+        dx, dy = coverage.direction(e.bearing if self.doc.head is None else eye.bearing)
         out = [("aim", QPointF(c.x() + dx * reach, c.y() + dy * reach), None)]
-        if e.hfov < 360:
-            r = max(reach * 0.55, 40)
+        if eye.hfov < 360:
+            r = max(reach * 0.55, 72 if multi else 40)
             for side in (-1, 1):
-                ax, ay = coverage.direction(e.bearing + side * e.hfov / 2)
+                ax, ay = coverage.direction(eye.bearing + side * eye.hfov / 2)
                 out.append(("angle", QPointF(c.x() + ax * r, c.y() + ay * r), side))
+        return self._head_marks(e, c) + out if multi else out
+
+    def _multi(self, e) -> bool:
+        """Mehrere Sensoren? Vergisst dabei einen gewählten Sensor, den es nicht mehr gibt, etwa nach Rückgängig."""
+        n = len(e.heads) if catalog.get(e.type).coverage == "camera" else 1
+        if self.doc.head is not None and self.doc.head >= n:
+            self.doc.head = None
+        return n > 1
+
+    def _head_marks(self, e, c) -> list:
+        """Nummern der Sensoren rund um das Symbol. Blicken zwei in dieselbe Richtung, stehen sie hintereinander."""
+        out = []
+        for i, v in enumerate(heads.views(e)):
+            dx, dy = coverage.direction(v.bearing)
+            r = 46
+            while any((q - QPointF(c.x() + dx * r, c.y() + dy * r)).manhattanLength() < 20 for _, q, _ in out):
+                r += 20
+            out.append(("head", QPointF(c.x() + dx * r, c.y() + dy * r), i))
         return out
 
     def _point_handles(self, e) -> list:
@@ -529,6 +551,9 @@ class Canvas(QWidget):
             self._drag = (kind, pos, extra)
             if kind == "vertex":
                 self.doc.set_point(extra)
+            elif kind == "head":
+                self._again = self.doc.head == extra
+                self.doc.pick_head(extra)
             elif kind == "side":
                 self.doc.set_point(None)
                 if self._fresh is not None:  # das Plus erschien erst mit dem Klick davor: ein weiterer gilt der Form
@@ -629,10 +654,20 @@ class Canvas(QWidget):
                 trees.resize(el, max(math.dist(trees.trunk(el), (x, y)), 4 * self.u))
             elif math.dist((x, y), (el.x, el.y)) > 4 * self.u:
                 a = math.degrees(math.atan2(x - el.x, -(y - el.y))) % 360
-                if kind == "aim":
+                many = self._multi(el)
+                aims = heads.targets(el, self.doc.head) if many else [el]
+                if kind in ("aim", "head"):
                     if e.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                         a = round(a / 15) * 15 % 360
-                    el.bearing = round(a, 1)
+                    if not many or self.doc.head is None:
+                        el.bearing = round(a, 1)
+                    elif "bearing" not in limits.head_locks(el):
+                        aims[0].bearing = round(a, 1)
+                elif many:
+                    if self.doc.head is None or "hfov" not in limits.head_locks(el):
+                        wide = 2 * abs((a - aims[0].bearing + 180) % 360 - 180)
+                        for h in aims:
+                            h.hfov = min(max(wide, 2), 359)
                 elif not el.hfov >= 360:
                     diff = abs((a - el.bearing + 180) % 360 - 180)
                     a = min(max(2 * diff, 2), 359)
@@ -649,10 +684,9 @@ class Canvas(QWidget):
             self._click()
             return
         rack = self._target  # der Schrank, der zuletzt hervorgehoben war
-        moved = self._moving
         still = bool(self._press) and not self._moving and (e.position() - start).manhattanLength() < 5
         self._drag = self._target = None
-        self._moving = False
+        moved, self._moving = self._moving, False
         if still:
             self._clicked(e.position())
         self._press = []
@@ -667,6 +701,9 @@ class Canvas(QWidget):
                     self.doc.end_moved(el, extra, render.SYMBOL * 0.62 * self.u)
                 self.doc.commit()
                 self.doc.warn_crossed(el)
+        elif kind == "head" and not moved:
+            if self._again:  # noch einmal auf dieselbe Nummer: wieder alle
+                self.doc.pick_head(None)
         elif kind == "pan":
             self.setCursor(Qt.CursorShape.OpenHandCursor if self._space else
                            Qt.CursorShape.ArrowCursor if self.tool == "select" else Qt.CursorShape.CrossCursor)
@@ -949,7 +986,12 @@ class Canvas(QWidget):
                 # Symbol, Kennzeichen und Griff bleiben frei, Schilder überdecken sich nicht
                 taken = [QRectF(c.x() - r, c.y() - r / 2, 2 * r, r * 1.9)]
                 taken += [QRectF(q.x() - 9, q.y() - 9, 18, 18) for kind, q, _ in self._handles() if kind == "aim"]
-                for lev, g, x, y in reversed(render.level_marks(d, cov, self.doc.project.settings, s.m_per_px)):
+                pairs = [(d, cov)]
+                if self._multi(d) and cov.heads:
+                    pairs = list(zip(heads.views(d), cov.heads))
+                    pairs = [pairs[self.doc.head or 0]] if self.doc.head is not None or not heads.mixed(d) else pairs
+                    taken += [QRectF(q.x() - 9, q.y() - 9, 18, 18) for kind, q, _ in self._handles() if kind == "head"]
+                for lev, g, x, y in (m for v, c in pairs for m in reversed(render.level_marks(v, c, self.doc.project.settings, s.m_per_px))):
                     q = self.to_win(x, y)
                     text = f"{lev.name.split(' (')[0]} {render.num(g)} m"
                     w = fm.horizontalAdvance(text) + 14
@@ -967,7 +1009,14 @@ class Canvas(QWidget):
             for kind, q, extra in self._handles():
                 p.setPen(QPen(QColor(MARK), 2))
                 p.setBrush(QColor("white"))
-                if kind == "aim":
+                if kind == "head":
+                    on = self.doc.head == extra
+                    p.setBrush(QColor(MARK if on else "white"))
+                    p.drawEllipse(q, 9, 9)
+                    p.setPen(QColor("white" if on else "#1A2A37"))
+                    p.setFont(font(12))
+                    p.drawText(QRectF(q.x() - 9, q.y() - 9, 18, 18), Qt.AlignmentFlag.AlignCenter, str(extra + 1))
+                elif kind == "aim":
                     p.drawEllipse(q, 7, 7)
                     p.setBrush(QColor(MARK))
                     p.drawEllipse(q, 2.5, 2.5)
