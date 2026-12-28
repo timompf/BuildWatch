@@ -2,7 +2,7 @@ import hashlib
 import json
 import sys
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -42,7 +42,8 @@ def github(monkeypatch):
         def log_message(self, *a):
             pass
 
-    s = HTTPServer(("127.0.0.1", 0), H)
+    s = ThreadingHTTPServer(("127.0.0.1", 0), H)  # Qt hält auch leere Verbindungen offen
+    s.block_on_close = False
     threading.Thread(target=s.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{s.server_port}"
     monkeypatch.setattr(updates, "REPO", base + "/r")

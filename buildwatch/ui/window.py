@@ -26,8 +26,8 @@ from .floorbar import FloorBar
 from .inspector import Inspector, zone_text
 from .layertree import LayerTree
 from .printdialog import PrintDialog
-from .render import num
 from .updatedialog import Updates
+from .render import num
 from .widgets import CheckMenu, Spin, button, commit_input, fixed_scroll, keep_space, label
 
 FILTER = f"{APP_NAME}-Projekt (*.buildwatch)"
