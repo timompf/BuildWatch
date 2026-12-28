@@ -44,6 +44,8 @@ def reg(k, v):
 
 
 walk(root)
+# REINSTALLMODE amus: Windows entscheidet vor dem Entfernen der alten Fassung, welche Dateien es kopiert. Ohne „a“ lässt es
+# gleich alte Bibliotheken aus, entfernt sie danach mit der alten Fassung, und sie fehlen.
 out.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
 <Product Id="*" Name="BuildWatch" Language="1031" Codepage="1252" Version="{version}" Manufacturer="timompf" UpgradeCode="{UPGRADE}">
@@ -55,6 +57,7 @@ out.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <Icon Id="buildwatch.ico" SourceFile="{out.parent / "buildwatch.ico"}"/>
 <Property Id="ARPPRODUCTICON" Value="buildwatch.ico"/>
 <Property Id="ARPNOMODIFY" Value="1"/>
+<Property Id="REINSTALLMODE" Value="amus"/>
 <Directory Id="TARGETDIR" Name="SourceDir">
 <Directory Id="ProgramMenuFolder"/><Directory Id="DesktopFolder"/>
 <Directory Id="ProgramFiles64Folder"><Directory Id="INSTALLDIR" Name="BuildWatch">
