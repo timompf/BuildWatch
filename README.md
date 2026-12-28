@@ -117,6 +117,7 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.
 - Schlagwörter der Katalogsuche: `products.keywords`. Filter nach Winkel und Zonen: `products.aim`. Gemerkt werden Filter je Ort in den Einstellungen unter `katalog/`.
 - Herstellerkataloge: `ui/filterlist.py` ist der gemeinsame Aufbau, `ui/catalogview.py` der Katalog von Axis, `ui/makerview.py` die übrigen und die Wahl des Herstellers, `ui/makersheet.py` deren Datenblatt. Modelle stehen nur in den Katalogen, unter „Allgemein“ nur Bauarten.
+- Ähnliche Modelle: `buildwatch/similar.py` ordnet nach technischem Abstand und nennt die Unterschiede. Kameras nur mit austauschbarer Bauform (`_FORMS`), Brand und Einbruch nur in derselben Bauart, auch von anderen Herstellern. Neue Merkmale dort und in `ui/comparedialog.py` (Vergleich) eintragen. Unbekanntes heißt „nicht genannt“, nie „nein“.
 - Breite der linken Leiste: `DevicePanel.set_width`, gezogen am `widgets.Grip`, gemerkt unter `ansicht/katalogbreite`. Der Plan behält `DevicePanel.PLAN`.
 - Filterauswahl und Sortierung bei Axis: `buildwatch/ui/catalogview.py`. Drei Seiten (Modell, Bild und Reichweite, Ausstattung), gesetzte Filter stehen als Schilder über der Liste. Jedes Eingabefeld hat ein `FieldReset` („×“ im Feld), neue Felder bitte auch. Sortierungen stehen in `SORTS`. Die Kurzbeschreibung beginnt immer mit der Bauform (`facts`).
 - Vorschlag zur geplanten Kameraart: `products.SUGGEST`. Neue Kameraarten dort eintragen.

@@ -107,6 +107,7 @@ class DevicePanel(QWidget):
         self.catalogs.reset.connect(self.search.clear)
         self.palette.chosen.connect(self.chosen)
         self.catalogs.picked.connect(lambda p: self.chosen.emit(p.type_key, self.catalogs.view.template(p)))
+        self.catalogs.taken.connect(lambda p: self.chosen.emit(p.type_key, self.catalogs.view.template(p)))
         self.palette.fill(templates)
         try:
             self.wanted = int(QSettings().value(self.KEY, theme.LEFT_W))
@@ -190,6 +191,8 @@ class ProductDialog(QDialog):
         bb.rejected.connect(self.reject)
         self.view.list.itemDoubleClicked.connect(lambda _: self.accept())
         self.view.list.currentItemChanged.connect(lambda i, _: self.ok.setEnabled(i is not None))
+        self.compared = None  # im Vergleich übernommen, geht der Liste vor
+        self.view.taken.connect(self._take)
         self.view.reset.connect(self.search.clear)
         self.search.textChanged.connect(self._find)
         box = QVBoxLayout(self)
@@ -249,11 +252,15 @@ class ProductDialog(QDialog):
         if self.view.set_text(text) and not self.view.product():
             self.view.select()
 
+    def _take(self, p):
+        self.compared = p
+        self.accept()
+
     def product(self):
-        return self.view.product()
+        return self.compared or self.view.product()
 
     def angle(self) -> float | None:
-        return self.view.aim(self.view.product()) if self.view.product() else None
+        return self.view.aim(self.product()) if self.product() else None
 
 
 class MakerDialog(QDialog):
@@ -277,6 +284,8 @@ class MakerDialog(QDialog):
             v.list.itemDoubleClicked.connect(lambda _: self.accept())
             v.list.currentItemChanged.connect(lambda *_: self._sync())
         self.catalogs.stack.currentChanged.connect(lambda _: self._sync())
+        self.compared = None  # im Vergleich übernommen, auch von einem anderen Hersteller
+        self.catalogs.taken.connect(self._take)
         self.catalogs.reset.connect(self.search.clear)
         self.search.textChanged.connect(self._find)
         box = QVBoxLayout(self)
@@ -299,5 +308,9 @@ class MakerDialog(QDialog):
     def _sync(self):
         self.ok.setEnabled(self.product() is not None)
 
+    def _take(self, m):
+        self.compared = m
+        self.accept()
+
     def product(self):
-        return self.catalogs.view.product()
+        return self.compared or self.catalogs.view.product()

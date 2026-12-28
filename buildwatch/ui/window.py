@@ -15,10 +15,11 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar,
                                QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, limits, naming, notes, products, racks, scale, shapes, store
+from .. import APP_NAME, __version__, alarm, catalog, detect, geo, importer, layers, limits, naming, notes, products, racks, scale, shapes, store
 from ..docs.engine import Book
 from ..model import Device, Note, Obstacle, Project, floors_of, new_id
-from . import datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
+from ..similar import similar
+from . import comparedialog, datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
 from .canvas import PAN, Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
@@ -331,6 +332,7 @@ class MainWindow(QMainWindow):
         self.inspector.detect_scale.connect(lambda: self.detect_scale(True))
         self.inspector.find_walls.connect(self.find_walls)
         self.inspector.pick_product.connect(self.pick_product)
+        self.inspector.compare.connect(self.compare_similar)
         self.tree = LayerTree(self.doc, self.canvas.opt)
         self.tree.revealed.connect(self.canvas.reveal)
         self.tree.note_opened.connect(self.edit_note)
@@ -464,6 +466,7 @@ class MainWindow(QMainWindow):
         for i in range(self.side.count()):
             self._act(f"{self.side.tabText(i)} zeigen", lambda i=i: self.show_page(self.side.widget(i)), f"Ctrl+{i + 1}", menu=m)
         self._act("Geräte und Katalog durchsuchen", self._search_devices, "Ctrl+Shift+F", menu=m)
+        self._act("Ähnliche Modelle vergleichen …", self.compare_similar, menu=m).setProperty("words", "Katalog Produkt Alternative Vergleich Datenblatt")
         m.addSeparator()
         self.choices: dict[str, QActionGroup] = {}  # Einstellungen mit genau einem Wert, im Menü und im Fenster dieselben
         self._choice(m, "Farben", "ansicht/farben", "auto", (("auto", "Wie das System"), ("light", "Hell"), ("dark", "Dunkel")), lambda _: self._style())
@@ -713,14 +716,35 @@ class MainWindow(QMainWindow):
         planned = products.planned_type(sel)
         dlg = ProductDialog(self, "" if planned else sel[0].product, self.doc.project.settings.norm, planned)
         if dlg.exec() and dlg.product():
-            for d in sel:
-                products.apply(dlg.product(), d)
-                if dlg.angle():
-                    products.set_hfov(d, dlg.angle())
+            self._use_product(sel, dlg.product(), dlg.angle())
+
+    def _use_product(self, sel, p, angle=None):
+        """Modell in die Geräte `sel` übernehmen, als ein Schritt zum Rückgängigmachen."""
+        for d in sel:
+            if isinstance(p, products.Product):
+                products.apply(p, d)
+                if angle:
+                    products.set_hfov(d, angle)
                 limits.clamp(d)
-            self.doc.touch()
-            self.doc.commit()
-            self.inspector.rebuild()
+            else:
+                alarm.apply(p, d)
+        self.doc.touch()
+        self.doc.commit()
+        self.inspector.rebuild()
+
+    def compare_similar(self):
+        """Ähnliche Modelle zum Modell der ausgewählten Geräte, sonst zum Modell, das im Katalog markiert ist."""
+        sel = [d for d in self.doc.selected() if isinstance(d, Device)]
+        p = products.find(sel[0].product) or alarm.find(sel[0].product) if sel else None
+        if p and similar(p):
+            sel = [d for d in sel if d.product == p.name]
+            if new := comparedialog.choose(self, p, self.doc.project.settings.norm, "Modell übernehmen", placed=True):
+                self._use_product(sel, new)
+        elif not sel and self.devices.catalogs.view.like_btn.isEnabled():
+            self.devices.catalogs.view.show_similar()
+        else:
+            self.statusBar().showMessage("Zu diesem Modell gibt es kein ähnliches in den Katalogen." if p else
+                                         "Zuerst ein Gerät mit Modell oder ein Modell im Katalog auswählen.", 6000)
 
     # --- Zonen der Sichtbereiche ---
     def hide_levels(self, gone):
@@ -816,6 +840,8 @@ class MainWindow(QMainWindow):
             self._rack_actions(m, sel)
             if any(isinstance(e, Device) for e in sel):
                 m.addAction("Neu nummerieren …", self.renumber)
+            if isinstance(sel[0], Device) and (known := products.find(sel[0].product) or alarm.find(sel[0].product)) and similar(known):
+                m.addAction("Ähnliche Modelle vergleichen …", self.compare_similar)
             if len(sel) == 1 and hasattr(sel[0], "bearing") and catalog.get(sel[0].type).coverage == "camera":
                 m.addSeparator()
                 m.addAction("Axis-Modell wählen …", self.pick_product)
@@ -1481,6 +1507,7 @@ HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tip
 <p><b>Zonen der Sichtbereiche ausblenden</b><br>Ein Klick auf eine Zone in der Legende blendet sie aus oder ein. Rechtsklick blendet ab dieser Zone alles aus, was weiter weg oder näher liegt. Dasselbe steht unter „Ebenen“, „Zonen der Sichtbereiche“. PDF, Bild und Dokumente zeigen dieselbe Auswahl, die Berechnung bleibt gleich.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
+<p><b>Ähnliche Modelle vergleichen</b><br>Im Katalog, bei der Modellwahl und an einem gesetzten Gerät zeigt „Ähnliche“ Modelle, die dem gewählten technisch am nächsten kommen, bei Brand und Einbruch auch von anderen Herstellern. Bis zu drei ankreuzen, dann stehen sie neben dem gewählten. Hinterlegte Werte weichen ab, „Nur Unterschiede“ blendet Gleiches aus. Von dort lässt sich das Modell direkt übernehmen. Ob es an der vorhandenen Zentrale läuft, beim Hersteller prüfen.
 <p><b>Kameras mit mehreren Sensoren</b><br>Die Nummern um das Gerät sind die Sensoren. Anklicken wählt einen, Ziehen dreht ihn, noch ein Klick stellt wieder alle gemeinsam ein. Rechts unter „Blickfeld“, „Einstellen“ geht dasselbe. Ausrichtung, Winkel, Brennweite und Neigung gelten dann nur für diesen Sensor, in den Grenzen des Modells.
 <p><b>Gebäude in einer Zone</b><br>Liegt ein Gebäude in einer Überwachungszone, lässt es sich in den Eigenschaften der Zone abziehen. Fläche und Abdeckung zählen dann ohne seine Grundfläche.
 <p><b>Geschosse</b><br>„+ Geschoss“ über dem Plan legt Innenraum, Etage, Balkon oder Dach an. Jedes Geschoss hat eigene Geräte, Wände und Zonen, Höhen zählen ab seinem Fußboden, unter „Außen“ ab Gelände. Unter jedem Höhenfeld steht, ab wo der Wert gilt und was er über Gelände ergibt. Das Werkzeug „Fläche“ zeichnet Balkon oder Terrasse und unter „Außen“ einen Innenhof im Gebäude. 
