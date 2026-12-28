@@ -432,7 +432,7 @@ class Canvas(QWidget):
                 self.here_side = side[:2]
 
     # --- Maus ---
-    _again = False  # Drücken aus einem Doppelklick
+    _double = False  # Drücken aus einem Doppelklick
 
     def mousePressEvent(self, e):
         self.setFocus()
@@ -640,7 +640,7 @@ class Canvas(QWidget):
         self.doc.touch()
 
     def mouseReleaseEvent(self, e):
-        again, self._again = self._again, False
+        double, self._double = self._double, False
         if not self._drag:
             return
         kind, start, extra = self._drag
@@ -659,7 +659,7 @@ class Canvas(QWidget):
         if still:
             pass
         elif kind == "side":
-            if not again and (el := self.doc.shape):
+            if not double and (el := self.doc.shape):
                 self.doc.insert_point(extra, shapes.middle(*next(s[1:] for s in shapes.sides(el) if s[0] == extra)))
         elif kind == "vertex":
             if moved and (el := self.doc.shape):
@@ -697,7 +697,7 @@ class Canvas(QWidget):
                     self.note_placed.emit(h)
                     return
                 self.opened.emit()
-        self._again = True  # der zweite Klick setzt keinen Punkt mehr
+        self._double = True  # der zweite Klick setzt keinen Punkt mehr
         self.mousePressEvent(e)
         self._press = []
 
