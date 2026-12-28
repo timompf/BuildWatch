@@ -37,6 +37,7 @@ const js = (expression, ms = 20000) => new Promise((j, n) => {
 /** Element antippen wie ein Finger, an seiner Stelle auf dem Bildschirm. */
 async function tippe(q, dx = .5, dy = .5) {
   const lage = () => js(`(() => { const b = document.querySelector(${JSON.stringify(q)}).getBoundingClientRect(); return [(b.x + b.width * ${dx}) * devicePixelRatio, (b.y + b.height * ${dy}) * devicePixelRatio]; })()`);
+  await bis(`Element ${q}`, () => js(`!!document.querySelector(${JSON.stringify(q)})`), 20000);
   let [x, y] = await lage();
   for (let n = 0; n < 20; n++) { // Tastatur und Fenster können sich noch bewegen
     await warte(250);
@@ -140,7 +141,7 @@ await tippe(".fotos .neu");
 const kamera = await bis("Kamera geöffnet", () => { const v = vorn(); return !v.startsWith(APP) && v; }, 20000);
 sag(`Kamera öffnet: ${kamera}`);
 // Erst wieder „Zurück“, wenn die Kamera sicher noch offen ist: Ein zweites trifft sonst die App und schließt das Projekt
-for (let i = 0; i < 6 && !vorn().startsWith(APP); i++) { sh("input keyevent KEYCODE_BACK"); for (let n = 0; n < 12 && !vorn().startsWith(APP); n++) await warte(500); }
+for (let i = 0; i < 6 && !vorn().startsWith(APP); i++) { sh("input keyevent KEYCODE_BACK"); for (let n = 0; n < 40 && !vorn().startsWith(APP); n++) await warte(500); }
 await bis("Zurück aus der Kamera", () => vorn().startsWith(APP));
 await tippe(".werkzeug button:nth-child(3)");
 for (const [x, y] of [[.3, .4], [.7, .4], [.7, .6]]) await tippe(".flaeche canvas", x, y);
