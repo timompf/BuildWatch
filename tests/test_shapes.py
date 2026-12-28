@@ -1,16 +1,27 @@
 """Punkte gezeichneter Formen nachträglich ändern."""
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from buildwatch import shapes, trees
 from buildwatch.model import Cable, Obstacle, Zone
 from test_raster import moved, places
-from test_ui import click, drag, win, with_plan  # noqa: F401
+from test_ui import click, drag, win  # noqa: F401
+from test_ui import with_plan as loaded
 
 K = Qt.Key
 SHIFT = Qt.KeyboardModifier.ShiftModifier
 BOX = [(200, 200), (600, 200), (600, 500), (200, 500)]
+
+
+def with_plan(win):  # noqa: F811
+    """Plan geladen und ganz im Fenster, auch auf einem Bildschirm mit 1024 px."""
+    s = loaded(win)
+    if win.canvas.width() < 420:
+        win.left.hide()
+        QApplication.processEvents()
+        win.canvas.zoom, win.canvas.origin = 0.5, QPointF(24, 24)
+    return s
 
 
 def put(win, e):  # noqa: F811
@@ -116,7 +127,6 @@ def test_shift_keeps_the_angle_and_foreign_corners_attract(win, qtbot):  # noqa:
     qtbot.mouseMove(win.canvas, (a + b) / 2)
     from PySide6.QtCore import QEvent
     from PySide6.QtGui import QMouseEvent
-    from PySide6.QtWidgets import QApplication
     QApplication.sendEvent(win.canvas, QMouseEvent(QEvent.Type.MouseMove, QPointF(b), QPointF(win.canvas.mapToGlobal(b)),
                                                    Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, SHIFT))
     qtbot.mouseRelease(win.canvas, Qt.MouseButton.LeftButton, SHIFT, b)
