@@ -601,7 +601,7 @@ class Form(QFormLayout):
 
     def text(self, title, attr, tip=""):
         w = QLineEdit()
-        self._bind(w, attr, w.setText, title, None, tip)
+        self._bind(w, attr, lambda v: (w.setText(v), w.setCursorPosition(0)), title, None, tip)  # lange Texte zeigen den Anfang
         w.textEdited.connect(lambda v: self._set(attr, v, None))
         return w
 

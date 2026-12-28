@@ -53,7 +53,8 @@ class FloorBar(QWidget):
         row.setContentsMargins(12, 0, 12, 0)
         row.setSpacing(8)
         self.setFixedHeight(40)
-        row.addWidget(label("Geschoss", "muted"))
+        self.title = label("Geschoss", "muted")
+        row.addWidget(self.title)
         self.chips = _Cells()
         row.addWidget(self.chips, 1)
         self.add = button("+ Geschoss", self._menu)
@@ -73,6 +74,10 @@ class FloorBar(QWidget):
         doc.replaced.connect(self.sync)
         doc.floor_changed.connect(self.sync)
         self.sync()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.title.setVisible(e.size().width() >= 340)  # im schmalsten Fenster braucht der Knopf den Platz
 
     def sync(self):
         s = self.doc.sheet

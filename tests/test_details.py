@@ -104,8 +104,7 @@ def test_photo_survives_saving(win, tmp_path, monkeypatch):
 def test_revision_and_variant(win, monkeypatch):
     planned(win)
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Mit PTZ", True))
-    win.doc.select([])
-    b = {w.text(): w for w in win.inspector.widget().findChildren(type(details.button("", lambda: None)))}
+    b = {w.text(): w for w in win.project.widget().findChildren(type(details.button("", lambda: None)))}
     b["Neuer Stand …"].click()
     b["Kopie als neue Variante …"].click()
     p = win.doc.project
@@ -118,10 +117,10 @@ def test_revision_and_variant(win, monkeypatch):
 
 def test_issue_link_selects_the_camera(win):
     s = planned(win)
-    win.side.setCurrentIndex(2)
+    win.side.setCurrentWidget(win.report_view)
     assert f"geraet:{s.devices[3].id}" in win.report_view.toHtml()
     win.show_device(s.devices[3].id)
-    assert win.doc.selection == {s.devices[3].id} and win.side.currentIndex() == 0
+    assert win.doc.selection == {s.devices[3].id} and win.side.currentWidget() is win.inspector
 
 
 def test_document_window_opens_from_the_toolbar(win, qtbot):

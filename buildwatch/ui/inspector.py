@@ -1,4 +1,4 @@
-"""Rechte Seite: Eigenschaften der Auswahl oder des Projekts."""
+"""Rechte Seite: Eigenschaften der Auswahl, des Plans und des Projekts."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -18,27 +18,18 @@ RESOLUTIONS = [(1920, 1080, "2 MP (1920 × 1080)"), (2560, 1440, "4 MP (2560 × 
                (4096, 1800, "7 MP Panorama (4096 × 1800)"), (1280, 720, "1 MP (1280 × 720)")]
 
 
-class Inspector(QScrollArea):
-    save_template = Signal(object)
-    measure_scale = Signal()
-    detect_scale = Signal()
-    find_walls = Signal()
-    pick_product = Signal()
+class Page(QScrollArea):
+    """Rollende Seite aus Formularen, die sich mit jeder Änderung auffrischt."""
 
     def __init__(self, doc: Doc):
         super().__init__()
         self.doc = doc
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # sonst ein leerer Halt beim Tabben, die Felder rollen von selbst ins Bild
         fixed_scroll(self)
-        self._shown = None
         self.forms: list[Form] = []
         self._refresh = []
-        doc.selection_changed.connect(self.rebuild)
-        doc.replaced.connect(self.rebuild)
-        doc.floor_changed.connect(self.rebuild)
-        doc.changed.connect(self.refresh)
-        self.rebuild()
 
     def _form(self, targets) -> Form:
         f = Form(self.doc.touch)
@@ -52,20 +43,126 @@ class Inspector(QScrollArea):
         for r in self._refresh:
             r()
 
-    def rebuild(self):
+    def _section(self, text):
+        self.box.addWidget(label(text, "section"))
+
+    def _fold(self, title, hint=None, open_=False) -> QVBoxLayout:
+        f = Fold(title, open_, hint)
+        self.box.addWidget(f)
+        self._refresh.append(f.refresh)
+        return f.box
+
+    def _build(self, fill, at: int):
+        """Baut die Seite mit `fill` neu auf und rollt an die Stelle `at`."""
         self.forms, self._refresh = [], []
         body = QWidget()
         body.setObjectName("side")
         self.box = QVBoxLayout(body)
         self.box.setContentsMargins(16, 16, 16, 16)
         self.box.setSpacing(8)
+        fill()
+        self.box.addStretch()
+        self.setWidget(body)
+        self.refresh()
+        body.adjustSize()
+        self.verticalScrollBar().setValue(at)
+
+
+class ProjectPage(Page):
+    """Reiter „Projekt“: alles, was für das ganze Projekt gilt, unabhängig von der Auswahl im Plan."""
+    # Abschnitt: Stichwörter, unter denen ihn die Funktionssuche findet
+    SECTIONS = {"Bewertung": "Norm Zielhöhe Nachtansicht", "Speicher und Kabel": "Speicherdauer Kabelreserve Aufzeichnung",
+                "Hinweisschild": "Nutzung Bundesland Datenschutz", "Notizen": "Ausgabe Anhang", "Änderungsstand": "Revision Version",
+                "Varianten": "Kopie Alternative", "Fotos der Begehung": "Bilder", "Preise für Material": "Kosten Zubehör"}
+
+    def __init__(self, doc: Doc):
+        super().__init__(doc)
+        doc.replaced.connect(self.rebuild)
+        doc.changed.connect(self.refresh)
+        self.rebuild()
+
+    def rebuild(self):
+        self._build(self._fill, self.verticalScrollBar().value())
+
+    def open_section(self, title: str = ""):
+        """Klappt einen Abschnitt auf und zeigt ihn, ohne Titel das erste Feld."""
+        fold = next((f for f in self.widget().findChildren(Fold) if f.title == title), None)
+        if not fold:
+            self.verticalScrollBar().setValue(0)
+            self.first.setFocus(Qt.FocusReason.ShortcutFocusReason)
+            return
+        fold.head.setChecked(True)
+        fold.head.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        QTimer.singleShot(0, fold, lambda: self.verticalScrollBar().setValue(fold.y()))  # die Höhe steht erst nach dem Aufklappen fest
+
+    def _fill(self):
+        p, st = self.doc.project, self.doc.project.settings
+        self.box.addWidget(label("Projekt", "heading"))
+        f = self._form([p])
+        self.first = f.text("Name", "name")
+        f.text("Projektnummer", "number")
+        f.text("Kunde", "customer")
+        f.text("Adresse", "address")
+        f.text("Bearbeiter", "author")
+        f.long_text("Notiz", "note")
+        self.box.addLayout(f)
+        box = self._fold("Bewertung", lambda: catalog.NORMS[st.norm][0], True)
+        f = self._form([st])
+        old = st.norm
+
+        def norm_changed(_):
+            nonlocal old
+            catalog.change_norm(p, old, st.norm)
+            old = st.norm
+        f.choice("Norm", "norm", [(k, v[0]) for k, v in catalog.NORMS.items()], after=norm_changed)
+        f.number("Zielhöhe", "target_h", 0, 10, 0.1, 2, "m", tip="Höhe, in der eine Person erfasst werden soll, meist das Gesicht")
+        f.addRow(aim := Slot(2))
+        aim.setText("Gilt ab dem Boden des Geschosses, auf dem das Ziel steht, im Freien ab Gelände.")
+        f.check("Nachtansicht", "night", tip="Sichtweite höchstens bis zur IR-Reichweite. Glas spiegelt das IR-Licht und sperrt.")
+        box.addLayout(f)
+        box = self._fold("Speicher und Kabel", lambda: f"{num(st.retention_days, 0 if st.retention_days % 1 == 0 else 1)} Tage, {st.cable_reserve:.0f} %")
+        f = self._form([st])
+        f.number("Speicherdauer", "retention_days", 0.5, 365, 1, 1, "Tage",
+                 tip="Übliche Obergrenze der Datenschutzbehörden: 72 Stunden, in Niedersachsen 48 Stunden")
+        f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
+        box.addLayout(f)
+        details.sign(self)
+        details.notes_fold(self)
+        details.revisions(self)
+        details.variants(self)
+        details.photos(self, None)
+        details.prices(self)
+
+
+class Inspector(Page):
+    """Reiter „Eigenschaften“: Auswahl im Plan, ohne Auswahl der Plan und sein Geschoss."""
+    save_template = Signal(object)
+    measure_scale = Signal()
+    detect_scale = Signal()
+    find_walls = Signal()
+    pick_product = Signal()
+    project_asked = Signal()
+
+    def __init__(self, doc: Doc):
+        super().__init__(doc)
+        self._shown = None
+        doc.selection_changed.connect(self.rebuild)
+        doc.replaced.connect(self.rebuild)
+        doc.floor_changed.connect(self.rebuild)
+        doc.changed.connect(self.refresh)
+        self.rebuild()
+
+    def rebuild(self):
         sel = self.doc.selected()
-        kinds = {type(e) for e in sel}
         shown = {(type(e).__name__, (catalog.get(e.type).coverage or e.type) if isinstance(e, Device) else "") for e in sel}
         at = self.verticalScrollBar().value() if shown == self._shown else 0  # gleiche Art: Stelle beibehalten
         self._shown = shown
+        self._build(lambda: self._fill(sel), at)
+
+    def _fill(self, sel):
+        kinds = {type(e) for e in sel}
         if not sel:
-            self._project()
+            self._plan()
         elif len(kinds) > 1:
             self.box.addWidget(label(f"{len(sel)} Elemente ausgewählt", "heading"))
             self.box.addWidget(label("Verschieben, duplizieren oder löschen. Eigenschaften gibt es für Elemente gleicher Art.", "muted", True))
@@ -78,11 +175,6 @@ class Inspector(QScrollArea):
             self.box.addSpacing(8)
             self.box.addLayout(cells(button("Duplizieren", lambda: self.doc.duplicate(self.doc.selected(), 24)), button("Löschen", self.delete),
                                      button("Als Vorlage", lambda: self.save_template.emit(sel[0])) if camera else None))
-        self.box.addStretch()
-        self.setWidget(body)
-        self.refresh()
-        body.adjustSize()
-        self.verticalScrollBar().setValue(at)
 
     def _floor_choice(self, sel):
         s = self.doc.sheet
@@ -240,20 +332,11 @@ class Inspector(QScrollArea):
                 w.setText(f"{lead} je Geschoss ab dessen Boden.\n{what}" + " und ".join(tops))
         self._refresh.append(show)
 
-    def _section(self, text):
-        self.box.addWidget(label(text, "section"))
-
-    def _fold(self, title, hint=None, open_=False) -> QVBoxLayout:
-        f = Fold(title, open_, hint)
-        self.box.addWidget(f)
-        self._refresh.append(f.refresh)
-        return f.box
-
-    # --- Projekt und Plan ---
-    def _project(self):
-        p, s, st = self.doc.project, self.doc.sheet, self.doc.project.settings
+    # --- Plan ---
+    def _plan(self):
+        s = self.doc.sheet
+        self.box.addWidget(label("Plan", "heading"))
         if s:
-            self.box.addWidget(label("Plan", "heading"))
             f = self._form([s])
             f.text("Name", "name")
             self.box.addLayout(f)
@@ -271,7 +354,7 @@ class Inspector(QScrollArea):
                     info.setObjectName("bad")
                 info.style().polish(info)
             self._refresh.append(scale_text)
-            self.box.addLayout(cells(button("Anlegen", self.measure_scale.emit), button("Erkennen", self.detect_scale.emit)))
+            self.box.addLayout(cells(button("Maßstab anlegen", self.measure_scale.emit), button("Maßstab erkennen", self.detect_scale.emit)))
             self.box.addWidget(button("Wände im Plan erkennen", self.find_walls.emit))
             f = self._form([s])
             f.check("Plan in Graustufen", "gray")
@@ -285,42 +368,10 @@ class Inspector(QScrollArea):
                      tip="Richtung von Norden im Plan, 0° zeigt nach oben. Damit prüft BuildWatch das Gegenlicht.")
             self.box.addLayout(f)
             self._floor(s)
-
-        box = self._fold("Bewertung", lambda: catalog.NORMS[st.norm][0], True)
-        f = self._form([st])
-        old = st.norm
-
-        def norm_changed(_):
-            nonlocal old
-            catalog.change_norm(p, old, st.norm)
-            old = st.norm
-        f.choice("Norm", "norm", [(k, v[0]) for k, v in catalog.NORMS.items()], after=norm_changed)
-        f.number("Zielhöhe", "target_h", 0, 10, 0.1, 2, "m", tip="Höhe, in der eine Person erfasst werden soll, meist das Gesicht")
-        f.addRow(aim := Slot(2))
-        aim.setText("Gilt ab dem Boden des Geschosses, auf dem das Ziel steht, im Freien ab Gelände.")
-        f.check("Nachtansicht", "night", tip="Sichtweite höchstens bis zur IR-Reichweite. Glas spiegelt das IR-Licht und sperrt.")
-        box.addLayout(f)
-        box = self._fold("Speicher und Kabel", lambda: f"{num(st.retention_days, 0 if st.retention_days % 1 == 0 else 1)} Tage, {st.cable_reserve:.0f} %")
-        f = self._form([st])
-        f.number("Speicherdauer", "retention_days", 0.5, 365, 1, 1, "Tage",
-                 tip="Übliche Obergrenze der Datenschutzbehörden: 72 Stunden, in Niedersachsen 48 Stunden")
-        f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
-        box.addLayout(f)
-        details.sign(self)
-        details.notes_fold(self)
-        box = self._fold("Projekt", lambda: p.name, True)
-        f = self._form([p])
-        f.text("Name", "name")
-        f.text("Projektnummer", "number")
-        f.text("Kunde", "customer")
-        f.text("Adresse", "address")
-        f.text("Bearbeiter", "author")
-        f.long_text("Notiz", "note")
-        box.addLayout(f)
-        details.revisions(self)
-        details.variants(self)
-        details.photos(self, None)
-        details.prices(self)
+        else:
+            self.box.addWidget(label("Noch kein Plan geladen. Danach stehen hier Maßstab und Geschosse, nach einem Klick im Plan die Angaben zum Element.", "muted", True))
+        self.box.addSpacing(8)
+        self.box.addWidget(button("Projekt-Eigenschaften", self.project_asked.emit))
 
     # --- Geräte ---
     def _device(self, sel: list[Device]):

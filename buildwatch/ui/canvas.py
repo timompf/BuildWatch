@@ -4,8 +4,8 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
 from .. import calc, catalog, coverage, floors, layers, notes, products, racks, trees
@@ -35,6 +35,12 @@ HINTS = {
 }
 
 
+PAN = {"mitte": ("Mittlere Maustaste", Qt.MouseButton.MiddleButton), "rechts": ("Rechte Maustaste", Qt.MouseButton.RightButton),
+       "links": ("Linke Maustaste", Qt.MouseButton.LeftButton), "zurueck": ("Seitentaste „Zurück“", Qt.MouseButton.BackButton),
+       "vor": ("Seitentaste „Vor“", Qt.MouseButton.ForwardButton)}  # womit sich der Plan verschieben lässt
+ARROWS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
+
+
 class Canvas(QWidget):
     tool_changed = Signal(str)
     scale_drawn = Signal(tuple, tuple)
@@ -44,6 +50,7 @@ class Canvas(QWidget):
     image_dropped = Signal(object)
     context = Signal(object)
     zoomed = Signal()
+    opened = Signal()  # Doppelklick auf ein Element
     level_clicked = Signal(float)  # Stufe in der Legende, px/m
     level_menu = Signal(float, object)
 
@@ -72,10 +79,12 @@ class Canvas(QWidget):
         self.here_locked: list = []
         self._target = None  # Schrank, in den das Gezogene beim Loslassen kommt
         self._fit_sheet = None
+        self.pan_button = Qt.MouseButton.MiddleButton
+        self._key: tuple[float, float] | None = None  # Fadenkreuz der Tastatur, in Bildpunkten
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setMinimumSize(320, 240)
+        self.setMinimumSize(240, 240)  # breiter ragt die rechte Spalte im kleinsten Fenster hinaus
         self.setAccessibleName("Plan")
         doc.changed.connect(self.update)
         doc.selection_changed.connect(self.update)
@@ -155,6 +164,7 @@ class Canvas(QWidget):
     def set_tool(self, tool: str, template: dict | None = None) -> None:
         self.points, self._run = [], []
         self.tool = tool
+        self._key = None
         self.device_template = template or {}
         self.setCursor(Qt.CursorShape.ArrowCursor if tool == "select" else Qt.CursorShape.CrossCursor)
         if tool != "select":
@@ -343,9 +353,10 @@ class Canvas(QWidget):
     def mousePressEvent(self, e):
         self.setFocus()
         pos = e.position()
-        if e.button() == Qt.MouseButton.MiddleButton or (e.button() == Qt.MouseButton.LeftButton and self._space):
-            self._drag = ("pan", pos, QPointF(self.origin))
-            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        self._key = None
+        left, right = e.button() == Qt.MouseButton.LeftButton, e.button() == Qt.MouseButton.RightButton
+        if left and self._space or not left and not right and e.button() == self.pan_button:
+            self._start_pan(pos)
             return
         s = self.doc.sheet
         if not s:
@@ -356,31 +367,49 @@ class Canvas(QWidget):
             elif e.button() == Qt.MouseButton.RightButton:
                 self.level_menu.emit(px, e.globalPosition().toPoint())
             return
-        if e.button() == Qt.MouseButton.RightButton:
-            if self.points:
-                self.finish()
-            elif self.tool != "select":
-                self.set_tool("select")
+        if right:
+            at = e.globalPosition().toPoint()
+            if self.pan_button == e.button():  # erst beim Loslassen steht fest, ob es ein Klick war
+                self._start_pan(pos, lambda: self._right_click(pos, at))
             else:
-                self.look(pos)
-                self.context.emit(e.globalPosition().toPoint())
+                self._right_click(pos, at)
             return
         if e.button() != Qt.MouseButton.LeftButton:
             return
         if self.tool == "select":
             self._press_select(e, pos)
             return
-        x, y = self._snap(pos, e.modifiers())
+        self._use_tool(pos, e.modifiers())
+
+    def _start_pan(self, pos, click=None) -> None:
+        """Verschieben ab `pos`. `click` läuft, wenn die Taste ohne Bewegung losgelassen wird."""
+        self._drag = ("pan", pos, QPointF(self.origin))
+        self._click, self._panned = click, click is None
+        if self._panned:
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+
+    def _right_click(self, pos, at) -> None:
+        if self.points:
+            self.finish()
+        elif self.tool != "select":
+            self.set_tool("select")
+        else:
+            self.look(pos)
+            self.context.emit(at)
+
+    def _use_tool(self, pos, mods) -> None:
+        """Ein Klick mit dem gewählten Werkzeug."""
+        x, y = self._snap(pos, mods)
         if self.tool.startswith("device:"):
             self.place_device(self.tool[7:], x, y, self.device_template)
-            if not e.modifiers() & Qt.KeyboardModifier.ControlModifier:  # Strg: mehrere nacheinander
+            if not mods & Qt.KeyboardModifier.ControlModifier:  # Strg: mehrere nacheinander
                 keep = set(self.doc.selection)
                 self.set_tool("select")
                 self.doc.select(keep)
                 self._drag = ("aim", pos, None)  # gleich weiterziehen richtet aus
         elif self.tool == "tree":
             self.place_tree(x, y)
-            if not e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            if not mods & Qt.KeyboardModifier.ControlModifier:
                 keep = set(self.doc.selection)
                 self.set_tool("select")
                 self.doc.select(keep)
@@ -420,7 +449,7 @@ class Canvas(QWidget):
         if not found:
             if not multi:
                 self.doc.select([])
-            self._drag = ("rubber", pos, None)
+            self._drag_empty(pos, multi)
             return
         top = found[0]
         if multi:
@@ -429,11 +458,18 @@ class Canvas(QWidget):
             self._press, self._held = found, self._holds(found, pos)
             if not self._held:
                 if picking.inside(top, *self.to_img(pos), self.u):  # erst Gewähltes lässt sich in der Fläche ziehen
-                    self._drag = ("rubber", pos, None)
+                    self._drag_empty(pos)
                     return
                 self.doc.select([top.id])
         start = [(d, _pos_of(d)) for d in self.doc.selected() if not layers.is_locked(self.doc.sheet, d)]
         self._drag = ("move", pos, start)
+
+    def _drag_empty(self, pos, frame: bool = False) -> None:
+        """Ziehen auf freier Fläche: Auswahlrahmen, oder Verschieben, wenn die linke Taste dafür eingestellt ist."""
+        if self.pan_button == Qt.MouseButton.LeftButton and not frame:
+            self._start_pan(pos, lambda: None)
+        else:
+            self._drag = ("rubber", pos, None)
 
     def _clicked(self, pos) -> None:
         """Klick ohne Ziehen: das oberste wählen, bei Wiederholung an derselben Stelle das nächste darunter."""
@@ -445,6 +481,7 @@ class Canvas(QWidget):
 
     def mouseMoveEvent(self, e):
         pos = e.position()
+        self._key = None
         self.cursor_pos = self._snap(pos, e.modifiers()) if self.doc.sheet else None
         self._emit_status()
         if not self._drag:
@@ -462,6 +499,11 @@ class Canvas(QWidget):
             return
         kind, start, extra = self._drag
         if kind == "pan":
+            if not self._panned:
+                if (pos - start).manhattanLength() < 5:
+                    return
+                self._panned = True
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
             self.origin = extra + (pos - start)
             self.update()
             return
@@ -504,6 +546,10 @@ class Canvas(QWidget):
         if not self._drag:
             return
         kind, start, extra = self._drag
+        if kind == "pan" and not self._panned and not self._press:
+            self._drag = None
+            self._click()
+            return
         rack = self._target  # der Schrank, der zuletzt hervorgehoben war
         still = bool(self._press) and not self._moving and (e.position() - start).manhattanLength() < 5
         self._drag = self._target = None
@@ -538,9 +584,11 @@ class Canvas(QWidget):
                 self.doc.select(self._was)
                 self._was = None
             h = self._hit(e.position())
-            if isinstance(h, Note):
-                self.note_placed.emit(h)
-                return
+            if e.button() == Qt.MouseButton.LeftButton and h:
+                if isinstance(h, Note):
+                    self.note_placed.emit(h)
+                    return
+                self.opened.emit()
         self.mousePressEvent(e)
         self._press = []
 
@@ -551,19 +599,13 @@ class Canvas(QWidget):
             e.accept()
 
     def leaveEvent(self, e):
-        self.cursor_pos = None
+        if not self._key:
+            self.cursor_pos = None
         self.status.emit("")
         self.update()
 
     # --- Tastatur ---
     _space = False
-
-    def event(self, e):
-        if e.type() == QEvent.Type.ShortcutOverride and e.key() in (
-                Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space, Qt.Key.Key_Backspace):
-            e.accept()
-            return True
-        return super().event(e)
 
     def keyPressEvent(self, e):
         k = e.key()
@@ -579,8 +621,16 @@ class Canvas(QWidget):
                 self.measures = []
                 self.doc.select([])
             self.update()
+        elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self._key:
+            self._key_click(e.modifiers())
         elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.points:
             self.finish()
+        elif k in ARROWS and self.doc.sheet and self.tool != "select":
+            self._move_key(*ARROWS[k], 40 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 5)
+        elif k in ARROWS and self.doc.sheet and not self.doc.selection:
+            dx, dy = ARROWS[k]
+            self.origin -= QPointF(80 * dx, 80 * dy)
+            self.update()
         elif k == Qt.Key.Key_Backspace and self.points:
             self.points.pop()
             self.update()
@@ -598,6 +648,28 @@ class Canvas(QWidget):
             self.doc.set_floor(on[min(max(i, 0), len(on) - 1)])
         else:
             super().keyPressEvent(e)
+
+    def _move_key(self, dx: int, dy: int, step: int) -> None:
+        """Bewegt das Fadenkreuz. Es beginnt in der Mitte und schiebt den Plan am Rand mit."""
+        at = self.to_win(*self._key) if self._key else QPointF(self.width() / 2, self.height() / 2)
+        at += QPointF(dx * step, dy * step)
+        inside = QPointF(min(max(at.x(), 24), self.width() - 24), min(max(at.y(), 24), self.height() - 24))
+        self._key = self.to_img(at)
+        self.origin += inside - at
+        self.cursor_pos = self._snap(inside, Qt.KeyboardModifier.NoModifier)
+        self._emit_status()
+        self.update()
+
+    def _key_click(self, mods) -> None:
+        """Eingabetaste am Fadenkreuz: setzt einen Punkt, noch einmal an derselben Stelle beendet."""
+        at = self.to_win(*self._key)
+        if self.points and math.dist(self.points[-1], self._snap(at, Qt.KeyboardModifier.NoModifier)) < 2 * self.u:
+            self.finish()
+            return
+        self._use_tool(at, mods & Qt.KeyboardModifier.ControlModifier)
+        self._drag = None  # nichts wird gezogen
+        if self.tool == "select":
+            self._key = None
 
     def keyReleaseEvent(self, e):
         if e.key() == Qt.Key.Key_Space and not e.isAutoRepeat():
@@ -677,7 +749,8 @@ class Canvas(QWidget):
         if self.tool.startswith("device:"):
             hint = f"{catalog.get(self.tool[7:]).label} setzen: anklicken und in Blickrichtung ziehen. Strg setzt mehrere"
         if hint:
-            render.plate(p, self.width() / 2, self.height() - 74, hint, 1, bg="#1A2A37", fg="#FFFFFF", px=13)
+            text = _wrapped(QFontMetricsF(font(13)), hint, self.width() - 40)
+            render.plate(p, self.width() / 2, self.height() - 74 - 16 * text.count("\n"), text, 1, bg="#1A2A37", fg="#FFFFFF", px=13)
 
     def _marked(self, s, sel) -> set[str]:
         """Hervorgehoben: die Auswahl, bei Eingebautem dessen Schrank, beim Ziehen der Schrank unter dem Mauszeiger."""
@@ -728,6 +801,10 @@ class Canvas(QWidget):
         return None if self.points else next((px for r, px in self._legend if r.contains(QPointF(pos))), None)
 
     def event(self, e):
+        if e.type() == e.Type.ShortcutOverride and e.key() in (
+                Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space, Qt.Key.Key_Backspace):
+            e.accept()
+            return True
         if e.type() == e.Type.ToolTip:
             on = self.legend_level(e.pos()) is not None
             QToolTip.showText(e.globalPos(), "Klick: Zone aus- oder einblenden\nRechtsklick: alles ab dieser Zone" if on else "", self)
@@ -806,6 +883,12 @@ class Canvas(QWidget):
             p.setBrush(Qt.BrushStyle.NoBrush)
             r = render.SYMBOL * 0.72
             p.drawEllipse(self.to_win(d.x, d.y), r, r)
+        if self._key and self.tool != "select":
+            c = self.to_win(*(self.cursor_pos or self._key))
+            for color, w in (("white", 4), (MARK, 2)):
+                p.setPen(QPen(QColor(color), w))
+                p.drawLine(c + QPointF(-14, 0), c + QPointF(14, 0))
+                p.drawLine(c + QPointF(0, -14), c + QPointF(0, 14))
         for v in self.points:
             p.setPen(QPen(QColor(MARK), 2))
             p.setBrush(QColor("white"))
@@ -829,6 +912,18 @@ class Canvas(QWidget):
                 self.status.emit(f"x {render.num(x * s.m_per_px, 2)} m   y {render.num(y * s.m_per_px, 2)} m")
             else:
                 self.status.emit(f"x {x:.0f}   y {y:.0f} Pixel")
+
+
+def _wrapped(fm: QFontMetricsF, text: str, width: float) -> str:
+    """Bricht `text` an Wörtern um, damit er in schmalen Fenstern ganz zu lesen ist."""
+    lines = [""]
+    for word in text.split():
+        longer = f"{lines[-1]} {word}".strip()
+        if lines[-1] and fm.horizontalAdvance(longer) > width:
+            lines.append(word)
+        else:
+            lines[-1] = longer
+    return "\n".join(lines)
 
 
 def _pos_of(e):
