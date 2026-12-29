@@ -24,7 +24,10 @@ REPO = "https://github.com/timompf/BuildWatch"
 LATEST = "https://api.github.com/repos/timompf/BuildWatch/releases/latest"
 # Öffentliche Schlüssel (Ed25519, Base64). Zum Wechseln den neuen dazusetzen und den alten erst eine Fassung später entfernen.
 # Ohne Eintrag installiert BuildWatch keine Updates.
-KEYS: tuple[str, ...] = ("/+2ftc/koUo91RsbhlgxyXlHobhBdkCjrOvYNrWdyws=",)  # Timon, 28.12.2026
+KEYS: tuple[str, ...] = (
+    "/+2ftc/koUo91RsbhlgxyXlHobhBdkCjrOvYNrWdyws=",  # Timon, 28.12.2026, Reserve
+    "j2gx1rIoznbkat9hBi8MIwg258jc1Wqe6RCjku1j9Bg=",  # GitHub, Ablauf „Release“, 29.12.2026
+)
 SUMS, SIGNATURE = "SHA256SUMS", "SHA256SUMS.sig"
 MAX_BYTES = 1 << 30
 FLATPAK_INFO = Path("/.flatpak-info")
