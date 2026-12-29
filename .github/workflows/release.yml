@@ -43,6 +43,7 @@ jobs:
     needs: [windows, flatpak]
     if: inputs.veroeffentlichen
     runs-on: ubuntu-24.04
+    environment: signatur  # gibt den Schlüssel nur Abläufen auf main
     permissions:
       contents: write
     steps:
@@ -51,12 +52,24 @@ jobs:
         with: {name: BuildWatch-msi}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
         with: {name: BuildWatch-flatpak}
-      - env:
-          GH_TOKEN: ${{ github.token }}
+      - id: paket
         run: |
           v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' q/buildwatch/__init__.py)
           mv BuildWatch.msi "BuildWatch-$v.msi"; mv BuildWatch.flatpak "BuildWatch-$v.flatpak"
           apk="BuildWatch-Vor-Ort-$(cat q/app/VERSION).apk"; cp q/app/BuildWatch-Vor-Ort.apk "$apk" # signiert eingecheckt, der Schlüssel liegt nicht hier
           sha256sum "BuildWatch-$v".* "$apk" | tee SHA256SUMS
-          gh release create "v$v" "BuildWatch-$v.msi" "BuildWatch-$v.flatpak" "$apk" SHA256SUMS --repo "${{ github.repository }}" \
+          echo "v=$v" >> "$GITHUB_OUTPUT"; echo "apk=$apk" >> "$GITHUB_OUTPUT"
+      - name: Signieren
+        env:
+          SIGNATUR: ${{ secrets.SIGNATUR }}
+        run: |
+          if [ -n "$SIGNATUR" ]; then q/signieren.sh liste SHA256SUMS
+          else echo "::warning::Kein Schlüssel bei GitHub. Ohne ./signieren.sh ${{ steps.paket.outputs.v }} bietet BuildWatch diese Fassung nicht an."; fi
+      - name: Veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          v: ${{ steps.paket.outputs.v }}
+          apk: ${{ steps.paket.outputs.apk }}
+        run: |
+          gh release create "v$v" "BuildWatch-$v.msi" "BuildWatch-$v.flatpak" "$apk" SHA256SUMS* --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" --title "BuildWatch $v" --notes-file "q/docs/releases/$v.md"
