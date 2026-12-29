@@ -65,6 +65,7 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Updates: `buildwatch/updates.py` liest die neueste Veröffentlichung bei GitHub, `ui/updatedialog.py` lädt und prüft.
   - Angeboten wird nur, was signiert ist. Der Ablauf „Release“ legt `SHA256SUMS.sig` dazu. Fehlt ihm der Schlüssel, warnt er, dann `./signieren.sh <Version>` ausführen.
   - Zwei Schlüssel, beide öffentlichen Teile in `KEYS`: einer als Secret `SIGNATUR` in der GitHub-Umgebung `signatur`, nur für Abläufe auf `main` (`./signieren.sh github`), und Timons eigener als Reserve, nur auf Timons Rechner. Nie ins Repo. Wer auf `main` schreiben darf, kann damit Updates signieren, das hat Timon am 29.12.2026 so entschieden.
+  - Passt der Schlüssel bei GitHub? Ablauf „Signatur prüfen“ auf `main` starten, er veröffentlicht nichts.
   - Neuer Schlüssel: Die erste Fassung, die ihn kennt, muss noch mit einem alten signiert werden (`./signieren.sh <Version>`), sonst nehmen ältere Fassungen sie nicht an.
   - Die Pakete müssen `BuildWatch-<Version>.flatpak` und `BuildWatch-<Version>.msi` heißen, der Tag `v<Version>`. So legt der Ablauf „Release“ sie an.
   - Unter Windows installiert das Programm selbst. Das Flatpak bleibt in der Sandbox und zeigt den Befehl. `org.freedesktop.Flatpak` nicht freigeben: Ein Fehler beim Lesen fremder PDF- oder DWG-Dateien dürfte sonst beliebige Befehle ausführen.

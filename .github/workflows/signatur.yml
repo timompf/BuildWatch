@@ -1,0 +1,19 @@
+# Prüft, ob der Schlüssel in der Umgebung „signatur“ zu KEYS im Programm passt. Veröffentlicht nichts.
+name: Signatur prüfen
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  schluessel:
+    runs-on: ubuntu-24.04
+    environment: signatur
+    steps:
+      - run: git clone -q "https://github.com/${{ github.repository }}" . && git checkout -q ${{ github.sha }}
+      - env:
+          SIGNATUR: ${{ secrets.SIGNATUR }}
+        run: |
+          [ -n "$SIGNATUR" ] || { echo "::error::Kein Schlüssel in der Umgebung „signatur“"; exit 1; }
+          echo Probe > /tmp/probe
+          ./signieren.sh liste /tmp/probe
+          echo "::notice::Der Schlüssel passt zum Programm"
