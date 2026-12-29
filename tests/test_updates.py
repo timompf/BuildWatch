@@ -181,6 +181,26 @@ def test_signieren_passt_zum_programm(tmp_path):
     assert r.sha256
 
 
+@pytest.mark.skipif(sys.platform == "win32" or not shutil.which("openssl"), reason="braucht openssl")
+def test_signieren_im_ablauf(tmp_path):
+    """Der Ablauf „Release“ signiert nur mit einem Schlüssel, den das Programm kennt."""
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "gh").write_text("#!/bin/bash\nexit 1\n")
+    (tmp_path / "bin" / "gh").chmod(0o755)
+    (tmp_path / "buildwatch").mkdir()
+    tool = shutil.copy(Path(__file__).parents[1] / "signieren.sh", tmp_path)
+    env = dict(os.environ, PATH=f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    out = subprocess.run([tool, "github"], env=env, check=True, capture_output=True, text=True).stdout
+    env["SIGNATUR"] = out[out.index("-----BEGIN"):out.index("Öffentlich")].strip()
+    (tmp_path / "SHA256SUMS").write_bytes(sums())
+    run = lambda: subprocess.run([tool, "liste", "SHA256SUMS"], env=env, cwd=tmp_path, capture_output=True).returncode  # noqa: E731
+    (tmp_path / "buildwatch" / "updates.py").write_text('KEYS = ("fremd",)')
+    assert run() and not (tmp_path / "SHA256SUMS.sig").exists()
+    (tmp_path / "buildwatch" / "updates.py").write_text(f'KEYS = ("{out.split()[-1]}",)')
+    assert not run()
+    assert updates.verified(updates.parse(answer(), "flatpak"), sums(), (tmp_path / "SHA256SUMS.sig").read_bytes(), [out.split()[-1]]).sha256
+
+
 def test_suche_und_laden(qtbot, github, updater):
     github()
     with qtbot.waitSignal(updater.found) as s:

@@ -1,7 +1,7 @@
 """Updates aus den Veröffentlichungen bei GitHub: neueste Fassung lesen, Paket prüfen, Installation starten.
 
-Ohne Oberfläche, die steht in ui/updatedialog.py. GitHub gilt dabei als nicht vertrauenswürdig: Übernommen wird nur, was in der
-Liste der Prüfsummen steht und mit Timons Schlüssel signiert ist. Der geheime Teil liegt nicht bei GitHub (signieren.sh).
+Ohne Oberfläche, die steht in ui/updatedialog.py. Der Antwort von GitHub wird nicht geglaubt: Übernommen wird nur, was in der
+Liste der Prüfsummen steht und mit einem Schlüssel aus KEYS signiert ist. Das macht der Ablauf „Release“, zur Reserve signieren.sh.
 """
 from __future__ import annotations
 
