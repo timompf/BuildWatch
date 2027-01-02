@@ -277,6 +277,10 @@ class Sheet(_Base):
     scale_source: str = ""
     attribution: str = ""  # Quellenangabe der Karte, steht auch im Ausdruck
     geo: list | None = None  # [x, y, Mercator-Meter je Pixel] bei Karten
+    alt_image: bytes | None = None  # dieselbe Fläche in der anderen Ansicht, Karte oder Luftbild. Lässt sich neu laden
+    alt_ext: str = ""
+    alt_attribution: str = ""
+    alt: bool = False  # andere Ansicht zeigen
     dim: float = 0.0  # Plan abblenden, 0..0.9
     gray: bool = False
     north: float | None = None  # Richtung von Norden im Plan, Grad im Uhrzeigersinn von oben. Karten sind genordet
@@ -291,7 +295,7 @@ class Sheet(_Base):
     locked: list[str] = field(default_factory=list)  # im Plan nicht greifbar
     order: dict = field(default_factory=dict)  # Element-ID: Platz innerhalb seiner Ebene, sonst 0
 
-    _skip = ("image",)
+    _skip = ("image", "alt_image")
     _parts = ("devices", "obstacles", "zones", "cables", "notes")
     _soft = ("hidden", "locked", "order")
     _lists = {"floors": Floor, "devices": Device, "obstacles": Obstacle, "zones": Zone, "cables": Cable, "notes": Note}
@@ -308,6 +312,18 @@ class Sheet(_Base):
                 e.also = [i for i in dict.fromkeys(e.also) if i != e.floor and (i == "" or i in known)]
         self.prune()
         self.settle()
+
+    @property
+    def shows_alt(self) -> bool:
+        return self.alt and self.alt_image is not None
+
+    @property
+    def shown_image(self) -> bytes | None:
+        return self.alt_image if self.shows_alt else self.image
+
+    @property
+    def shown_attribution(self) -> str:
+        return self.alt_attribution if self.shows_alt else self.attribution
 
     def prune(self) -> None:
         """Einstellungen zu Elementen, Geschossen und Ebenen wegwerfen, die es nicht mehr gibt."""
@@ -489,6 +505,8 @@ class Project(_Base):
         for s in [*self.sheets, *(s for v in self.variants for s in v.sheets)]:
             if s.image or s.id not in {i for _, i in out.values()}:
                 out[f"plan/{s.id}.{s.image_ext}"] = s.image, s.id
+            if s.alt_ext and (s.alt_image or f"{s.id}-alt" not in {i for _, i in out.values()}):
+                out[f"plan/{s.id}-alt.{s.alt_ext}"] = s.alt_image, f"{s.id}-alt"
         for f in self.photos:
             out[f"foto/{f.id}.{f.image_ext}"] = f.image, f.id
         return out
@@ -497,6 +515,7 @@ class Project(_Base):
         """Bilddaten einsetzen. `get(pfad, id)` liefert sie oder None."""
         for s in [*self.sheets, *(s for v in self.variants for s in v.sheets)]:
             s.image = get(f"plan/{s.id}.{s.image_ext}", s.id)
+            s.alt_image = get(f"plan/{s.id}-alt.{s.alt_ext}", f"{s.id}-alt") if s.alt_ext else None
         for f in self.photos:
             f.image = get(f"foto/{f.id}.{f.image_ext}", f.id)
 
