@@ -760,6 +760,8 @@ class MainWindow(QMainWindow):
         """Führt einen Verweis der Auswertung aus. Ziele, die es nicht mehr gibt, bleiben ohne Wirkung."""
         kind, _, id_ = link.partition(":")
         p = self.doc.project
+        if self._drawing():
+            return
         if kind == "geraet":
             self.show_device(id_)
         elif kind == "zone":
@@ -779,6 +781,12 @@ class MainWindow(QMainWindow):
         elif kind == "dokumente":
             self.open_docs()
 
+    def _drawing(self) -> bool:
+        """Eine begonnene Linie ginge beim Springen verloren."""
+        if self.canvas.points:
+            self.doc.told.emit("Erst die begonnene Linie beenden (Eingabetaste) oder abbrechen (Esc).")
+        return bool(self.canvas.points)
+
     def _show_element(self, i: int, id_: str):
         self.doc.set_index(i)
         self.tabs.setCurrentIndex(i)
@@ -789,6 +797,9 @@ class MainWindow(QMainWindow):
     def step_device(self, by: int):
         """Zum nächsten oder vorigen Gerät gleicher Art. Das aktive Feld bleibt aktiv, so lassen sich Angaben der Reihe nach eintragen."""
         commit_input()
+        self.doc.commit()  # jedes Gerät ist ein eigener Schritt beim Rückgängigmachen
+        if self._drawing():
+            return
         p = self.doc.project
         now = next((e for e in self.doc.selected() if isinstance(e, Device)), None)
         ring = naming.peers(p, now)

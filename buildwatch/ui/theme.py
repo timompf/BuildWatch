@@ -172,7 +172,6 @@ QPushButton[link="true"] { background: transparent; border: 1px solid transparen
 QPushButton[tag="ohne"] { background: transparent; color: %(bad)s; border: 1px solid %(line)s; padding: 1px 8px; min-height: 20px; font-size: 9.5pt; text-align: left; }
 QPushButton[tag="ohne"]:hover, QPushButton[tag="ohne"]:focus { border-color: %(bad)s; } QPushButton[small="true"] { padding: 3px 10px; }
 QComboBox[clearable="true"] { padding-right: 18px; }
-QAbstractSpinBox[mixed="true"] { color: %(muted)s; }
 QToolButton[step="true"] { border-color: %(edge)s; padding: 0 0 3px 0; font-size: 12pt; } QToolButton[step="true"]:disabled { border-color: %(line)s; }
 QToolButton[step="true"]:focus { border: 2px solid %(accent)s; }
 QStatusBar QToolButton[alert="true"] { color: %(bad)s; border-color: %(bad)s; } QStatusBar QToolButton[alert="true"]:focus { border: 2px solid %(bad)s; }

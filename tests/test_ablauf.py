@@ -2,15 +2,16 @@
 import math
 
 import pytest
-from PySide6.QtCore import QSettings, Qt
-from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit, QTreeWidgetItemIterator
+from PySide6.QtCore import QPoint, QPointF, QSettings, Qt
+from PySide6.QtGui import QWheelEvent
+from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit, QPlainTextEdit, QTreeWidgetItemIterator
 
 from buildwatch import catalog, products, progress
 from buildwatch.coverage import ZoneResult
-from buildwatch.model import Obstacle, Project, Sheet, Zone
+from buildwatch.model import Floor, Obstacle, Project, Sheet, Zone
 from buildwatch.ui.finder import functions
 from buildwatch.ui.helpdialog import HelpDialog, topics
-from buildwatch.ui.widgets import Combo, IntSpin, Spin
+from buildwatch.ui.widgets import Combo, Fold, IntSpin, Spin
 from buildwatch.ui.window import HELP
 from test_ui import click, win, with_plan  # noqa: F401
 
@@ -60,7 +61,7 @@ def test_different_values_are_marked_and_an_entry_counts_for_all(win, qtbot):  #
     a.product, b.product = "Eins", "Zwei"
     win.doc.select([a.id, b.id])
     h = field(win, "Montagehöhe", Spin)
-    assert h.text() == "verschieden"
+    assert h.text() == "" and h.lineEdit().placeholderText() == "verschieden"
     assert field(win, "Produkt").text() == "" and field(win, "Produkt").placeholderText() == "verschieden"
     assert field(win, "Codec", Combo).currentIndex() == -1
     area = next(w for w in win.inspector.findChildren(QCheckBox) if w.text() == "Sichtbereich anzeigen")
@@ -87,8 +88,91 @@ def test_leaving_a_mixed_field_changes_nothing(win, qtbot):  # noqa: F811
         w = field(win, name, kind)
         w.setFocus()
         w.clearFocus()
-        assert w.text() == "verschieden"
+        assert w.text() == "" and w.lineEdit().placeholderText() == "verschieden"
     assert (a.height, b.height, a.fps, b.fps) == (3.0, 5.0, 10, 20)
+
+
+def two(win, qtbot, name, kind, **values):
+    """Zwei Kameras mit verschiedenen Werten, das Feld ist aktiv."""
+    with_plan(win)
+    pair = put(win, "cam_bullet", "cam_bullet")
+    for attr, each in values.items():
+        for d, v in zip(pair, each):
+            setattr(d, attr, v)
+    win.doc.touch()
+    win.doc.commit()
+    win.doc.select([d.id for d in pair])
+    win.activateWindow()
+    w = field(win, name, kind)
+    if fold := next((f for f in win.inspector.findChildren(Fold) if f.isAncestorOf(w)), None):
+        fold.head.setChecked(True)
+    w.setFocus()
+    qtbot.waitUntil(w.hasFocus)
+    qtbot.wait(20)
+    return *pair, w
+
+
+def wheel(w):
+    at = QPointF(5, 5)
+    QApplication.sendEvent(w, QWheelEvent(at, w.mapToGlobal(at), QPoint(), QPoint(0, -120), Qt.MouseButton.NoButton, NONE, Qt.ScrollPhase.NoScrollPhase, False))
+
+
+@pytest.mark.parametrize("keys", ["entf", "-", "x", "7 zurück", "7 rückgängig", "rad", "hoch", "7 zurück F8"])
+def test_an_unfinished_number_changes_nothing(win, qtbot, keys):  # noqa: F811
+    a, b, h = two(win, qtbot, "Montagehöhe", Spin, height=(3.0, 5.0))
+    K = Qt.Key
+    if keys[0] in "-x7":
+        qtbot.keyClicks(h, keys[0])
+    if keys == "entf":
+        qtbot.keyClick(h, K.Key_Delete)
+    if "zurück" in keys:
+        qtbot.keyClick(h, K.Key_Backspace)
+    if "rückgängig" in keys:
+        qtbot.keyClick(h, K.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    if keys == "rad":
+        wheel(h)
+    if keys == "hoch":
+        qtbot.keyClick(h, K.Key_Up)
+    if "F8" in keys:
+        win.step_device(1)
+    else:
+        h.clearFocus()
+        assert h.text() == "" and h.lineEdit().placeholderText() == "verschieden"
+    assert (a.height, b.height) == (3.0, 5.0)
+
+
+def test_second_click_into_a_mixed_number(win, qtbot):  # noqa: F811
+    a, b, h = two(win, qtbot, "Montagehöhe", Spin, height=(3.0, 5.0))
+    qtbot.mouseClick(h.lineEdit(), Qt.MouseButton.LeftButton, pos=QPoint(12, 8))
+    qtbot.keyClicks(h, "7")
+    qtbot.keyClick(h, Qt.Key.Key_Return)
+    assert (a.height, b.height) == (7.0, 7.0) and h.text().endswith(" m") and not h.lineEdit().placeholderText()
+
+
+def test_wheel_leaves_a_mixed_choice_alone(win, qtbot):  # noqa: F811
+    a, b, w = two(win, qtbot, "Codec", Combo, codec=("H.264", "H.265"))
+    wheel(w)
+    assert (a.codec, b.codec) == ("H.264", "H.265")
+
+
+@pytest.mark.parametrize("name, kind, attr", [("Bereich", QLineEdit, "area"), ("Inhalt", QPlainTextEdit, "note")])
+@pytest.mark.parametrize("undo", [True, False])
+def test_emptying_a_mixed_text_brings_the_values_back(win, qtbot, name, kind, attr, undo):  # noqa: F811
+    a, b, w = two(win, qtbot, name, kind, **{attr: ("Tor", "Hof")})
+    qtbot.keyClicks(w, "x")
+    assert getattr(a, attr) == getattr(b, attr) == "x"
+    qtbot.keyClick(w, *((Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier) if undo else (Qt.Key.Key_Backspace,)))
+    assert (getattr(a, attr), getattr(b, attr)) == ("Tor", "Hof")
+
+
+def test_different_floors_are_marked(win):  # noqa: F811
+    s = with_plan(win)
+    a, b = put(win, "cam_bullet", "cam_bullet")
+    s.floors.append(Floor(name="OG"))
+    b.floor = s.floors[0].id
+    win.doc.select([a.id, b.id])
+    w = field(win, "Geschoss", Combo)
+    assert w.currentIndex() == -1 and w.placeholderText() == "verschieden"
 
 
 def test_recorder_fields_only_for_recorders(win):  # noqa: F811
@@ -244,7 +328,61 @@ def test_typing_without_direction_or_scale_is_harmless(win, qtbot):  # noqa: F81
     assert c.typed == ""
 
 
+def test_lengths_in_a_row_keep_the_direction(win, qtbot):  # noqa: F811
+    s = with_plan(win)
+    c = win.canvas
+    c.set_tool("wall")
+    click(qtbot, win, 50, 50)
+    x, y = c.points[0]
+    c.cursor_pos = (x + 5, y)
+    for n in "34":
+        qtbot.keyClicks(c, n)
+        qtbot.keyClick(c, Qt.Key.Key_Return)
+    assert [round((p[0] - x) * s.m_per_px, 2) for p in c.points] == [0, 3, 7]
+    qtbot.keyClicks(c, "2")
+    c.finish()  # Rechtsklick: die gezeigte Länge zählt mit
+    assert round((s.obstacles[-1].points[-1][0] - x) * s.m_per_px, 2) == 9
+
+
+def test_typed_outline_has_no_double_corner(win, qtbot):  # noqa: F811
+    s = with_plan(win)
+    c = win.canvas
+    c.set_tool("building")
+    click(qtbot, win, 50, 50)
+    for dx, dy in ((9, 0), (0, 9), (-9, 0), (0, -9)):
+        x, y = c.points[-1]
+        c.cursor_pos = (x + dx, y + dy)
+        qtbot.keyClicks(c, "4")
+        qtbot.keyClick(c, Qt.Key.Key_Return)
+    c.finish()
+    assert len(s.obstacles[-1].points) == 4
+
+
 # --- Gerät zu Gerät ---
+def test_step_while_drawing_keeps_the_line(win, qtbot):  # noqa: F811
+    with_plan(win)
+    a, b = put(win, "cam_bullet", "cam_bullet")
+    win.canvas.set_tool("wall")
+    click(qtbot, win, 50, 50)
+    said = []
+    win.doc.told.connect(said.append)
+    win.step_device(1)
+    win.follow(f"geraet:{b.id}")
+    assert len(win.canvas.points) == 1 and not win.doc.selection and "Linie" in said[0]
+
+
+def test_each_step_is_undone_alone(win, qtbot):  # noqa: F811
+    a, b, w = two(win, qtbot, "Bereich", QLineEdit, height=(3.0, 5.0))
+    win.doc.select([a.id])
+    a.area = "A1"
+    win.doc.touch()
+    win.step_device(1)
+    b.area = "B1"
+    win.doc.touch()
+    win.doc.undo()
+    assert [d.area for d in win.doc.project.devices()] == ["A1", ""]
+
+
 def test_step_through_devices_keeps_the_field(win, qtbot):  # noqa: F811
     with_plan(win)
     a, sw, b, c = put(win, "cam_bullet", "switch", "cam_dome", "cam_bullet")

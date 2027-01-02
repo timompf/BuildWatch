@@ -221,7 +221,11 @@ class Canvas(QWidget):
 
     def finish(self) -> None:
         """Begonnene Linie oder Fläche abschließen."""
+        if self.typed and (at := self.typed_point()):  # die gezeigte Länge zählt mit
+            self.points.append(at)
         pts, tool, s = self._clean(self.points), self.tool, self.doc.sheet
+        if tool in AREA_TOOLS and len(pts) > 3 and math.dist(pts[0], pts[-1]) <= 2 * self.u:  # Umriss bis zum Anfang getippt
+            pts.pop()
         self.points, self.typed = [], ""
         if self._extend:
             self._finish_extend(pts)
@@ -294,7 +298,10 @@ class Canvas(QWidget):
     def _set_typed(self) -> None:
         at, self.typed = self.typed_point(), ""
         if at:
+            (x, y), n = self.points[-1], math.dist(self.points[-1], at)
             self.points.append(at)
+            # Die Maus steht jetzt womöglich hinter dem Punkt. Bis sie sich bewegt, gilt die Richtung weiter.
+            self.cursor_pos = at[0] + (at[0] - x) / n * 0.01, at[1] + (at[1] - y) / n * 0.01
             if self._key:
                 self._key = self.cursor_pos = at
                 self._keep_inside(self.to_win(*at))

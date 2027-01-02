@@ -12,7 +12,7 @@ from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
 from .doc import Doc
 from .render import num
-from .widgets import Combo, Fold, Form, IntSpin, Levels, Slot, button, cells, fixed_scroll, label
+from .widgets import MIXED, Combo, Fold, Form, IntSpin, Levels, Slot, button, cells, fixed_scroll, label
 
 RESOLUTIONS = [(1920, 1080, "2 MP (1920 × 1080)"), (2560, 1440, "4 MP (2560 × 1440)"), (2688, 1520, "4 MP (2688 × 1520)"),
                (2880, 1620, "5 MP (2880 × 1620)"), (2960, 1668, "5 MP (2960 × 1668)"), (3200, 1800, "6 MP (3200 × 1800)"),
@@ -228,7 +228,8 @@ class Inspector(Page):
         w = Combo()
         for id_, name in [("", s.ground)] + [(f.id, f.name) for f in s.floors]:
             w.addItem(name, id_)
-        w.setCurrentIndex(w.findData(sel[0].floor))
+        w.setPlaceholderText(MIXED)
+        w.setCurrentIndex(w.findData(sel[0].floor) if len({e.floor for e in sel}) == 1 else -1)
         w.setAccessibleName("Geschoss")
         # Erst nach dem Klick umhängen, der Wechsel baut diese Seite neu auf
         w.activated.connect(lambda _: QTimer.singleShot(0, lambda id_=w.currentData(): self.doc.move_to_floor(sel, id_)))

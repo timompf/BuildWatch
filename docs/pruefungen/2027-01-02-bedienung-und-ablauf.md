@@ -26,6 +26,10 @@ Geprüft am 02.01.2027 auf dem Stand für 1.6.0: Hauptfenster hell und dunkel, 1
 | Design-Review | leicht | Programmstart schrieb die Einstellung der Legende ungefragt | behoben |
 | Design-Review | leicht | Werkzeugleiste maß beim Ziehen der linken Leiste mit deren alter Breite | behoben |
 | Barrierefreiheit | leicht | „n zu klären“ nur 22 px hoch | behoben, 24 px |
+| Abschlussprüfung | schwer | Halbe Eingabe, zweiter Klick oder Mausrad in einem Feld mit „verschieden“ überschrieb alle Geräte mit dem Wert des ersten | behoben, das Feld ist jetzt leer mit Platzhalter, nur ein gültiger Wert zählt |
+| Abschlussprüfung | schwer | Rückgängig in einem Textfeld mit „verschieden“ leerte den Text aller Geräte | behoben, jedes bekommt seinen Text zurück |
+| Abschlussprüfung | mittel | Zwei Längen nacheinander getippt: die zweite lief rückwärts | behoben |
+| Abschlussprüfung | leicht | F8 verwarf beim Zeichnen die begonnene Linie, doppelter Eckpunkt bei getippten Umrissen, Geschoss ohne „verschieden“ | behoben |
 | Design-Kritik | leicht | Legende verdeckt bei sehr breitem Plan weiter einen Teil | offen, lässt sich zuklappen |
 | Design-Review | leicht | Beschriftungen dicht stehender Geräte überdecken sich im Plan | offen, bestand schon vorher |
 
