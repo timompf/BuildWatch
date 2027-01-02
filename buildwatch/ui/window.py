@@ -514,7 +514,7 @@ class MainWindow(QMainWindow):
         a_pdf.on_accent = True
         bar.addAction(a_pdf)
         bar.widgetForAction(a_pdf).setObjectName("primaryTool")
-        self._compact = [(bar.widgetForAction(a), 1400) for a in (a_open, a_save, a_project, self.a_night, self.a_aerial, layers)] + [(bar.widgetForAction(a_find), 1440)]
+        self._compact = [(bar.widgetForAction(a), 1400) for a in (a_open, a_save, a_project, self.a_night, self.a_aerial, layers)] + [(bar.widgetForAction(a_find), 1480), (bar.widgetForAction(a_plan), 1040)]
 
         self.tool_actions = {}
         group = QActionGroup(self)
