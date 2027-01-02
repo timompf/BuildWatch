@@ -39,8 +39,10 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
    Zonen der Sichtbereiche ausblenden: in der Legende anklicken, Rechtsklick blendet alles ab dieser Zone aus.
    Unter jeder Zone steht dort, was in ihr zu erkennen ist, ebenso in der PDF.
    Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
+   **Luftbild** (S) wechselt bei Plänen aus der Karte zwischen Luftbild und Karte, auch nachträglich. PDF und Dokumente folgen.
 5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
    **Geräte neu nummerieren** (Strg+Umschalt+N) vergibt fortlaufende Kennzeichen. Doppelte stehen im Plan rot und in der Statuszeile.
+   Rekorder gesetzt: **Mit Kameras abgleichen** (rechts am Rekorder oder Menü „Projekt“) zeigt, wie viele Kameras in welcher Auflösung und Bildrate laufen.
 6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
 7. **PDF ausgeben** (Strg+P): je Geschoss und Planart (Gesamt, Kameras, Zonen, Kabel, Montage, Alarm) ein Blatt, mit Vorschau.
    Papier A4 bis A0, Hoch- oder Querformat, fester Maßstab notfalls auf mehrere Blätter verteilt, dazu Blattverzeichnis und Listen.
@@ -72,6 +74,7 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Abläufe bei GitHub nennen fremde Actions mit fester Prüfsumme statt Versionsnummer und haben nur Leserechte, bis auf das Veröffentlichen.
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
 - Rekorder und Switches: `buildwatch/data/axis-technik.txt`. Zubehör: `buildwatch/data/axis-zubehoer.txt`.
+- Abgleich von Kameras und Rekorder: `buildwatch/capacity.py` rechnet, `ui/capacitydialog.py` zeigt es, `docs/auto.py` druckt es. Codecs und Anzeige je Rekorder: `buildwatch/data/axis-rekorder.txt`, Bildraten je Kamera bei 50 Hz mit und ohne WDR: `buildwatch/data/axis-bildraten.txt`. Jeder neue Rekorder und jede neue Kamera braucht dort eine Zeile, Tests prüfen das. Die Datenrate je Kamera steht in keinem Datenblatt: Eintrag an der Kamera, sonst Richtwert (`calc.CODECS`).
 - Brand und Einbruch: Bauarten in `catalog.py` (`_alarm`, mit BHE-Kürzel in `symbol`), Modelle von Hekatron, Esser, Telenot und Honeywell in `buildwatch/data/melder.txt`, gelesen von `buildwatch/alarm.py`. Ein weiterer Hersteller braucht Zeilen dort und einen Eintrag in `alarm.MAKERS`, dann hat er seinen Katalog. Filtermerkmale stehen als Muster in `alarm.MARKS`. Quellen stehen im Kopf der Datei. Leere Felder heißen: nicht gefunden.
 - DWG liest das eigenständige Programm `dwg2dxf` aus LibreDWG 0.13.3 (GPL-3.0-or-later). `flatpak/libredwg.sh` lädt den Quelltext und baut es.
 - Technik je Modell (Schwenken, Neigen, Zoom, senkrechter Winkel, Bildrate, Ton, Leistung): `buildwatch/data/axis-datenblatt.txt`, aus den Axis-Datenblättern, Stand 27.12.2026. Der Kopf der Datei erklärt die Kürzel. Jedes neue Modell braucht dort eine Zeile, sonst schlägt der Test fehl.
@@ -84,6 +87,8 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Geschosse: `buildwatch/floors.py` baut für jedes Geschoss die Umgebung, `coverage.py` rechnet damit wie bisher. Elemente tragen die Geschoss-ID in `floor`, leer ist die unterste Ebene. Neue Elementarten brauchen das Feld ebenfalls. Gilt ein Element auch für andere Geschosse, stehen deren IDs in `also`: Abfragen daher immer über `floors_of`. Zonen haben je Geschoss ein eigenes Ergebnis (`ZoneResult.floor`, `Sheet.zone_pairs`). Kameras offener Geschosse sehen auch auf tiefere: `floors.downward` liefert deren Umgebung mit Unterkanten (`Raised.base`), `Coverage.below` die Flächen je Geschoss.
 
 - Ebenen: `buildwatch/layers.py` legt die eine Reihenfolge fest, nach der gezeichnet (`render.py`), angeklickt (`ui/picking.py`) und aufgelistet (`ui/layertree.py`) wird. Neue Elementarten dort eintragen. Ausgeblendetes und Gesperrtes steht als Schlüssel in `Sheet.hidden` und `Sheet.locked` und ändert nie die Berechnung. Dokumente zeichnen mit `Options(hidden=False)` immer alles. Verschieben und Löschen nur mit dem, was `Doc.free` übrig lässt.
+
+- Karte und Luftbild: `Sheet.image` ist das geladene Bild, `alt_image` dieselbe Fläche in der anderen Ansicht, geholt von `mapdialog.AltFetch`. Wer den Plan zeichnet oder die Quelle nennt, nimmt `shown_image` und `shown_attribution`. Erkennung von Maßstab und Wänden bleibt bei `image`, nur dessen Pixel sind Planpixel. Fehlt `alt_image` in der Datei, etwa nach dem Bearbeiten in der Android-App, gilt das geladene Bild.
 
 - PDF-Ausgabe: `buildwatch/plansets.py` kennt Planarten (`KINDS`), Papier und Aufteilung, `ui/report.py` zeichnet, `ui/printdialog.py` ist das Fenster. Eine neue Planart braucht einen Eintrag in `KINDS`, in `plansets.filled`, in `report.kind_options` und in `printdialog.SHORT`. Die Auswahl steht in `Project.prints`; Zeilen ohne Eintrag drucken den Gesamtplan, so sind neue Geschosse automatisch dabei.
 
@@ -98,6 +103,7 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Kennzeichen: `buildwatch/naming.py` findet doppelte und nummeriert neu, `ui/numberdialog.py` ist das Fenster mit Vorschau. Verweise zwischen Geräten laufen über IDs, ein neues Kennzeichen bricht sie nicht. Neue Gerätearten zählen je Kürzel (`DeviceType.prefix`) von selbst mit.
 
 - Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
+- Bemerkungen zum Zubehör: `Device.accessory_notes`, Text über `accessory_texts()`. Sie stehen nur in internen Unterlagen (Montageliste), nicht in denen für Kunden.
 
 ## Gestaltung
 

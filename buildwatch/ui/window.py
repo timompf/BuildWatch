@@ -9,7 +9,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRunnable, QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QBuffer, QObject, QRunnable, QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QImage, QKeySequence
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar,
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, limits, naming, notes, products, racks, scale, shapes, store
 from ..docs.engine import Book
 from ..model import Device, Note, Obstacle, Project, floors_of, new_id
-from . import datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
+from . import capacitydialog, datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
 from .canvas import PAN, Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
@@ -160,6 +160,8 @@ class MainWindow(QMainWindow):
         self._pdf_info: dict = {}
         self._clip: list = []
         self._clip_text = ""
+        self._alt_jobs: dict = {}  # Plan-ID: laufender Abruf der anderen Kartenansicht
+        self._net = None
         self._suggestions: dict = {}  # Plan-ID: gefundene Maßstäbe, die noch niemand gesehen hat
         self._shown_sheet = None
         self._report_html = ""
@@ -430,6 +432,8 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         for title, words in ProjectPage.SECTIONS.items():
             self._act(title, lambda title=title: self.show_project(title), menu=m).setProperty("words", words)
+        m.addSeparator()
+        self._act("Kameras und Rekorder abgleichen …", self.open_capacity, menu=m).setProperty("words", "Recorder Receiver NVR Kapazität Kanäle Datenrate Speicher Auflösung Bildrate Qualität Auswertung Leistung")
         m = mb.addMenu("Plan")
         self._act("Plan-Eigenschaften", self.show_plan, menu=m).setProperty("words", "Name Norden Graustufen Abblenden Geschoss Fußboden")
         m.addSeparator()
@@ -448,6 +452,8 @@ class MainWindow(QMainWindow):
         self._act("Verkleinern", lambda: self.canvas.zoom_at(0.8), S.ZoomOut, menu=m)
         m.addSeparator()
         self.a_night = self._act("Nacht", self._night, "N", "night", check=True, menu=m)
+        self.a_aerial = self._act("Luftbild statt Karte", self._aerial, "S", "aerial", check=True, menu=m)
+        self.a_aerial.setProperty("words", "Satellit Satellitenbild Satellitenansicht Normalansicht Straßenkarte Hintergrund wechseln umschalten")
         self.layers = CheckMenu("Ebenen", self)
         self.layer_actions: list[QAction] = []
         m.addMenu(self.layers)
@@ -485,7 +491,7 @@ class MainWindow(QMainWindow):
         self.addToolBar(bar)
         self._bar = bar
         for e in ((a_open, "Öffnen"), (a_save, "Speichern"), (a_project, "Projekt"), None, (a_map, "Karte"), (a_plan, "Plan laden"), None,
-                  (self.a_undo, "Rückgängig"), (self.a_redo, "Wiederholen"), None, (self.a_night, "Nacht")):
+                  (self.a_undo, "Rückgängig"), (self.a_redo, "Wiederholen"), None, (self.a_night, "Nacht"), (self.a_aerial, "Luftbild")):
             if not e:
                 bar.addSeparator()
                 continue
@@ -510,7 +516,7 @@ class MainWindow(QMainWindow):
         a_pdf.on_accent = True
         bar.addAction(a_pdf)
         bar.widgetForAction(a_pdf).setObjectName("primaryTool")
-        self._compact = [(bar.widgetForAction(a), 1300) for a in (a_open, a_save, a_project, self.a_night, layers)] + [(bar.widgetForAction(a_find), 1440)]
+        self._compact = [(bar.widgetForAction(a), 1400) for a in (a_open, a_save, a_project, self.a_night, self.a_aerial, layers)] + [(bar.widgetForAction(a_find), 1480), (bar.widgetForAction(a_plan), 1040)]
 
         self.tool_actions = {}
         group = QActionGroup(self)
@@ -569,6 +575,7 @@ class MainWindow(QMainWindow):
         self.a_night.blockSignals(True)
         self.a_night.setChecked(p.settings.night)
         self.a_night.blockSignals(False)
+        self._sync_aerial()
         self.devices.catalog.set_norm(p.settings.norm)
         if s is None and self.empty.isHidden():
             self._recent_buttons()
@@ -1008,6 +1015,51 @@ class MainWindow(QMainWindow):
         extra = f" {len(s.obstacles)} Gebäude sind als Hindernisse eingezeichnet." if s.obstacles else ""
         self.banner.show_text(f"Der Maßstab stammt aus der Karte.{extra}", [("Schließen", lambda: None)])
 
+    def _sync_aerial(self):
+        s = self.doc.sheet
+        a = self.a_aerial
+        a.blockSignals(True)
+        a.setChecked(bool(s and s.geo) and geo.is_aerial(s.shown_attribution))
+        a.blockSignals(False)
+        a.setEnabled(bool(s and s.geo) and s.id not in self._alt_jobs)
+        a.setToolTip("Zwischen Karte und Luftbild wechseln (S)" if s and s.geo else
+                     "Zwischen Karte und Luftbild wechseln. Geht bei Plänen, die über „Karte“ geladen sind")
+
+    def _aerial(self, on: bool):
+        s = self.doc.sheet
+        if not s or not s.geo or s.id in self._alt_jobs:
+            self._sync_aerial()
+            return
+        other = on != geo.is_aerial(s.attribution)  # nicht die Ansicht, mit der der Plan geladen wurde
+        if not other or s.alt_image:
+            self.banner.hide()
+            self.doc.show_alt(other)
+            return
+        from .mapdialog import AltFetch, Net
+        self._net = self._net or Net(self)
+        job = self._alt_jobs[s.id] = AltFetch(self._net, geo.GeoRef(*s.geo), s.width, s.height, on, self)
+        job.done.connect(lambda img, source, error: self._alt_done(s.id, on, img, source, error))
+        self._sync_aerial()
+        self.banner.show_text("Luftbild wird geladen …" if on else "Karte wird geladen …")
+
+    def _alt_done(self, sheet_id: str, aerial: bool, img: QImage | None, source: str, error: str):
+        self._alt_jobs.pop(sheet_id).deleteLater()
+        s, here = self._sheet(sheet_id), self.doc.sheet and self.doc.sheet.id == sheet_id
+        if s and img:
+            buf = QBuffer()
+            ext = "jpg" if aerial else "png"
+            img.save(buf, ext.upper(), 92 if aerial else -1)
+            if "OpenStreetMap" not in source and any(o.kind == "building" for o in s.obstacles) and "OpenStreetMap" in s.attribution:
+                source += ", Gebäude © OpenStreetMap-Mitwirkende"
+            self.doc.add_alt(s, bytes(buf.data().data()), ext, source)
+        self._sync_aerial()
+        if here:
+            if img:
+                self.banner.hide()
+            else:
+                self.banner.show_text(f"{'Das Luftbild' if aerial else 'Die Karte'} ist nicht abrufbar. {error}",
+                                      [("Nochmal versuchen", lambda: self._aerial(aerial)), ("Schließen", lambda: None)])
+
     def close_sheet(self, i: int):
         if not 0 <= i < len(self.doc.project.sheets):
             return
@@ -1403,6 +1455,10 @@ class MainWindow(QMainWindow):
         commit_input()
         strangdialog.SchemaDialog(self).exec()
 
+    def open_capacity(self):
+        commit_input()
+        capacitydialog.show(self, self.doc, next((d.id for d in self.doc.selected() if getattr(d, "type", "") == "nvr"), ""))
+
     def export_pdf(self):
         title = "Als PDF ausgeben"
         if self.doc.sheet:
@@ -1489,11 +1545,13 @@ HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tip
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
 <p><b>Gezeichnetes anpassen</b><br>Gebäude, Fläche, Wand, Hecke, Objekt, Zone oder Kabel anklicken. Quadrate sind die Punkte: ziehen verschiebt sie, Umschalt hält den Winkel, fremde Ecken ziehen sie an. Das Plus auf einer Seite setzt einen neuen Punkt, anklicken oder gleich ziehen. Rechtsklick auf eine Seite setzt ihn genau dort, Rechtsklick auf einen Punkt löscht ihn. Ein Kabelende auf ein anderes Gerät ziehen schließt es dort an. Offene Wände, Glas und Hecken führt „Linie weiterzeichnen“ fort. Mit der Tastatur: Eingabetaste wählt den nächsten Punkt, mit Umschalt den vorigen, Pfeiltasten verschieben ihn, Einfg setzt einen dahinter, Entf löscht ihn, Esc beendet.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Eine andere Maustaste wählst du unter „Bearbeiten“, „Einstellungen“. Strg+0 zeigt den ganzen Plan.
+<p><b>Karte oder Luftbild (S)</b><br>„Luftbild“ oben wechselt den Hintergrund eines Plans, der über „Karte“ geladen ist. Maßstab, Geräte und Zeichnungen bleiben, wo sie sind. Die andere Ansicht kommt beim ersten Mal aus dem Internet und steht danach im Projekt. PDF, Bild und Dokumente zeigen die gewählte Ansicht.
 <p><b>Kabel (K)</b><br>Geräte nacheinander anklicken, jedes wird mit dem vorigen verbunden. Ein Ring endet mit einem Klick auf die Zentrale, an der er begonnen hat. Klicks neben Geräte setzen Ecken, Doppelklick oder Eingabetaste beendet. Danach sind alle neuen Kabel ausgewählt, rechts lässt sich ihre Art auf einmal ändern. BuildWatch trägt Start und Ziel ein und ordnet die Kamera dem Switch zu. Alle Kabel liegen auf der Ebene „Kabel“.
 <p><b>Strangschema (Strg+Umschalt+B)</b><br>Entsteht aus den Kabeln: Ein Weg von der Zentrale über mehrere Melder und zurück ist ein Ring, ohne Rückweg ein Stich. Abzweige stehen am Teilnehmer, alles andere auf dem Blatt „Allgemein“. Geräte ohne Kabel fehlen im Schema und stehen als Hinweis im Fenster. Ausgabe als PDF oder als Datei für das Prüfbuch.
 <p><b>Kennzeichen (Strg+Umschalt+N)</b><br>„Bearbeiten“, „Geräte neu nummerieren“ vergibt fortlaufende Kennzeichen, für das Projekt, einen Plan, ein Geschoss oder die Auswahl. Die Vorschau zeigt alt und neu. Eigene Namen wie „Einfahrt“ bleiben, solange der Haken fehlt. Doppelte Kennzeichen stehen im Plan rot, unter dem Feld „Kennzeichen“ und unten in der Statuszeile. Ein Klick dort behebt nur die doppelten.
 <p><b>Netzwerkschrank</b><br>Switch, Rekorder, USV, Patchfeld, Monitor und Einbruchmelderzentrale lassen sich einbauen: im Plan auf den Schrank ziehen, oder am Schrank rechts „Einbauen“ und „Aus dem Plan …“. Im Plan steht dann nur der Schrank. Ein Klick auf ein Gerät in seiner Liste öffnet dessen Eigenschaften, unter „Schrank“ kommt es wieder einzeln in den Plan. Ein Kabel zum Schrank führt zum Switch darin.
 <p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
+<p><b>Kameras und Rekorder abgleichen</b><br>Am Rekorder „Mit Kameras abgleichen“ oder im Menü „Projekt“. Zeigt, wie viele Kameras in welcher Auflösung und Bildrate laufen und was zuerst begrenzt: Kanäle, Datenrate oder Speicher. Grenzen und Bildraten stammen aus den Axis-Datenblättern, die Datenrate je Kamera ist ein Richtwert, bis du sie an der Kamera einträgst.
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.
 <p><b>Hinweisschild</b><br>Unter „Projekt“ steht der Abschnitt „Hinweisschild“: Nutzung und Bundesland wählen, dann steht dort, ob ein Schild vorgeschrieben ist. „Übernimmt: Betreiber“ übergibt die Aufgabe im Übergabeprotokoll. Das Gerät „Hinweisschild“ markiert die Standorte im Plan.
 <p><b>Notizen</b><br>An einer Kamera: Rechtsklick und „Notiz …“, oder rechts bei den Eigenschaften. Frei im Plan: Werkzeug „Notiz“ (O). Bei der Ausgabe wählst du, ob der Text im Plan steht oder dort nur eine Nummer und der Text im Anhang. „Text“ ist eine Beschriftung und steht immer im Plan.
