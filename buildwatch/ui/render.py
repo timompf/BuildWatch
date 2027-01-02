@@ -473,7 +473,7 @@ def level_marks(d, cov, st, mpp):
 
 def scale_bar(max_px: float, m_per_out: float) -> tuple[float, str]:
     """Runde Länge, die in max_px passt: (Pixel, Text)."""
-    m = max_px * m_per_out
+    m = max_px * m_per_out * (1 + 1e-9)  # sonst fände sich knapp unter einer Zehnerpotenz keine Länge, log10 rundet dort auf
     e = 10 ** math.floor(math.log10(m))
     v = next(k * e for k in (5, 2, 1) if k * e <= m)
     return v / m_per_out, (f"{v / 1000:g} km" if v >= 1000 else f"{v:g} m" if v >= 1 else f"{v * 100:g} cm").replace(".", ",")
