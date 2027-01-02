@@ -227,25 +227,30 @@ def accessories(i, sel):
     box = i._fold("Zubehör", lambda: "1 Teil" if len(d.accessories) == 1 else f"{len(d.accessories)} Teile" if d.accessories else "keins")
     lst = Slot(3, "")
     box.addWidget(lst)
-    i._refresh.append(lambda: lst.setText("\n".join(d.accessories) or "Kein Zubehör gewählt."))
+    i._refresh.append(lambda: lst.setText("\n".join(d.accessory_texts()) or "Kein Zubehör gewählt."))
 
     def choose():
         dlg = AccessoryDialog(i, d)
         if dlg.exec():
+            names, new, old = dlg.chosen(), dlg.notes(), dict(d.accessory_notes)
             for x in sel:
-                x.accessories = dlg.chosen()
+                x.accessories = list(names)
+                # Unveränderte Bemerkungen überschreiben bei mehreren Geräten nicht die der anderen
+                texts = {a: new.get(a, "") if new.get(a, "") != old.get(a, "") else x.accessory_notes.get(a, "") for a in names}
+                x.accessory_notes = {a: t for a, t in texts.items() if t}
             i.doc.touch()
             i.doc.commit()
     box.addWidget(button("Zubehör wählen …", choose))
 
 
 class AccessoryDialog(QDialog):
-    """Passendes Axis-Zubehör, dazu eigene Einträge."""
+    """Passendes Axis-Zubehör, dazu eigene Einträge. Bemerkungen stehen neben dem Teil."""
+    HINT = "Anklicken und schreiben, z. B. „RAL 7016“ oder „liegt beim Kunden“"
 
     def __init__(self, parent, d: Device):
         super().__init__(parent)
         self.setWindowTitle(f"Zubehör für {d.product or d.name}")
-        self.resize(560, 620)
+        self.resize(760, 620)
         box = QVBoxLayout(self)
         box.setContentsMargins(16, 16, 16, 16)
         box.setSpacing(8)
@@ -253,17 +258,28 @@ class AccessoryDialog(QDialog):
         self.search.setAccessibleName("Zubehör suchen")
         self.search.textChanged.connect(self._find)
         box.addWidget(self.search)
-        self.list = QListWidget()
+        self.list = QTableWidget(0, 2)
+        self.list.setAccessibleName("Zubehör mit Bemerkungen")
+        self.list.setHorizontalHeaderLabels(["Zubehör", "Bemerkung"])
+        self.list.verticalHeader().hide()
+        self.list.verticalHeader().setDefaultSectionSize(30)
+        self.list.setShowGrid(False)
+        self.list.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.list.setEditTriggers(QTableWidget.EditTrigger.AllEditTriggers)
+        self.list.horizontalHeader().setStretchLastSection(True)
+        self.list.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.list.setColumnWidth(0, 440)
+        self.list.itemChanged.connect(self._noted)
         box.addWidget(self.list, 1)
         items = hardware.accessories(d.product.removeprefix("Axis ")) if products.find(d.product) else []
         known = {a.name for a in items}
         for name in d.accessories:
             if name not in known:
-                self._add(name, name, True)
+                self._add(name, name, True, d.accessory_notes.get(name, ""))
         for a in items:
             fit = {"dabei": "liegt bei", "empfohlen": "empfohlen"}.get(a.fit, "")
             more = "braucht weiteres Zubehör" if a.needs_more else ""
-            self._add(a.name, f"{a.name}, " + ", ".join(t for t in (a.kind, fit, more) if t), a.name in d.accessories)
+            self._add(a.name, f"{a.name}, " + ", ".join(t for t in (a.kind, fit, more) if t), a.name in d.accessories, d.accessory_notes.get(a.name, ""))
         if not items:
             box.addWidget(label("Für dieses Modell liegt keine Zubehörliste vor. Eigene Teile lassen sich eintragen.", "muted", True))
         row = QHBoxLayout()
@@ -285,14 +301,27 @@ class AccessoryDialog(QDialog):
         bb.accepted.connect(self.accept), bb.rejected.connect(self.reject)
         box.addWidget(bb)
 
-    def _add(self, name, text, on):
-        it = QListWidgetItem(text)
+    def _add(self, name, text, on, note=""):
+        it = QTableWidgetItem(text)
         it.setData(Qt.ItemDataRole.UserRole, name)
-        it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+        it.setToolTip(text)
+        it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
         it.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
-        it.setSizeHint(QSize(0, 30))
-        self.list.addItem(it)
+        remark = QTableWidgetItem(note)
+        remark.setToolTip(note or self.HINT)
+        n = self.list.rowCount()
+        self.list.insertRow(n)
+        self.list.setItem(n, 0, it)
+        self.list.setItem(n, 1, remark)
         return it
+
+    def _noted(self, it):
+        """Wer eine Bemerkung schreibt, will das Teil."""
+        if it.column() != 1:
+            return
+        it.setToolTip(it.text() or self.HINT)
+        if it.text().strip():
+            self.list.item(it.row(), 0).setCheckState(Qt.CheckState.Checked)
 
     def _own(self):
         if t := self.own.text().strip():
@@ -302,13 +331,23 @@ class AccessoryDialog(QDialog):
 
     def _find(self, t):
         words = t.lower().split()
-        for n in range(self.list.count()):
-            it = self.list.item(n)
-            it.setHidden(not all(w in it.text().lower() for w in words))
+        for n in range(self.list.rowCount()):
+            text = f"{self.list.item(n, 0).text()} {self.list.item(n, 1).text()}".lower()
+            self.list.setRowHidden(n, not all(w in text for w in words))
+
+    def accept(self):
+        self.list.setCurrentCell(-1, -1)  # offene Eingabe übernehmen
+        super().accept()
+
+    def _checked(self) -> list[tuple[str, str]]:
+        rows = [(self.list.item(n, 0), self.list.item(n, 1).text().strip()) for n in range(self.list.rowCount())]
+        return [(it.data(Qt.ItemDataRole.UserRole), note) for it, note in rows if it.checkState() == Qt.CheckState.Checked]
 
     def chosen(self) -> list[str]:
-        items = [self.list.item(n) for n in range(self.list.count())]
-        return list(dict.fromkeys(x.data(Qt.ItemDataRole.UserRole) for x in items if x.checkState() == Qt.CheckState.Checked))
+        return list(dict.fromkeys(name for name, _ in self._checked()))
+
+    def notes(self) -> dict[str, str]:
+        return {name: note for name, note in self._checked() if note}
 
 
 def identity(i, sel):

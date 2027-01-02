@@ -591,7 +591,7 @@ def _mounting(book, ctx):
                 tilt = cov.tilt if cov and d.tilt_auto else d.tilt
                 rows.append([d.name, _title(d), f"{floors.height_text(s, d)}\n{d.mount}".strip(), "\n".join(_head_text(d, s, cov, i, v, True) for i, v in enumerate(heads.views(d))) if heads.mixed(d) else
                              f"{_num(d.bearing, 0)}°, Neigung {_num(tilt, 0)}°\nBildwinkel {_num(d.hfov, 0)}°",
-                             "\n".join(d.accessories), names.get(d.switch, "") + (f" / {d.port}" if d.port else ""), ""])
+                             "\n".join(d.accessory_texts()), names.get(d.switch, "") + (f" / {d.port}" if d.port else ""), ""])
     return [Table(["Kamera", "Produkt", "Montage", "Ausrichtung", "Zubehör", "Anschluss", "Fertig"], rows, [9, 17, 18, 19, 19, 10, 8])] if rows else []
 
 
@@ -602,7 +602,7 @@ def _racks(book, ctx):
             rows = [[d.name, _title(d), names.get(d.switch, "") + (f" / {d.port}" if d.switch and d.port else ""), names.get(d.ups, ""),
                      d.ip, ""] for d in sorted(racks.contents(s, r), key=lambda d: (racks.FITS.index(d.type) if racks.fits(d) else 99, d.name))]
             if rows:
-                out += [Heading(f"{r.name}, {_title(r)}", 3), Text(", ".join(t for t in (s.place(r), *r.accessories) if t)),
+                out += [Heading(f"{r.name}, {_title(r)}", 3), Text(", ".join(t for t in (s.place(r), *r.accessory_texts()) if t)),
                         Table(["Gerät", "Produkt", "Angeschlossen an", "USV", "IP-Adresse", "Fertig"], rows, [13, 29, 19, 12, 17, 10])]
     return out
 

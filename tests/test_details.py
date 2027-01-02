@@ -1,7 +1,8 @@
 
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QInputDialog
+from PySide6.QtWidgets import QInputDialog, QLineEdit, QPushButton
 
 from buildwatch import catalog, products
 from buildwatch.model import Project, Variant
@@ -78,12 +79,46 @@ def test_accessories_fit_the_model(win):
     d = s.devices[3]
     d.accessories = ["Sonderhalter"]
     dlg = details.AccessoryDialog(win, d)
-    assert dlg.list.count() > 5 and dlg.chosen() == ["Sonderhalter"]
+    assert dlg.list.rowCount() > 5 and dlg.chosen() == ["Sonderhalter"]
     dlg.search.setText("sonderhalter")
-    assert sum(not dlg.list.item(i).isHidden() for i in range(dlg.list.count())) == 1
+    assert sum(not dlg.list.isRowHidden(i) for i in range(dlg.list.rowCount())) == 1
     dlg.own.setText("Kabelverschraubung M20")
     dlg._own()
     assert dlg.chosen() == ["Sonderhalter", "Kabelverschraubung M20"]
+
+
+def test_typed_accessory_note_is_kept(win, qtbot):
+    d = planned(win).devices[3]
+    dlg = details.AccessoryDialog(win, d)
+    dlg.show()
+    name = dlg.list.item(2, 0).data(Qt.ItemDataRole.UserRole)
+    dlg.list.setCurrentCell(2, 1)
+    dlg.list.editItem(dlg.list.item(2, 1))
+    qtbot.keyClicks(dlg.list.findChild(QLineEdit), "RAL 7016")
+    dlg.accept()  # ohne Eingabetaste
+    assert dlg.chosen() == [name] and dlg.notes() == {name: "RAL 7016"}
+    dlg.list.item(2, 0).setCheckState(Qt.CheckState.Unchecked)
+    assert dlg.notes() == {}
+
+
+def test_accessory_notes_reach_all_selected(win, tmp_path, monkeypatch):
+    from buildwatch import store
+    a, b = planned(win).devices[3:5]
+    for d in (a, b):
+        d.accessories = ["Halter", "Mast"]
+    a.accessory_notes, b.accessory_notes = {"Halter": "links"}, {"Halter": "rechts"}
+    win.doc.select([a.id, b.id])
+
+    def fill(dlg):
+        dlg.list.item(dlg.chosen().index("Mast"), 1).setText("4 m, bauseits")
+        return True
+    monkeypatch.setattr(details.AccessoryDialog, "exec", fill)
+    next(w for w in win.inspector.widget().findChildren(QPushButton) if w.text() == "Zubehör wählen …").click()
+    assert a.accessory_notes == {"Halter": "links", "Mast": "4 m, bauseits"}
+    assert b.accessory_notes == {"Halter": "rechts", "Mast": "4 m, bauseits"}
+    f = tmp_path / "x.buildwatch"
+    store.save(win.doc.project, f)
+    assert next(d for d in store.load(f).devices() if d.id == a.id).accessory_texts() == ["Halter (links)", "Mast (4 m, bauseits)"]
 
 
 def test_photo_survives_saving(win, tmp_path, monkeypatch):

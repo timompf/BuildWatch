@@ -172,12 +172,17 @@ class Device(_Base):
     mount: str = ""  # Montageort und Untergrund
     mounting: str = ""  # decke | wand, bestimmt bei Domes den Neigebereich
     accessories: list[str] = field(default_factory=list)
+    accessory_notes: dict = field(default_factory=dict)  # Bemerkungen: Bezeichnung des Zubehörs -> Text
     serial: str = ""
     ip: str = ""
     mac: str = ""
     firmware: str = ""
     floor: str = ""  # ID des Geschosses, leer = Außen
     rack: str = ""  # ID des Netzwerkschranks, in dem es steckt. Ort und Geschoss kommen dann von dort
+
+    def accessory_texts(self) -> list[str]:
+        """Zubehör mit Bemerkung in Klammern, für die Oberfläche und interne Unterlagen."""
+        return [f"{a} ({n})" if (n := self.accessory_notes.get(a)) else a for a in self.accessories]
 
     @property
     def resolution(self) -> tuple[int, int]:
@@ -197,6 +202,7 @@ class Device(_Base):
             self.head_hfov = []
         if len(self.head_tilt) != len(self.heads):
             self.head_tilt = []
+        self.accessory_notes = {k: v for k, v in self.accessory_notes.items() if isinstance(k, str) and isinstance(v, str)}
 
 
 @dataclass
