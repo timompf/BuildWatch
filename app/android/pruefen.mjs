@@ -217,6 +217,9 @@ sh(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`); // die Erlaubnis gibt so
 copyFileSync(`${U}/fremd.apk`, `${U}/v99.0.0/${PAKET}`);
 sh(`am start -W -n ${APP}/.Haupt`);
 await verbinden();
+// Die echte App hat am Anfang schon bei GitHub gesucht, wenn das Netz da war. Dann wäre erst morgen die nächste Suche fällig
+await js("localStorage.removeItem('updateGesucht'); globalThis.alt = true; setTimeout(() => location.reload(), 100); 0");
+await bis("Seite neu geladen", () => js("!globalThis.alt && document.readyState === 'complete'"));
 await js(`addEventListener("pointerdown", () => { globalThis.tipps = (globalThis.tipps ?? 0) + 1; }, true)`);
 await bis("Update beim Start angeboten", () => js(`document.querySelector("#start .update strong")?.textContent === "Version 99.0.0 ist da"`));
 bild("6-update");
