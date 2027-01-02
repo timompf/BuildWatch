@@ -11,7 +11,7 @@ flatpak run io.github.timompf.BuildWatch
 
 Die Laufzeit `org.freedesktop.Platform//25.08` holt Flatpak dabei von Flathub.
 
-Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Windows installiert es sie auf Klick, unter Linux nennt es den Befehl. Abschalten: „Hilfe“, „Nach Updates suchen“.
+Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Nach deiner Bestätigung installiert es sie und startet neu. Unter Linux ist dafür einmal ein Befehl im Terminal nötig, BuildWatch nennt ihn beim ersten Update. Abschalten: „Hilfe“, „Nach Updates suchen“.
 
 ### Windows
 
@@ -68,6 +68,9 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
   - Angeboten wird nur, was signiert ist. Der Ablauf „Release“ legt `SHA256SUMS.sig` dazu. Fehlt ihm der Schlüssel, warnt er, dann `./signieren.sh <Version>` ausführen.
   - Zwei Schlüssel, beide öffentlichen Teile in `KEYS`: einer als Secret `SIGNATUR` in der GitHub-Umgebung `signatur`, nur für Abläufe auf `main` (`./signieren.sh github`), und Timons eigener als Reserve, nur auf Timons Rechner. Nie ins Repo. Wer auf `main` schreiben darf, kann damit Updates signieren, das hat Timon am 29.12.2026 so entschieden.
   - Passt der Schlüssel bei GitHub? Ablauf „Signatur prüfen“ auf `main` starten, er veröffentlicht nichts.
+  - Flatpak: `ui/portal.py` bittet das System um das Update (Portal `org.freedesktop.portal.Flatpak`), die Sandbox bleibt zu. Flatpak holt es aus der GPG-signierten Quelle auf GitHub Pages, die der Ablauf „Release“ mit `flatpak/quelle.sh` baut.
+  - Quelle einmalig einrichten: `./signieren.sh flatpak`, den öffentlichen Teil nach `buildwatch/data/flatpak.asc`. Ohne diese Datei lädt BuildWatch das Paket und nennt den Befehl. Den Schlüssel später nicht tauschen, sonst nehmen vorhandene Installationen keine Updates an.
+  - Die Adresse der Quelle nie ins Paket schreiben (`--repo-url`): Über eine ältere Installation gelegt, prüft Flatpak die Signaturen dann nicht. Der Befehl im Programm trägt Adresse und Schlüssel zusammen ein.
   - Neuer Schlüssel: Die erste Fassung, die ihn kennt, muss noch mit einem alten signiert werden (`./signieren.sh <Version>`), sonst nehmen ältere Fassungen sie nicht an.
   - Die Pakete müssen `BuildWatch-<Version>.flatpak` und `BuildWatch-<Version>.msi` heißen, der Tag `v<Version>`. So legt der Ablauf „Release“ sie an.
   - Unter Windows installiert das Programm selbst. Das Flatpak bleibt in der Sandbox und zeigt den Befehl. `org.freedesktop.Flatpak` nicht freigeben: Ein Fehler beim Lesen fremder PDF- oder DWG-Dateien dürfte sonst beliebige Befehle ausführen.

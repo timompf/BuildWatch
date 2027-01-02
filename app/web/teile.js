@@ -122,6 +122,8 @@ export async function weitergeben(blob, name, art) {
   }
   art === "sichern" ? G.sichern() : G.teilen();
 }
+/** Update der App, Antworten kommen über `vomGeraet`. null: nicht in der App. */
+export const update = G?.updateSuchen ? { suchen: () => G.updateSuchen(), installieren: () => G.updateInstallieren() } : null;
 export const eingang = () => G?.eingang() || "";
 
 /** Abruf über die App, damit Kartenbilder gespeichert werden dürfen und die Kennung stimmt. */

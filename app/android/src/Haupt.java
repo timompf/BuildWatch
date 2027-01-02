@@ -57,6 +57,7 @@ public final class Haupt extends Activity {
     private File foto;
     private File ausgabe; // Projektdatei, die gerade weitergegeben wird
     private volatile File eingang;
+    private Update update;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -65,6 +66,8 @@ public final class Haupt extends Activity {
         catch (IOException e) { throw new IllegalStateException(e); }
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         if (b != null && b.getString("foto") != null) foto = new File(b.getString("foto"));
+
+        update = new Update(this, this::melde);
 
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.grund));
@@ -127,6 +130,7 @@ public final class Haupt extends Activity {
     }
 
     @Override protected void onDestroy() {
+        update.ende();
         ((FrameLayout) web.getParent()).removeAllViews();
         web.destroy();
         super.onDestroy();
@@ -316,6 +320,10 @@ public final class Haupt extends Activity {
             LocationManager m = getSystemService(LocationManager.class);
             return m != null && m.isLocationEnabled();
         }
+
+        @JavascriptInterface public void updateSuchen() { update.suchen(); }
+
+        @JavascriptInterface public void updateInstallieren() { update.installieren(); }
 
         @JavascriptInterface public String eingang() { return eingang == null ? "" : "da"; }
     }

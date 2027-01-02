@@ -1,5 +1,9 @@
 // Versionshinweise der App. Der erste Eintrag muss zu app/VERSION passen, tests/test_app.py prüft das.
 export default [
+  { version: "1.4.0", datum: "02.01.2027", punkte: [
+    "Updates: Die App sucht einmal am Tag bei GitHub nach einer neuen Version und installiert sie nach deiner Bestätigung",
+    "Selbst suchen und abschalten: über das „i“ oben rechts",
+  ] },
   { version: "1.3.0", datum: "27.12.2026", punkte: [
     "Versionshinweise in der App: nach einem Update auf der Startseite, sonst über das „i“ oben rechts",
     "Knöpfe zum Zoomen in Plan und Karte",

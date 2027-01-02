@@ -12,6 +12,8 @@ Die App führt Stände nicht zusammen: Während ein Projekt unterwegs ist, nicht
 
 In der Karte: Adresse suchen oder **Mein Standort** antippen. Der Punkt zeigt die Lage, der Kreis die Genauigkeit. Der Standort wird nur bei offener Karte gelesen und nirgends gespeichert. Die Kartendienste sehen aber, welcher Ausschnitt geladen wird. **Luftbild** zeigt das amtliche Bild des Bundeslands in der Kartenmitte.
 
+**Updates:** Einmal am Tag fragt die App beim Start bei GitHub nach einer neuen Version. Nach deiner Bestätigung lädt sie das Paket, Android fragt noch einmal nach und installiert es nur, wenn es mit demselben Schlüssel signiert ist. Die Projekte bleiben erhalten. Abschalten und selbst suchen: „i“ oben rechts. Übertragen werden keine Projektdaten.
+
 Karte und Adresssuche brauchen Internet, alles andere nicht. Beim Löschen der App gehen die Projekte darin verloren.
 
 ## Gestaltung
@@ -28,7 +30,7 @@ Karte und Adresssuche brauchen Internet, alles andere nicht. Beim Löschen der A
 - `web/`: Oberfläche ohne fremde Bibliotheken. `model.js` Projektdaten, `render.js` Zeichnung, `plan.js` Bearbeiten, `karte.js` Karte, `app.js` Projekte und Dateien, `speicher.js` Ablage auf dem Gerät.
 - `web/daten.js` und `web/netz.txt` erzeugt `python app/daten.py` aus Katalog, Kartenquellen und Geschossen des Programms. `tests/test_app.py` meldet, wenn sie veraltet sind.
 - `web/laender.js` erzeugt `python app/laender.py` aus den Verwaltungsgebieten des BKG (© BKG, dl-de/by-2-0, vereinfacht).
-- `android/`: Hülle mit Dateiauswahl, Kamera, Weitergeben und Kartenabruf. Abrufbar sind nur die Dienste aus `netz.txt`.
+- `android/`: Hülle mit Dateiauswahl, Kamera, Weitergeben und Kartenabruf. Abrufbar sind nur die Dienste aus `netz.txt`. `Update.java` lädt neue Fassungen, `web/update.js` zeigt sie an.
 - Neue Felder im Datenmodell überstehen den Weg durch die App unverändert.
 
 ## Entwickeln
