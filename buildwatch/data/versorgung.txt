@@ -2,43 +2,43 @@
 #   ? = kein Wert gefunden. Dauer und Kurz = Strom für externe Geräte in mA, Eigen = Eigenverbrauch in mA, Akku = größter Akku in Ah bei dieser Spannung, 0 = kein eigenes Netzteil.
 #   Linien = Zahl der Ring- oder Buslinien, 0 = keine
 # Hersteller|Modell|U|Dauer|Kurz|Eigen Ruhe|Eigen Alarm|Akku|Speist|Linien|Quelle|Vermerk
-Esser|ES Line|24|?|?|?|?|?|gruppe,dc24,fw|0||
-Esser|Compact|24|?|?|?|?|?|esserbus,gruppe,fw,dc24|1||
-Esser|IQ8Control C|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E4|Mit Bedienteil. Für 72 h mit 2 × 24 Ah höchstens 650 mA
-Esser|IQ8Control C 19"|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E4|Mit Bedienteil. Für 72 h mit 2 × 24 Ah höchstens 650 mA
-Esser|IQ8Control M|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E4|Mit Bedienteil. Für 72 h mit 2 × 24 Ah höchstens 650 mA
-Esser|IQ8Control M 19"|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E4|Mit Bedienteil. Für 72 h mit 2 × 24 Ah höchstens 650 mA
-Esser|FlexES Control FX2|24|3000|3000|504|504|12|esserbus,gruppe,fw,dc24|?|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
-Esser|FlexES Control FX10/5|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|5|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
-Esser|FlexES Control FX10/10|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|10|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
-Esser|FlexES Control FX18/5|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|5|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
-Esser|FlexES Control FX18/10|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|10|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
-Esser|FlexES Control FX18/18|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|18|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
-Esser|DCU 2401 V2|24|1400|1400|?|?|?|dc24|?|E8|
+Esser|ES Line|24|?|?|100|100|12|gruppe,dc24,fw|0|E8|
+Esser|Compact|24|500|500|100|100|12|esserbus,gruppe,fw,dc24|1|E8|500 mA am Ausgang für Signalgeber
+Esser|IQ8Control C|12|2000|2000|215|215|48|esserbus,gruppe,fw,dc12|?|E8|Größter Akku 2 × 24 Ah parallel
+Esser|IQ8Control C 19"|12|2000|2000|215|215|48|esserbus,gruppe,fw,dc12|?|E8|Größter Akku 2 × 24 Ah parallel
+Esser|IQ8Control M|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E8|Größter Akku 2 × 24 Ah parallel. Höchstens 4 Ringe mit Lastfaktor 96, sonst 48
+Esser|IQ8Control M 19"|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E8|Größter Akku 2 × 24 Ah parallel. Höchstens 4 Ringe mit Lastfaktor 96, sonst 48
+Esser|FlexES Control FX2|24|3000|3000|348|348|24|esserbus,gruppe,fw,dc24|?|E8|Eigenverbrauch mit Bedienteil, dazu 60 mA je Ringmodul
+Esser|FlexES Control FX10/5|24|3000|3000|348|348|48|esserbus,gruppe,fw,dc24|5|E8|Eigenverbrauch mit Bedienteil, dazu 60 mA je Ringmodul
+Esser|FlexES Control FX10/10|24|3000|3000|348|348|48|esserbus,gruppe,fw,dc24|10|E8|Eigenverbrauch mit Bedienteil, dazu 60 mA je Ringmodul
+Esser|FlexES Control FX18/5|24|3000|3000|348|348|48|esserbus,gruppe,fw,dc24|5|E8|Eigenverbrauch mit Bedienteil, dazu 60 mA je Ringmodul
+Esser|FlexES Control FX18/10|24|3000|3000|348|348|48|esserbus,gruppe,fw,dc24|10|E8|Eigenverbrauch mit Bedienteil, dazu 60 mA je Ringmodul
+Esser|FlexES Control FX18/18|24|3000|3000|348|348|48|esserbus,gruppe,fw,dc24|18|E8|Eigenverbrauch mit Bedienteil, dazu 60 mA je Ringmodul
+Esser|DCU 2401 V2|24|1400|1400|?|?|2.1|dc24|?|E8|
 Esser|DCU 2403|24|?|?|?|?|?|dc24|?||
 Esser|DCU560-24|24|1300|1300|?|?|?|dc24|?|E8|
 Esser|HLSPS-DB2|24|4000|4000|?|?|45|dc24|?|E8|
 Esser|VPS-250-STX5|24|2000|2000|?|?|24|dc24|?|E8|
-Esser|FX808363|24|?|?|?|?|12|dc24|?|E7|
-Esser|FX808364|24|?|?|?|?|24|dc24|?|E7|
+Esser|FX808363|24|3000|6000|?|?|24|dc24|?|E8|6 A insgesamt
+Esser|FX808364|24|3000|3000|?|?|48|dc24|?|E8|
 Esser|HLSPS-SB1|24|?|?|?|?|?|dc24|?||
 Esser|HLSPS-SB2|24|?|?|?|?|?|dc24|?||
-Hekatron|Integral EvoxX MX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|16|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
-Hekatron|Integral EvoxX CX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|4|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
-Hekatron|Integral EvoxX BX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|1|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
+Hekatron|Integral EvoxX MX|24|7100|7100|?|?|45|xline,stich,mmi,epi,dc24,gruppe,fw|16|H9|Eigenverbrauch je Baugruppe im Katalog, hier offen. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
+Hekatron|Integral EvoxX CX|24|3900|3900|?|?|18|xline,stich,mmi,epi,dc24,gruppe,fw|4|H9|Eigenverbrauch je Baugruppe im Katalog, hier offen. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
+Hekatron|Integral EvoxX BX|24|2000|2000|?|?|7.2|xline,stich,mmi,epi,dc24,gruppe,fw|1|H9|Eigenverbrauch je Baugruppe im Katalog, hier offen. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
 Hekatron|Integral MX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|16|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
 Hekatron|Integral CX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|4|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
 Hekatron|Integral BX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|1|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
-Hekatron|BE-PSE01-IOM|24|1000|1000|?|?|?|dc24|?|H2|
-Hekatron|BE-PSE01|24|1000|1000|?|?|?|dc24|?|H2|
-Hekatron|BE-PSE02-IOM|24|2000|2000|?|?|?|dc24|?|H2|SecuriFire-Katalog nennt 1,6 A
-Hekatron|BE-PSE02|24|2000|2000|?|?|?|dc24|?|H2|SecuriFire-Katalog nennt 1,6 A
-Hekatron|BE-PSE03-C|24|3000|3000|?|?|?|dc24|?|H2|
-Hekatron|BE-PSE03-P|24|3000|3000|?|?|?|dc24|?|H2|
-Hekatron|BE-PSE12-C|24|12000|12000|?|?|?|dc24|?|H2|
-Hekatron|BE-PSE12-P45|24|12000|12000|?|?|?|dc24|?|H2|
-Hekatron|BE-PSE12-P170|24|12000|12000|?|?|?|dc24|?|H2|
-Hekatron|BE-PSE24-P170|24|24000|24000|?|?|?|dc24|?|H2|Zwei getrennte Ausgänge mit je 12 A
+Hekatron|BE-PSE01-IOM|24|1000|1600|?|?|2.3|dc24|?|H9|Kurzzeitig 1,6 A
+Hekatron|BE-PSE01|24|1000|1600|?|?|2.3|dc24|?|H9|Kurzzeitig 1,6 A
+Hekatron|BE-PSE02-IOM|24|1600|1600|?|?|12|dc24|?|H9|Ausgang 1,6 A laut Katalog
+Hekatron|BE-PSE02|24|1600|1600|?|?|12|dc24|?|H9|Ausgang 1,6 A laut Katalog
+Hekatron|BE-PSE03-C|24|3000|3000|?|?|26|dc24|?|H9|
+Hekatron|BE-PSE03-P|24|3000|3000|?|?|45|dc24|?|H9|
+Hekatron|BE-PSE12-C|24|12000|12000|?|?|65|dc24|?|H9|
+Hekatron|BE-PSE12-P45|24|12000|12000|?|?|45|dc24|?|H9|
+Hekatron|BE-PSE12-P170|24|12000|12000|?|?|170|dc24|?|H9|
+Hekatron|BE-PSE24-P170|24|24000|24000|?|?|170|dc24|?|H9|Zwei getrennte Ausgänge mit je 12 A
 Hekatron|BE-PSU03-CF|24|3000|3000|?|?|?|dc24|?|H2|
 Hekatron|BE-PSU12-CF|24|12000|12000|?|?|?|dc24|?|H2|
 Hekatron|MCS-B|24|?|?|?|?|?|fw|?||
@@ -56,6 +56,42 @@ Honeywell|MB-Secure 4000|12|?|?|200|200|0|bus2,hbus1,ib2,dc12|?|W1|Braucht ein N
 Honeywell|MB-Secure 5000|12|?|?|200|200|0|bus2,hbus1,ib2,dc12|?|W1|Braucht ein Netz- und Ladeteil. Ethernet 30 mA, je Gruppe 1 mA, Relais 45 mA zusätzlich. BUS-1 nur mit Wandler 013925
 Honeywell|MB-Secure 6000|12|?|?|200|200|0|bus2,hbus1,ib2,dc12|?|W1|Braucht ein Netz- und Ladeteil. Ethernet 30 mA, je Gruppe 1 mA, Relais 45 mA zusätzlich. BUS-1 nur mit Wandler 013925
 Honeywell|Netz- und Ladeteil 12 V/8 Ah|12|?|?|?|?|8|dc12|?||
-Honeywell|Netz- und Ladeteil 12 V/18 Ah|12|1500|1500|?|?|18|dc12|?|W1|
+Honeywell|Netz- und Ladeteil 12 V/18 Ah|12|1500|1500|?|?|18|dc12|?|W5|
 Honeywell|Netz- und Ladeteil 12 V/26 Ah|12|1500|2400|105|105|26|dc12|?|W1|Drei Ausgänge mit je 800 mA
 Honeywell|Netz- und Ladeteil 12 V/52 Ah|12|3000|3000|105|105|52|dc12|?|W1|
+Honeywell|MB-Secure PRO 2000|12|?|?|230|230|0|bus2,hbus1,ib2,dc12|?|W5|Braucht ein Netz- und Ladeteil. 200 mA und Ethernet 30 mA, je Gruppe 1 mA und Relais 45 mA zusätzlich
+Honeywell|MB-Secure PRO 3000|12|?|?|230|230|0|bus2,hbus1,ib2,dc12|?|W5|Braucht ein Netz- und Ladeteil. 200 mA und Ethernet 30 mA, je Gruppe 1 mA und Relais 45 mA zusätzlich
+Honeywell|MB-Secure PRO 4000|12|?|?|230|230|0|bus2,hbus1,ib2,dc12|?|W5|Braucht ein Netz- und Ladeteil. 200 mA und Ethernet 30 mA, je Gruppe 1 mA und Relais 45 mA zusätzlich
+Honeywell|MB-Secure PRO 5000|12|?|?|230|230|0|bus2,hbus1,ib2,dc12|?|W5|Braucht ein Netz- und Ladeteil. 200 mA und Ethernet 30 mA, je Gruppe 1 mA und Relais 45 mA zusätzlich
+Honeywell|MB-Secure PRO 6000|12|?|?|230|230|0|bus2,hbus1,ib2,dc12|?|W5|Braucht ein Netz- und Ladeteil. 200 mA und Ethernet 30 mA, je Gruppe 1 mA und Relais 45 mA zusätzlich
+Honeywell|MBPSU26|12|2000|2000|?|?|140|dc12|?|W5|2 A nach VdS, 3 A nach EN. Akku bis 140 Ah laut Katalog
+Honeywell|MBPSU52|12|3000|3000|?|?|52|dc12|?|W5|3 A, bei geringerem Ladestrom 4 A
+Honeywell|MBPSU140|12|5000|5000|?|?|140|dc12|?|W5|5 A, bei geringerem Ladestrom 8 A
+Notifier|INSPIRE E10|24|2000|2000|?|?|24|notifier,gruppe,dc24,fw|?|N1|2 A je E/A-Modul, höchstens 3 A mit Signalausgängen. Eigenverbrauch nicht im Katalog
+Notifier|INSPIRE E15|24|2000|2000|?|?|38|notifier,gruppe,dc24,fw|?|N1|2 A je E/A-Modul, höchstens 3 A mit Signalausgängen. Eigenverbrauch nicht im Katalog
+Notifier|NF 50-A|24|?|?|?|?|12|notifier,gruppe,dc24,fw|1|N1|Eigenverbrauch nicht im Katalog
+Notifier|NF 50|24|?|?|?|?|12|notifier,gruppe,dc24,fw|1|N1|Eigenverbrauch nicht im Katalog
+Notifier|NF 50-S|24|?|?|?|?|38|notifier,gruppe,dc24,fw|1|N1|Eigenverbrauch nicht im Katalog
+Notifier|NF 300|24|?|?|?|?|38|notifier,gruppe,dc24,fw|2|N1|VdS-Anerkennung laut Katalog nur bis 01.03.2025. Eigenverbrauch nicht im Katalog
+Notifier|NF 3000|24|600|3000|305|305|38|notifier,gruppe,dc24,fw|8|N1|VdS-Anerkennung laut Katalog nur bis 01.03.2025. Eigenverbrauch: Grundausbau 165 mA und Ladegerät 140 mA, ohne Ringkarten
+Notifier|NF 500|24|?|?|?|?|38|notifier,gruppe,dc24,fw|2|N1|VdS-Anerkennung laut Katalog nur bis 01.03.2025. Eigenverbrauch nicht im Katalog
+Notifier|NF 5000|24|600|3000|360|360|38|notifier,gruppe,dc24,fw|8|N1|VdS-Anerkennung laut Katalog nur bis 01.03.2025. Eigenverbrauch: Grundausbau 220 mA und Ladegerät 140 mA, ohne Ringkarten
+Notifier|NFS 4|24|1800|1800|?|?|72|gruppe,dc24,fw|0|N1|1,8 A insgesamt. Eigenverbrauch nicht im Katalog
+Notifier|NFS 8|24|1800|1800|?|?|72|gruppe,dc24,fw|0|N1|1,8 A insgesamt. Eigenverbrauch nicht im Katalog
+Notifier|NFS 8V|24|1800|1800|?|?|72|gruppe,dc24,fw|0|N1|1,8 A insgesamt. Eigenverbrauch nicht im Katalog
+Notifier|BF362-1|24|1500|1500|?|?|17|dc24|?|N1|
+Notifier|BF562-5|24|5000|5000|?|?|17|dc24|?|N1|
+Hertek|Penta 6112|24|500|500|114|167|12|apollo,gruppe,dc24,fw|1|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A
+Hertek|Penta 6145|24|500|500|114|167|24|apollo,gruppe,dc24,fw|1|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A
+Hertek|Penta 6418|24|500|500|242|293|18|apollo,gruppe,dc24,fw|4|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A
+Hertek|Penta 6445|24|500|500|242|293|45|apollo,gruppe,dc24,fw|4|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A
+Hertek|Penta 6845|24|1000|1000|484|586|90|apollo,gruppe,dc24,fw|8|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A. 4 × 45 Ah im Zusatzgehäuse
+Hertek|Penta 5112|24|500|500|114|167|12|apollo,gruppe,dc24,fw|1|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A. Werte der Penta 6000 gleicher Größe
+Hertek|Penta 5145|24|500|500|114|167|24|apollo,gruppe,dc24,fw|1|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A. Werte der Penta 6000 gleicher Größe
+Hertek|Penta 5418|24|500|500|242|293|18|apollo,gruppe,dc24,fw|4|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A. Werte der Penta 6000 gleicher Größe
+Hertek|Penta 5445|24|500|500|242|293|45|apollo,gruppe,dc24,fw|4|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A. Werte der Penta 6000 gleicher Größe
+Hertek|Penta 5845|24|1000|1000|484|586|90|apollo,gruppe,dc24,fw|8|K1|Ausgang für externe Geräte 500 mA, dazu Signalgeberausgänge je 1 A. Werte der Penta 6000 gleicher Größe. 4 × 45 Ah im Zusatzgehäuse
+Hertek|Netzteil BNW560|24|1000|1000|?|?|18|dc24|?|K1|Nennstrom effektiv laut Katalog
+Hertek|Netzteil BNW561|24|1500|1500|?|?|24|dc24|?|K1|Nennstrom effektiv laut Katalog
+Hertek|Netzteil BNW562|24|3000|3000|?|?|38|dc24|?|K1|Nennstrom effektiv laut Katalog
+Hertek|Netzteil BNW563|24|5000|5000|?|?|38|dc24|?|K1|Nennstrom effektiv laut Katalog

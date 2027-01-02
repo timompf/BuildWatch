@@ -66,9 +66,9 @@ def test_ring_mit_drei_meldern():
     q, z, ds = ring()
     (c,) = q.x.circuits
     assert c.closed and c.system.key == "xline" and c.source is z and len(c.members) == 3 and c.total_m == 400 and c.ok
-    assert c.rest == pytest.approx(0.45) and c.alarm == pytest.approx(7.95)
-    # Trennung an der Zentrale: 300 m bis zum letzten Melder, je 100 m fließen 3, 2 und 1 mal 2,65 mA
-    assert c.drop == pytest.approx(2 * 3.66 * 0.00265 * 6) and c.u_end == pytest.approx(29.1 - c.drop)
+    assert c.rest == pytest.approx(0.36) and c.alarm == pytest.approx(7.86)
+    # Trennung an der Zentrale: 300 m bis zum letzten Melder, je 100 m fließen 3, 2 und 1 mal 2,62 mA
+    assert c.drop == pytest.approx(2 * 3.66 * 0.00262 * 6) and c.u_end == pytest.approx(29.1 - c.drop)
     assert c.name == "BMZ, X-LINE, Ring 1"
 
 
@@ -86,6 +86,18 @@ def test_grenzen_des_rings():
     assert any("251 Teilnehmer, möglich sind 250" in t for t in q.x.circuits[0].problems)
     q, *_ = ring(3, 1000, "Esser IQ8Control C", "Esser IQ8Quad O")
     assert any("Ω je Ader" in t for t in q.x.circuits[0].problems)
+
+
+def test_loopstrom_apollo():
+    for n in (40, 62):
+        q = Plan()
+        z = q.add("fire_panel", "BMZ", "Hertek Penta 5418")
+        ds = [q.add("fire_combi", f"SG{i}", "Hertek Soteria Sirene mit Signalleuchte BIM850") for i in range(n)]
+        for a, b in zip([z, *ds], [*ds, z]):
+            q.wire(a, b, 1)
+        (c,) = q.x.circuits
+        assert c.system.key == "apollo" and c.alarm == pytest.approx(8.2 * n)
+        assert any("im Alarm, möglich sind 500 mA" in t for t in c.problems) == (n == 62)
 
 
 def test_lastfaktor_esserbus():
@@ -180,10 +192,10 @@ def test_signalgeber_spannung():
     q, nt, ds = sirens(100)
     (c,) = q.x.circuits
     assert c.u0 == pytest.approx(21.6) and c.drop == pytest.approx(0.24 * 7.32) and c.ok
-    assert c.spare_m == pytest.approx(100 * 3.6 / (0.24 * 7.32))  # 18 V sind nötig
-    q, *_ = sirens(300)
+    assert c.spare_m == pytest.approx(100 * 12.6 / (0.24 * 7.32))  # 9 V sind nötig
+    q, *_ = sirens(800)
     (c,) = q.x.circuits
-    assert c.worst is not None and any("nötig sind 18 V" in t for t in c.problems) and c.cores == 2
+    assert c.worst is not None and any("nötig sind 9 V" in t for t in c.problems) and c.cores == 2
 
 
 def test_netzteil_ueberlastet():

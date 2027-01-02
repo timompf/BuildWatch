@@ -27,7 +27,7 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 
 1. Bild, PDF, DXF oder DWG öffnen, aus der Zwischenablage einfügen oder über **Karte** ein Haus suchen.
 2. Erkannten Maßstab prüfen und übernehmen, sonst eine bekannte Strecke anlegen.
-3. Gerät aus „Allgemein“ setzen oder unter **Kataloge** ein Modell von Axis, Hekatron, Esser, Telenot oder Honeywell wählen, am Griff drehen.
+3. Gerät aus „Allgemein“ setzen oder unter **Kataloge** ein Modell von Axis, Hekatron, Esser, Hertek, Notifier, Telenot oder Honeywell wählen, am Griff drehen.
    Mehrere Sensoren: Nummer am Gerät anklicken oder ziehen, dann gelten Ausrichtung, Zoom und Neigung nur für diesen Sensor.
    Die Leiste links lässt sich an ihrem rechten Rand breiter und schmaler ziehen.
 4. Wände, Hecken, Bäume, Gegenstände und Zonen einzeichnen. Kabel ziehen (K): Geräte nacheinander anklicken.
@@ -75,7 +75,8 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Produkte: `buildwatch/data/axis.txt`, eine Zeile je Variante. `?` heißt: IR-Reichweite unbekannt.
 - Rekorder und Switches: `buildwatch/data/axis-technik.txt`. Zubehör: `buildwatch/data/axis-zubehoer.txt`.
 - Abgleich von Kameras und Rekorder: `buildwatch/capacity.py` rechnet, `ui/capacitydialog.py` zeigt es, `docs/auto.py` druckt es. Codecs und Anzeige je Rekorder: `buildwatch/data/axis-rekorder.txt`, Bildraten je Kamera bei 50 Hz mit und ohne WDR: `buildwatch/data/axis-bildraten.txt`. Jeder neue Rekorder und jede neue Kamera braucht dort eine Zeile, Tests prüfen das. Die Datenrate je Kamera steht in keinem Datenblatt: Eintrag an der Kamera, sonst Richtwert (`calc.CODECS`).
-- Brand und Einbruch: Bauarten in `catalog.py` (`_alarm`, mit BHE-Kürzel in `symbol`), Modelle von Hekatron, Esser, Telenot und Honeywell in `buildwatch/data/melder.txt`, gelesen von `buildwatch/alarm.py`. Ein weiterer Hersteller braucht Zeilen dort und einen Eintrag in `alarm.MAKERS`, dann hat er seinen Katalog. Filtermerkmale stehen als Muster in `alarm.MARKS`. Quellen stehen im Kopf der Datei. Leere Felder heißen: nicht gefunden.
+- Brand und Einbruch: Bauarten in `catalog.py` (`_alarm`, mit BHE-Kürzel in `symbol`), Modelle von Hekatron, Esser, Hertek, Notifier, Telenot und Honeywell in `buildwatch/data/melder.txt`, gelesen von `buildwatch/alarm.py`. Ein weiterer Hersteller braucht Zeilen dort und einen Eintrag in `alarm.MAKERS`, dann hat er seinen Katalog. Filtermerkmale stehen als Muster in `alarm.MARKS`. Quellen stehen im Kopf der Datei. Leere Felder heißen: nicht gefunden.
+- Strom und Leitungen: `power.py` rechnet je Bus-System Strom, Länge, Teilnehmer, Spannung am letzten Gerät, Akku und PoE. Ringe werden mit einer Trennung an der Zentrale gerechnet. Angaben je Modell in `data/strom.txt`, Zentralen und Netzteile in `data/versorgung.txt`, Grenzen der Systeme in `data/bussysteme.txt`, jeweils mit Quelle. `?` heißt offen: Das Programm zeigt das an und rechnet nie still mit 0. Jedes neue Modell in `melder.txt` braucht dort eine Zeile, `tests/test_power.py` prüft das.
 - DWG liest das eigenständige Programm `dwg2dxf` aus LibreDWG 0.13.3 (GPL-3.0-or-later). `flatpak/libredwg.sh` lädt den Quelltext und baut es.
 - Technik je Modell (Schwenken, Neigen, Zoom, senkrechter Winkel, Bildrate, Ton, Leistung): `buildwatch/data/axis-datenblatt.txt`, aus den Axis-Datenblättern, Stand 27.12.2026. Der Kopf der Datei erklärt die Kürzel. Jedes neue Modell braucht dort eine Zeile, sonst schlägt der Test fehl.
 - Sperren und Grenzen je Modell: `buildwatch/limits.py`. Fehlt eine Angabe oder ist ihr Nullpunkt unklar, sperrt BuildWatch nichts. Vorhandene Projekte behalten ihre Werte, bis jemand „An Datenblatt anpassen“ wählt.

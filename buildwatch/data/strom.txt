@@ -7,6 +7,16 @@
 #   Last = Lastfaktor für den esserbus
 #   Speist = Systeme, die das Gerät weiterführt. Mehrere Zeilen je Modell = wahlweise, die erste gilt als Vorgabe.
 # Quellen
+#   H9: Hekatron, Katalog Brandmeldesysteme 2024
+#   W5: Honeywell Security, Katalog 2026-2027
+#   K1: Hertek, Katalog Brandmeldesysteme 2024
+#   N1: Notifier, Katalog Brandmeldetechnik 2025
+#   N3: ECO1000, Datenblatt (honeywell.com)
+#   N4: MI-WSO, MI-WSS, MI-WST, Datenblatt D1007 (eurofyre.co.uk)
+#   T20: Melder Telenot, einzelne Datenblätter (germanprotect.com)
+#   E20: Fireray ONE, Anleitung (boschsecurity.com)
+#   E21: FAAST XM 8100E, Datenblatt (hunters-wholesalers.co.uk)
+#   N2: M700E, Datenblatt (firedetectionshop.co.uk)
 #   H1: MTD 533X, Technische Beschreibung (manualslib.com)
 #   H2: SecuriFire, Produktkatalog 2020 (gleiche Baureihe wie Hekatron Integral)
 #   H3: Sonos-S, Datenblatt (hekatron-brandschutz.de)
@@ -28,7 +38,7 @@
 #   F1: System 4000, Bedienungsanleitung (Bosch, baugleiche Reihe)
 #   P1: Pfannenberg PYRA, Datenblatt
 #   P2: Pfannenberg PATROL PA 1, PA 5, PA 10, Datenblätter
-#   E8: Bezeichnung und Beschreibung im Esser-Katalog 2023
+#   E8: Esser, Katalog Brandmeldetechnik 2023
 #   T1: comstar pro, comstar VAYO, histar DUAL 360, Datenblätter (germanprotect.com)
 #   T2: Katalogauszug Telenot, Melder (igs-hagen.de)
 #   T3: Katalogauszug Telenot, Signalgeber (igs-hagen.de)
@@ -41,80 +51,80 @@
 #   W3: Katalogauszug Honeywell Security, Signalgeber und Bedienteile (igs-hagen.de)
 #   W4: MAGS-E, Datenblatt
 # Hersteller|Modell|System|U min|U max|Ruhe|Alarm|Last|Versorgung Ruhe|Versorgung Alarm|Hilf Ruhe|Hilf Alarm|Speist|Quelle|Vermerk
-Esser|FBF 4000|fw|?|?|?|?||||||||
-Esser|FBF 4000uC|fw|?|?|?|?||||||||
-Esser|FBF4000-B|fw|?|?|?|?||||||||
-Esser|FBF4000-C|fw|?|?|?|?||||||||
-Esser|FBF 2001|fw|?|?|?|?||||||||
-Esser|FBF seriell RS485|fw|?|?|?|?||||||||
-Esser|FBF seriell RS232|fw|?|?|?|?||||||||
-Esser|FAT 4000|fw|10|30|16|23|||||||F1|
-Esser|FIBS A4|fw|?|?|?|?||||||||
-Esser|FIBS A3|fw|?|?|?|?||||||||
+Esser|FBF 4000|fw|8|30|15|20|||||||E8|Werte bei 24 V, bei 12 V bis 60 mA
+Esser|FBF 4000uC|fw|8|30|15|20|||||||E8|Werte bei 24 V, bei 12 V bis 60 mA
+Esser|FBF4000-B|fw|10|30|15|20|||||||E8|Werte bei 24 V, bei 12 V 20 und 30 mA
+Esser|FBF4000-C|fw|10|30|15|20|||||||E8|Werte bei 24 V, bei 12 V 20 und 30 mA
+Esser|FBF 2001|fw|10.5|30|18|75|||||||E8|Werte bei 12 V
+Esser|FBF seriell RS485|fw|10|30|25|60|||||||E8|Werte bei 12 V, bei 24 V 15 mA in Ruhe
+Esser|FBF seriell RS232|fw|10.5|30|40|50|||||||E8|50 mA mit Beleuchtung
+Esser|FAT 4000|fw|10|30|16|23|||||||E8|Werte bei 24 V, bei 12 V 40 und 45 mA
+Esser|FIBS A4|fw|8|42|80|105|||||||E8|Werte bei 12 V, bei 24 V 31 mA in Ruhe
+Esser|FIBS A3|fw|8|42|80|105|||||||E8|Werte bei 12 V, bei 24 V 31 mA in Ruhe
 Esser|FIBS seriell|fw|?|?|?|?||||||||
-Esser|FSD Basic-ST|fw|?|?|?|?||||||||
-Esser|FSD Basic-ST Sabotage|fw|?|?|?|?||||||||
-Esser|SDA 3000|fw|?|?|?|?||||||||
+Esser|FSD Basic-ST|fw|12|30|330|330|||||||E8|Wert bei 12 V, bei 24 V 150 mA
+Esser|FSD Basic-ST Sabotage|fw|12|30|330|330|||||||E8|Wert bei 12 V, bei 24 V 150 mA
+Esser|SDA 3000|fw|10|42|35|35|||||||E8|Wert bei 12 V, bei 24 V 20 mA
 Esser|FSE PZ|fw|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
 Esser|FSE K|fw|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
 Esser|Laufkartengehäuse A3|ohne|0|99|0|0||||||||
 Esser|Laufkartengehäuse A4|ohne|0|99|0|0||||||||
 Esser|esserbus-Alarmierungskoppler|esserbus|?|?|0.09|0.09||||12|120|dc24,dc12,gruppe|E4|Hilfsspannung 10 bis 28 V: 12 mA bei 12 V, höchstens 120 mA
-Esser|esserbus-Koppler UniVario|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
-Esser|esserbus-Koppler für Sondermelder|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
-Esser|IQ8FCT XS|esserbus|14|42|0.045|0.045||||||gruppe|E4|
-Esser|IQ8FCT LP|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
-Esser|IQ8FCT|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
-Esser|IQ8TAL|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
-Esser|esserbus-Koppler 12 Relais (8 Bit)|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
+Esser|esserbus-Koppler UniVario|esserbus|?|?|0.09|0.09||||12|120|gruppe,dc24,dc12|E8|Ringstrom wie 808623. Hilfsspannung 10 bis 28 V: 12 mA bei 12 V, höchstens 120 mA
+Esser|esserbus-Koppler für Sondermelder|esserbus|?|?|0.09|0.09||||12|120|gruppe,dc24,dc12|E8|Ringstrom wie 808623. Hilfsspannung 10 bis 28 V: 12 mA bei 12 V, höchstens 120 mA
+Esser|IQ8FCT XS|esserbus|14|42|0.045|0.045||||||gruppe|E8|
+Esser|IQ8FCT LP|esserbus|14|42|0.045|0.045||||||gruppe|E8|
+Esser|IQ8FCT|esserbus|14|42|0.045|0.045||||||gruppe|E8|
+Esser|IQ8TAL|esserbus|14|42|0.045|0.045||||||gruppe|E8|
+Esser|esserbus-Koppler 12 Relais (8 Bit)|esserbus|?|?|0.25|0.25||||3|3|gruppe,dc24,dc12|E8|Hilfsspannung 10 bis 28 V
 Esser|esserbus-Koppler 32 Optokoppler|esserbus|?|?|0.05|0.05||||3|3|gruppe|E4|Hilfsspannung 10 bis 15 V
-Esser|esserbus-Koppler SST|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
-Esser|RZT 8000|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
-Esser|RZT 8000/12 V|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
-Esser|esserbus-Koppler 4 Meldergruppen / 2 Relais (Netzteil erforderlich)|esserbus|?|?|?|?||||||gruppe,dc24,dc12||Datenblatt mit Stromaufnahme nicht gefunden
-Esser|TITANUS PRO SENS 2 EB|dc24|?|?|?|?||||||||
-Esser|FAAST LT-200 EB|dc24|18.5|31.5|182|?|||||||E10|
-Esser|FAAST LT-200 EB 2|dc24|18.5|31.5|282|?|||||||E10|
-Esser|FLX-010|dc24|?|?|?|?||||||||
-Esser|FLX-020|dc24|?|?|?|?||||||||
-Esser|VLI-880|dc24|?|?|?|?||||||||
+Esser|esserbus-Koppler SST|esserbus|?|?|?|?||||10|120|gruppe,dc24,dc12|E8|Hilfsspannung 10 bis 28 V: 10 mA, höchstens 120 mA. Ringstrom nicht im Katalog
+Esser|RZT 8000|esserbus|?|?|?|?||||?|1250|gruppe,dc12|E8|Hilfsspannung ab 10,5 V, höchstens 1250 mA mit angeschlossenen Meldern. Ringstrom nicht im Katalog
+Esser|RZT 8000/12 V|esserbus|?|?|?|?||||?|1250|gruppe,dc12|E8|Hilfsspannung ab 10,5 V, höchstens 1250 mA mit angeschlossenen Meldern. Ringstrom nicht im Katalog
+Esser|esserbus-Koppler 4 Meldergruppen / 2 Relais (Netzteil erforderlich)|esserbus|?|?|?|?||||10|120|gruppe,dc24,dc12|E8|Hilfsspannung 10 bis 28 V: 10 mA, höchstens 120 mA. Ringstrom nicht im Katalog
+Esser|TITANUS PRO SENS 2 EB|dc24|14|30|295|295|||||||E8|Alarmstrom nicht getrennt genannt
+Esser|FAAST LT-200 EB|dc24|18.5|31.5|182|360|||||||E10|Alarmstrom vom baugleichen NFXI-ASD11 (Notifier)
+Esser|FAAST LT-200 EB 2|dc24|18.5|31.5|282|570|||||||E10|Alarmstrom vom baugleichen NFXI-ASD22 (Notifier)
+Esser|FLX-010|dc24|18|30|200|400|||||||N1|
+Esser|FLX-020|dc24|18|30|200|400|||||||N1|
+Esser|VLI-880|dc24|18|30|404|415|||||||E8|Lüfterstufe 5
 Esser|VLF-250-01|dc24|18|30|220|295|||||||E11|
-Esser|VLF-500-1|dc24|?|?|?|?||||||||
+Esser|VLF-500-1|dc24|18|30|410|410|||||||E8|Alarmstrom nicht getrennt genannt
 Esser|VEP-A00-P|dc24|18|30|570|590|||||||E11|Höchstwert, Nennwert je nach Lüfterstufe 290 bis 410 mA
 Esser|VES-A00-P|dc24|?|?|?|?||||||||
-Esser|VEU-A00|dc24|?|?|?|?||||||||
-Esser|VEA-040-A00|dc24|?|?|?|?||||||||
-Esser|LRMX|dc24|?|?|?|?||||||||
-Esser|LRMX+|dc24|?|?|?|?||||||||
-Esser|OSI-10|dc24|20|30|10|31|||||||E5|Spitzenstrom 31 mA
-Esser|LWM-PACC|dc24|?|?|?|?||||||||
-Esser|Wärmestabmelder UniVario|gruppe|?|?|?|?||||||||Anschluss über esserbus-Koppler UniVario
-Esser|UV-Flammenmelder UniVario|gruppe|?|?|?|?||||||||Anschluss über esserbus-Koppler UniVario
-Esser|IR3-Flammenmelder UniVario|gruppe|?|?|?|?||||||||Anschluss über esserbus-Koppler UniVario
-Esser|SharpEye 40/40-I|dc24|?|?|?|?||||||||
-Esser|Fireray ONE|dc24|?|?|?|?||||||||
-Esser|FAAST XM 8100E|dc24|?|?|?|?||||||||
-Esser|N120|dc24|?|?|0|?||||||||
-Esser|PA 1|dc24|18|30|0|150|||||||P2|Höchstwert, je nach Ton weniger
-Esser|PA 5|dc24|18|30|0|150|||||||P2|Höchstwert, je nach Ton weniger
-Esser|PA 10|dc24|20|30|0|850|||||||P2|Höchstwert, je nach Ton weniger
-Esser|Rundum-Signalleuchte gelb|dc24|?|?|0|?||||||||
-Esser|Rundum-Signalleuchte rot|dc24|?|?|0|?||||||||
-Esser|Rundum-Signalleuchte grün|dc24|?|?|0|?||||||||
+Esser|VEU-A00|dc24|18|30|613|613|||||||E8|Alarmstrom nicht getrennt genannt
+Esser|VEA-040-A00|dc24|18|30|1550|1550|||||||E8|27 W, Spitzenstrom 3,15 A
+Esser|LRMX|dc24|10.2|30|3|3|||||||E8|
+Esser|LRMX+|dc24|10.2|30|3|3|||||||E8|
+Esser|OSI-10|dc24|20|30|8|11|||||||E8|Spitzenstrom beim Lernen 31 mA
+Esser|LWM-PACC|dc24|20|30|31|85|||||||E8|
+Esser|Wärmestabmelder UniVario|gruppe|?|?|0.25|15|||||||E8|Gespeist vom esserbus-Koppler UniVario mit 9 V
+Esser|UV-Flammenmelder UniVario|gruppe|?|?|0.5|15|||||||E8|Gespeist vom esserbus-Koppler UniVario mit 9 V
+Esser|IR3-Flammenmelder UniVario|gruppe|?|?|3.5|15|||||||E8|Gespeist vom esserbus-Koppler UniVario mit 9 V, Alarmstrom der Reihe
+Esser|SharpEye 40/40-I|dc24|18|32|105|160|||||||E8|Mit Optikheizung, ohne 90 und 130 mA
+Esser|Fireray ONE|dc24|14|36|5.5|5.5|||||||E20|Beim Ausrichten bis 35 mA
+Esser|FAAST XM 8100E|dc24|18|30|500|650|||||||E21|
+Esser|N120|dc24|10|60|0|550|||||||E8|Höchstwert, DIN-Ton 500 mA
+Esser|PA 1|dc24|10|57|0|38|||||||E8|DIN-Ton, je nach Ton bis 150 mA
+Esser|PA 5|dc24|10|57|0|38|||||||E8|DIN-Ton, je nach Ton bis 150 mA
+Esser|PA 10|dc24|10|60|0|282|||||||E8|DIN-Ton, je nach Ton bis 850 mA
+Esser|Rundum-Signalleuchte gelb|dc24|12|24|0|140|||||||E8|Höchstens 24 V laut Katalog
+Esser|Rundum-Signalleuchte rot|dc24|12|24|0|140|||||||E8|Höchstens 24 V laut Katalog
+Esser|Rundum-Signalleuchte grün|dc24|12|24|0|140|||||||E8|Höchstens 24 V laut Katalog
 Esser|PY X-S-05 CL|dc24|18|30|0|360|||||||P1|
 Esser|PY X-S-05 RD|dc24|18|30|0|360|||||||P1|
 Esser|PY X-M-10-SSM CL|dc24|18|30|0|540|||||||P1|
 Esser|PY X-M-10-SSM RD|dc24|18|30|0|540|||||||P1|
-Esser|Optischer Alarmgeber (Blitzleuchte), bernstein|dc24|?|?|0|?||||||||
-Esser|CWSO-RR-S1|dc24|18|29|0|31|||||||E6|Ton 8 bei 29 V, lautere Töne können mehr brauchen
-Esser|CWSO-WW-S1|dc24|18|29|0|31|||||||E6|Ton 8 bei 29 V, lautere Töne können mehr brauchen
-Esser|CWST-RR-S5|dc24|?|?|0|?||||||||
-Esser|CWST-WW-S5|dc24|?|?|0|?||||||||
-Esser|CWST-WA-S7|dc24|?|?|0|?||||||||
-Esser|CWSS-RR-S5|dc24|?|?|0|49|||||||E6|Kategorie W bei 29 V
-Esser|CWSS-WW-S5|dc24|?|?|0|49|||||||E6|Kategorie W bei 29 V
-Esser|CWSS-RW-S5|dc24|?|?|0|49|||||||E6|Kategorie W bei 29 V
-Esser|CWSS-RR-S3|dc24|?|?|0|?||||||||
+Esser|Optischer Alarmgeber (Blitzleuchte), bernstein|dc24|9|60|0|88|||||||E8|
+Esser|CWSO-RR-S1|dc24|9|29|0|33.4|||||||E8|DIN-Ton, hohe Lautstärke
+Esser|CWSO-WW-S1|dc24|9|29|0|33.4|||||||E8|DIN-Ton, hohe Lautstärke
+Esser|CWST-RR-S5|dc24|12|29|0|37|||||||E8|
+Esser|CWST-WW-S5|dc24|12|29|0|37|||||||E8|
+Esser|CWST-WA-S7|dc24|12|29|0|3|||||||E8|
+Esser|CWSS-RR-S5|dc24|12|29|0|69.9|||||||E8|DIN-Ton, hohe Lautstärke
+Esser|CWSS-WW-S5|dc24|12|29|0|69.9|||||||E8|DIN-Ton, hohe Lautstärke
+Esser|CWSS-RW-S5|dc24|12|29|0|69.9|||||||E8|DIN-Ton, hohe Lautstärke
+Esser|CWSS-RR-S3|dc24|12|29|0|35.4|||||||E8|
 Esser|IQ8Alarm Plus/So rot|esserbus|?|?|0.055|?|3||||||E3|Lastfaktor 1,5 in Werkseinstellung, höchstens 3
 Esser|IQ8Alarm Plus/So weiß|esserbus|?|?|0.055|?|3||||||E3|Lastfaktor 1,5 in Werkseinstellung, höchstens 3
 Esser|IQ8Alarm Plus/Sp rot|esserbus|?|?|0.055|?|4||||||E3|
@@ -123,12 +133,12 @@ Esser|IQ8Alarm Plus/F weiß|esserbus|?|?|0.055|?|7.9||||||E3|Lastfaktor je nach 
 Esser|IQ8Alarm Plus Signalgeber mit Blitz EN 54-23 W (Ringbus), roter Blitz|esserbus|?|?|0.055|?|10.9||||||E3|Lastfaktor je nach Einstellung 4,5 bis 10,9
 Esser|IQ8Alarm Plus Signalgeber mit Blitz EN 54-23 W (Ringbus), weißer Blitz|esserbus|?|?|0.055|?|10.9||||||E3|Lastfaktor je nach Einstellung 4,5 bis 10,9
 Esser|IQ8Alarm Plus Sprachsignalgeber mit Blitz (Ringbus), roter Blitz|esserbus|?|?|0.055|?|11.9||||||E3|Lastfaktor je nach Einstellung 7 bis 11,9
-Hekatron|B3-MMI-FAT|mmi|?|?|49|49|||||||H2|Wert des baugleich eingeordneten MMI-Felds im SecuriFire-Katalog
-Hekatron|B5-EPI-FAT|epi|?|?|11|11|||||||H2|Wert des EPI-Felds im SecuriFire-Katalog
+Hekatron|B3-MMI-FAT|mmi|10|30|14|14|||||||H9|
+Hekatron|B5-EPI-FAT|epi|?|?|12|12|||||||H9|3,3 V aus der Zentrale
 Hekatron|FAT4000|fw|10|30|16|23|||||||F1|
-Hekatron|FBF 2001 PAR|fw|?|?|?|?||||||||
-Hekatron|B5-MMI-FPD|mmi|?|?|49|49|||||||H2|Wert des baugleich eingeordneten MMI-Felds im SecuriFire-Katalog
-Hekatron|B5-EPI-FPD|epi|?|?|11|11|||||||H2|Wert des EPI-Felds im SecuriFire-Katalog
+Hekatron|FBF 2001 PAR|fw|10|30|10|10|||||||H9|
+Hekatron|B5-MMI-FPD|mmi|10|30|58|58|||||||H9|
+Hekatron|B5-EPI-FPD|epi|?|?|6|6|||||||H9|3,3 V aus der Zentrale
 Hekatron|FBF-INT-X|fw|?|?|?|?||||||||
 Hekatron|FIBS-A4-S2-MMI|mmi|?|?|?|?||||||||
 Hekatron|FIBS-A3-S2-MMI|mmi|?|?|?|?||||||||
@@ -139,114 +149,114 @@ Hekatron|FIZ-A3-IP54/MMI/RE|mmi|?|?|?|?||||||||
 Hekatron|FIBS4000-K2-S1|fw|?|?|?|?||||||||
 Hekatron|FIBS4000-A4-S2|fw|?|?|?|?||||||||
 Hekatron|FIBS4000-A3-S2|fw|?|?|?|?||||||||
-Hekatron|FSD basic PZ|fw|?|?|?|?||||||||Schlüsseldepot mit Heizung, Strombedarf nicht gefunden
-Hekatron|FSD basic US|fw|?|?|?|?||||||||Schlüsseldepot mit Heizung, Strombedarf nicht gefunden
-Hekatron|FSD basic RS PZ|fw|?|?|?|?||||||||Schlüsseldepot mit Heizung, Strombedarf nicht gefunden
-Hekatron|FSD basic RS US|fw|?|?|?|?||||||||Schlüsseldepot mit Heizung, Strombedarf nicht gefunden
-Hekatron|AD 900-1|fw|?|?|?|?||||||||Schlüsseldepot mit Heizung, Strombedarf nicht gefunden
+Hekatron|FSD basic PZ|fw|12|30|150|300|||||||H9|Heizung 150 mA zusätzlich, im Alarm mitgerechnet
+Hekatron|FSD basic US|fw|12|30|150|300|||||||H9|Heizung 150 mA zusätzlich, im Alarm mitgerechnet
+Hekatron|FSD basic RS PZ|fw|12|30|150|300|||||||H9|Heizung 150 mA zusätzlich, im Alarm mitgerechnet
+Hekatron|FSD basic RS US|fw|12|30|150|300|||||||H9|Heizung 150 mA zusätzlich, im Alarm mitgerechnet
+Hekatron|AD 900-1|fw|10|30|20|20|||||||H9|
 Hekatron|FSE PZ-AIM|xline|12|30|0.46|1.8|||||||H2|Wert des eingebauten BX-AIM
 Hekatron|FSE PZ|fw|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
 Hekatron|FSE SZ-AIM|xline|12|30|0.46|1.8|||||||H2|Wert des eingebauten BX-AIM
 Hekatron|FSE SZ|fw|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
-Hekatron|comXline 2516/S8|fw|10.2|30|80|80|||||||T6|
-Hekatron|comXline 2516 GSM/S8|fw|10.2|30|100|100|||||||T6|
-Hekatron|comXline 3516-2/S8|fw|10.2|30|110|110|||||||T6|
-Hekatron|comXline 3516-2 GSM/S8|fw|10.2|30|130|130|||||||T6|
+Hekatron|comXline 2516/S8|fw|10.2|15|47|47|||||||H9|Nur 10,2 bis 15 V, an 24 V Spannungswandler nötig
+Hekatron|comXline 2516 GSM/S8|fw|10.2|15|55|55|||||||H9|Nur 10,2 bis 15 V, an 24 V Spannungswandler nötig
+Hekatron|comXline 3516-2/S8|fw|10.2|15|47|47|||||||H9|Nur 10,2 bis 15 V, an 24 V Spannungswandler nötig
+Hekatron|comXline 3516-2 GSM/S8|fw|10.2|15|55|55|||||||H9|Nur 10,2 bis 15 V, an 24 V Spannungswandler nötig
 Hekatron|FIBS-LKG-A4|ohne|0|99|0|0||||||||
 Hekatron|FIBS-LKG-A3|ohne|0|99|0|0||||||||
 Hekatron|BX-OI3|xline|12|30|0.55|0.55||||||gruppe,dc24|H2|
 Hekatron|BX-O2I4|xline|12|30|0.7|0.7||||||gruppe,dc24|H2|
 Hekatron|BX-IM4|xline|12|30|0.45|0.45||||||gruppe,dc24|H2|
-Hekatron|BX-IOM|xline|10|30|0.46|0.46||||||gruppe,dc24|H2|
-Hekatron|BX-AIM|xline|12|30|0.46|1.8||||||gruppe,fw|H2|
+Hekatron|BX-IOM|xline|12|30|0.43|0.43||||||gruppe,dc24|H9|
+Hekatron|BX-AIM|xline|12|30|0.46|1.8||||||gruppe,fw|H9|
 Hekatron|BX-REL4|xline|12|30|0.51|0.51||||||gruppe,dc24|H2|
-Hekatron|BX-SCU|xline|13|30|0.47|0.47||||||xline|H2|
+Hekatron|BX-SCU|xline|12|30|0.45|0.45||||||xline|H9|
 Hekatron|BX-MDI8|xline|12|30|0.45|0.45||||||gruppe|H2|
-Hekatron|B3-MMI-UIO|mmi|10|30|14|14||||||gruppe,dc24|H2|
-Hekatron|FDF 241-9|dc24|?|?|?|?||||||||
-Hekatron|DF 1101-EX|dc24|?|?|?|?||||||||
-Hekatron|ASD 531|dc24|14|30|75|75|||||||H5|
-Hekatron|ASD 532|dc24|14|30|115|115|||||||H5|
-Hekatron|ASD 535-1|dc24|10.5|30|290|290|||||||H5|Höchster Wert der Reihe, je nach Ausführung ab 260 mA
-Hekatron|ASD 535-2|dc24|10.5|30|290|290|||||||H5|Höchster Wert der Reihe, je nach Ausführung ab 260 mA
-Hekatron|ASD 535-3|dc24|10.5|30|290|290|||||||H5|Höchster Wert der Reihe, je nach Ausführung ab 260 mA
-Hekatron|ASD 535-4|dc24|10.5|30|290|290|||||||H5|Höchster Wert der Reihe, je nach Ausführung ab 260 mA
+Hekatron|B3-MMI-UIO|mmi|10|30|30|30||||||gruppe,dc24|H9|
+Hekatron|FDF 241-9|dc24|14|28|0.5|?|||||||H9|
+Hekatron|DF 1101-EX|dc24|16|28|0.5|?|||||||H9|
+Hekatron|ASD 531|dc24|14|30|77|77|||||||H9|
+Hekatron|ASD 532|dc24|14|30|115|115|||||||H5|Hekatron-Katalog 2024 nennt 100 mA, gerechnet wird mit dem höheren Wert
+Hekatron|ASD 535-1|dc24|10.5|30|260|260|||||||H9|
+Hekatron|ASD 535-2|dc24|10.5|30|290|290|||||||H9|
+Hekatron|ASD 535-3|dc24|10.5|30|260|260|||||||H9|
+Hekatron|ASD 535-4|dc24|10.5|30|290|290|||||||H9|
 Hekatron|ADW 535-1|dc24|9|30|35|42|||||||H6|Ausführung HDx: Wert des Grundgeräts
 Hekatron|ADW 535-2|dc24|9|30|43|57|||||||H6|Ausführung HDx: Wert des Grundgeräts
 Hekatron|ADW 535-1HDx|dc24|9|30|35|42|||||||H6|Ausführung HDx: Wert des Grundgeräts
 Hekatron|ADW 535-2HDx|dc24|9|30|43|57|||||||H6|Ausführung HDx: Wert des Grundgeräts
-Hekatron|ILIA OZ|dc24|?|?|?|?||||||||
-Hekatron|ILIA S/E|dc24|?|?|?|?||||||||
+Hekatron|ILIA OZ|dc24|9.6|32|45|45|||||||H9|
+Hekatron|ILIA S/E|dc24|9.6|32|177|177|||||||H9|31 mA, mit Heizung oder mehreren Sendern 177 mA. Gerechnet wird mit dem höheren Wert
 Hekatron|ILIA S/R|dc24|?|?|?|?||||||||
-Hekatron|BX-SBL 502-W|xline|15|30|?|4|||||||H2|Höchster genannter Strom
-Hekatron|BX-SOL-CT-W|xline|12|30|?|5.3|||||||H2|Alarmstrom bei hoher Lautstärke, niedrig 2,9 mA
-Hekatron|BX-SOL-CT-R|xline|12|30|?|5.3|||||||H2|Alarmstrom bei hoher Lautstärke, niedrig 2,9 mA
-Hekatron|Squashni G3/SO/WS|dc24|18|28|0|5|||||||H4|
-Hekatron|Askari Compact-W|dc24|18|28|0|18|||||||H4|
-Hekatron|Askari Compact-R|dc24|18|28|0|18|||||||H4|
+Hekatron|BX-SBL 502-W|xline|12|30|?|4|||||||H9|Alarmstrom bei hoher Lautstärke, niedrig 1,5 mA
+Hekatron|BX-SOL-CT-W|xline|12|30|?|5.3|||||||H9|Alarmstrom bei hoher Lautstärke, niedrig 2,9 mA
+Hekatron|BX-SOL-CT-R|xline|12|30|?|5.3|||||||H9|Alarmstrom bei hoher Lautstärke, niedrig 2,9 mA
+Hekatron|Squashni G3/SO/WS|dc24|18|28|0|5.41|||||||H9|Hohe Lautstärke, niedrig 2,84 mA
+Hekatron|Askari Compact-W|dc24|18|28|0|20|||||||H9|
+Hekatron|Askari Compact-R|dc24|18|28|0|20|||||||H9|
 Hekatron|Sonos-S PSS-0089 WS|dc24|9|60|0|13|||||||H3|DIN-Ton
 Hekatron|Sonos-S PSS-0084 RS|dc24|9|60|0|13|||||||H3|DIN-Ton
-Hekatron|PA-1-R|dc24|18|30|0|150|||||||P2|Höchstwert, je nach Ton weniger
-Hekatron|PA 1-W|dc24|18|30|0|150|||||||P2|Höchstwert, je nach Ton weniger
-Hekatron|Symphoni HO W|dc24|18|28|0|240|||||||H4|
-Hekatron|Symphoni HO R|dc24|18|28|0|240|||||||H4|
-Hekatron|BX-FLES-WRR|xline|?|?|?|?||||||||
-Hekatron|BX-FLES-WWW|xline|?|?|?|?||||||||
-Hekatron|BX-FLES-CRR|xline|?|?|?|?||||||||
-Hekatron|BX-FLES-CWW|xline|?|?|?|?||||||||
-Hekatron|Sonos-BW ESDA1000RRS|dc24|17|60|0|20|||||||H4|
-Hekatron|Sonos-BW ESBA4000WWS|dc24|17|60|0|20|||||||H4|
-Hekatron|Sonos-BC ESDA2000RRS|dc24|17|60|0|20|||||||H4|
-Hekatron|Sonos-BC ESBA3000WWS|dc24|17|60|0|20|||||||H4|
-Hekatron|Pyra X-S-05-WW|dc24|18|30|0|360|||||||P1|
-Hekatron|Pyra X-S-05-RR|dc24|18|30|0|360|||||||P1|
+Hekatron|PA-1-R|dc24|10|57|0|38|||||||H9|DIN-Ton, je nach Ton bis 150 mA
+Hekatron|PA 1-W|dc24|10|57|0|38|||||||H9|DIN-Ton, je nach Ton bis 150 mA
+Hekatron|Symphoni HO W|dc24|9|28|0|240|||||||H4|Hekatron-Katalog 2024 nennt 210 mA, gerechnet wird mit dem höheren Wert
+Hekatron|Symphoni HO R|dc24|9|28|0|240|||||||H4|Hekatron-Katalog 2024 nennt 210 mA, gerechnet wird mit dem höheren Wert
+Hekatron|BX-FLES-WRR|xline|12|31|?|?||||0|56||H9|Blitz aus Hilfsspannung 12,5 bis 28 V: 32 mA normal, 56 mA hell bei 1 Hz. Höchstens 15 je Ring
+Hekatron|BX-FLES-WWW|xline|12|31|?|?||||0|56||H9|Blitz aus Hilfsspannung 12,5 bis 28 V: 32 mA normal, 56 mA hell bei 1 Hz. Höchstens 15 je Ring
+Hekatron|BX-FLES-CRR|xline|12|31|?|?||||0|56||H9|Blitz aus Hilfsspannung 12,5 bis 28 V: 32 mA normal, 56 mA hell bei 1 Hz. Höchstens 15 je Ring
+Hekatron|BX-FLES-CWW|xline|12|31|?|?||||0|56||H9|Blitz aus Hilfsspannung 12,5 bis 28 V: 32 mA normal, 56 mA hell bei 1 Hz. Höchstens 15 je Ring
+Hekatron|Sonos-BW ESDA1000RRS|dc24|17|60|0|40|||||||H9|1 Hz, bei 0,5 Hz 20 mA
+Hekatron|Sonos-BW ESBA4000WWS|dc24|17|60|0|40|||||||H9|1 Hz, bei 0,5 Hz 20 mA
+Hekatron|Sonos-BC ESDA2000RRS|dc24|17|60|0|40|||||||H9|1 Hz, bei 0,5 Hz 20 mA
+Hekatron|Sonos-BC ESBA3000WWS|dc24|17|60|0|40|||||||H9|1 Hz, bei 0,5 Hz 20 mA
+Hekatron|Pyra X-S-05-WW|dc24|18|30|0|360|||||||P1|Höchstwert von Pfannenberg, Hekatron-Katalog 2024 nennt 275 mA
+Hekatron|Pyra X-S-05-RR|dc24|18|30|0|360|||||||P1|Höchstwert von Pfannenberg, Hekatron-Katalog 2024 nennt 275 mA
 Hekatron|Pyra X-M-05-SSM-WW|dc24|18|30|0|280|||||||P1|
 Hekatron|Pyra X-M-05-SSM-RR|dc24|18|30|0|280|||||||P1|
 Hekatron|Pyra X-M-10-SSM-WW|dc24|18|30|0|540|||||||P1|
 Hekatron|Pyra X-M-10-SSM-RR|dc24|18|30|0|540|||||||P1|
-Hekatron|Pyra X-L-15-CPR-WW|dc24|?|?|0|?||||||||
-Hekatron|Pyra X-L-15-CPR-RR|dc24|?|?|0|?||||||||
+Hekatron|Pyra X-L-15-CPR-WW|dc24|19.2|28.8|0|700|||||||H9|
+Hekatron|Pyra X-L-15-CPR-RR|dc24|19.2|28.8|0|700|||||||H9|
 Hekatron|BX-FOL-RR|xline|12|30|0.5|3.7|||||||H8|
 Hekatron|Solex R/SR/10C|dc24|9|60|0|93|||||||H2|Katalog 93 mA, Gerätefamilie laut Fulleon 3 bis 15 mA. Gerechnet wird mit 93 mA
 Hekatron|Solex A/SW/10C|dc24|9|60|0|93|||||||H2|Katalog 93 mA, Gerätefamilie laut Fulleon 3 bis 15 mA. Gerechnet wird mit 93 mA
-Hekatron|Sonos-SBW ESFA1000RRS|dc24|17|60|0|25|||||||H4|
-Hekatron|Sonos-SBC ESFA2000RRS|dc24|17|60|0|25|||||||H4|
-Hekatron|Patrol X 1-05-WW|dc24|?|?|0|?||||||||
-Hekatron|Symphoni Voice+ W|dc24|9|60|0|8|||||||H4|
-Hekatron|LWA-90 ST|dc24|?|?|0|?||||||||
-Hekatron|MTD 533X|xline|7|31|0.15|2.65|||||||H1|
-Hekatron|MTD 533X-SCT|xline|7|31|0.15|?|||||||H1|Strom des Signalgebers nicht gefunden
-Hekatron|MTD 533X-SPCT|xline|7|31|0.15|?|||||||H1|Strom des Signalgebers nicht gefunden
+Hekatron|Sonos-SBW ESFA1000RRS|dc24|17|60|0|45|||||||H9|1 Hz, bei 0,5 Hz 25 mA
+Hekatron|Sonos-SBC ESFA2000RRS|dc24|17|60|0|45|||||||H9|1 Hz, bei 0,5 Hz 25 mA
+Hekatron|Patrol X 1-05-WW|dc24|18|30|0|320|||||||H9|
+Hekatron|Symphoni Voice+ W|dc24|9|60|0|8|||||||H4|Hekatron-Katalog 2024 nennt 6,2 mA, gerechnet wird mit dem höheren Wert
+Hekatron|LWA-90 ST|dc24|22|27|0|96|||||||H9|
+Hekatron|MTD 533X|xline|7|31|0.12|2.62|||||||H9|Alarmstrom mit Alarmanzeige
+Hekatron|MTD 533X-SCT|xline|12|31|0.29|?|||||||H9|Strom des Signalgebers nicht im Katalog
+Hekatron|MTD 533X-SPCT|xline|12|31|0.29|?|||||||H9|Strom des Signalgebers nicht im Katalog
 Hekatron|FDOOT271|funk|?|?|?|?||||||||
-Hekatron|CMD 533X|xline|?|?|?|?||||||||
+Hekatron|CMD 533X|xline|7|31|0.15|2.65|||||||H9|Alarmanzeige wie MTD 533X gerechnet
 Hekatron|MSD 523|stich|?|?|?|?||||||||
 Hekatron|ORS 533X|xline|?|?|?|?||||||||
 Hekatron|UTD 523|stich|?|?|?|?||||||||
 Hekatron|TDX 533X|xline|?|?|?|?||||||||
 Hekatron|MMD 130 Ex-i|stich|?|?|?|?||||||||Nur über Sicherheitsbarriere, Herstellerangaben zur Barriere beachten
-Hekatron|LKM 593X|xline|?|?|?|?||||||||
+Hekatron|LKM 593X|xline|7|31|0.15|2.65|||||||H9|Alarmanzeige wie MTD 533X gerechnet
 Hekatron|LKM 583|stich|?|?|?|?||||||||
-Hekatron|MCP 535X-1|xline|7|31|0.09|?|||||||H2|
-Hekatron|MCP 535X-5|xline|7|31|0.09|?|||||||H2|
-Hekatron|MCP 535X-7|xline|7|31|0.09|?|||||||H2|
+Hekatron|MCP 535X-1|xline|7|31|0.09|?|||||||H9|Alarmstrom nicht im Katalog
+Hekatron|MCP 535X-5|xline|7|31|0.09|?|||||||H9|Alarmstrom nicht im Katalog
+Hekatron|MCP 535X-7|xline|7|31|0.09|?|||||||H9|Alarmstrom nicht im Katalog
 Esser|IQ8Quad-ST TD|esserbus|9.2|42.4|0.05|18||0.09|?||||E1|Alarmstrom der Reihe IQ8Quad
 Esser|IQ8Quad-ST O|esserbus|9.2|42.4|0.07|18||0.11|?||||E1|Alarmstrom der Reihe IQ8Quad
 Esser|IQ8Quad-ST OT|esserbus|9.2|42.4|0.075|18||0.11|?||||E1|Alarmstrom der Reihe IQ8Quad
 Esser|IQ8Quad-ST O²T|esserbus|9.2|42.4|0.08|18||0.23|?||||E1|Alarmstrom der Reihe IQ8Quad
 Esser|IQ8Quad-ST OTblue|esserbus|9.2|42.4|0.075|18||0.11|?||||E1|Alarmstrom der Reihe IQ8Quad
-Esser|IQ8Quad TM|esserbus|8|42|0.04|18||0.16|?||||E2|
-Esser|IQ8Quad TM hohe Temperatur|esserbus|8|42|0.04|18||0.16|?||||E2|
-Esser|IQ8Quad TD|esserbus|8|42|0.04|18||0.16|?||||E2|
-Esser|IQ8Quad O|esserbus|8|42|0.05|18||0.2|?||||E2|
-Esser|IQ8Quad OT|esserbus|9|42|0.05|18||0.2|?||||E2|
-Esser|IQ8Quad O²T|esserbus|8|42|0.06|18||0.23|?||||E2|
-Esser|IQ8Quad OTblue|esserbus|9|42|0.05|18||0.2|?||||E2|
-Esser|IQ8Quad OTblue Lüftungskanal|esserbus|9|42|0.05|18||0.2|?||||E2|
-Esser|IQ8MCP Elektronikmodul|esserbus|8|42|0.045|9|||||||E9|
-Esser|IQ8MCP kompakt, Glasscheibe|esserbus|8|42|0.045|9|||||||E9|
-Esser|IQ8MCP kompakt, rückstellbar|esserbus|8|42|0.045|9|||||||E9|
-Esser|IQ8MCP kompakt IP66/67|esserbus|8|42|0.045|9|||||||E9|
-Esser|IQ8MCP Elektronikmodul mit Relais|esserbus|8|42|0.045|9|||||||E9|
+Esser|IQ8Quad TM|esserbus|8|42|0.04|18||0.22|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8Quad TM hohe Temperatur|esserbus|8|42|0.04|18||0.22|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8Quad TD|esserbus|8|42|0.04|18||0.22|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8Quad O|esserbus|8|42|0.05|18||0.28|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8Quad OT|esserbus|9|42|0.05|18||0.28|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8Quad O²T|esserbus|8|42|0.06|18||0.33|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8Quad OTblue|esserbus|9|42|0.05|18||0.28|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8Quad OTblue Lüftungskanal|esserbus|9|42|0.05|18||0.28|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8MCP Elektronikmodul|esserbus|8|42|0.045|18|||||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8MCP kompakt, Glasscheibe|esserbus|8|42|0.045|18|||||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8MCP kompakt, rückstellbar|esserbus|8|42|0.045|18|||||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8MCP kompakt IP66/67|esserbus|8|42|0.045|18|||||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8MCP Elektronikmodul mit Relais|esserbus|8|42|0.045|18|||||||E8|Alarmstrom ohne Kommunikation
 Telenot|comstar pro B15|dc12|9|15|1|4|||||||T1|
 Telenot|comstar pro B15 BUS|bus1|9|15|0.41|3.41|||||||T1|
 Telenot|comstar pro B25|dc12|9|15|1|4|||||||T1|
@@ -257,19 +267,19 @@ Telenot|comstar pro C25|dc12|9|15|1|4|||||||T1|
 Telenot|comstar pro C25 BUS|bus1|9|15|0.41|3.41|||||||T1|
 Telenot|comstar pro DUAL B10|dc12|?|?|?|?||||||||Wert der konventionellen DUAL-Ausführung nicht gefunden
 Telenot|comstar pro DUAL B10 BUS|bus1|9|15|0.6|3.6|||||||T1|
-Telenot|comstar pro DUAL C10|dc12|?|?|?|?||||||||Wert der konventionellen DUAL-Ausführung nicht gefunden
+Telenot|comstar pro DUAL C10|dc12|9|15|1.2|4.2|||||||T20|Alarm = LED leuchtet
 Telenot|comstar pro DUAL C10 BUS|bus1|9|15|0.6|3.6|||||||T1|
 Telenot|comstar VAYO pro B15|dc12|?|?|?|?||||||||Wert der konventionellen VAYO-Ausführung nicht gefunden
 Telenot|comstar VAYO pro B15 BUS|bus1|9|15|0.41|3.41|||||||T1|
 Telenot|comstar VAYO pro B25|dc12|?|?|?|?||||||||Wert der konventionellen VAYO-Ausführung nicht gefunden
 Telenot|comstar VAYO pro B25 BUS|bus1|9|15|0.41|3.41|||||||T1|
-Telenot|comstar VAYO pro C15|dc12|?|?|?|?||||||||Wert der konventionellen VAYO-Ausführung nicht gefunden
+Telenot|comstar VAYO pro C15|dc12|9|15|1|4|||||||T20|Alarm = LED leuchtet
 Telenot|comstar VAYO pro C15 BUS|bus1|9|15|0.41|3.41|||||||T1|
-Telenot|comstar VAYO pro C25|dc12|?|?|?|?||||||||Wert der konventionellen VAYO-Ausführung nicht gefunden
+Telenot|comstar VAYO pro C25|dc12|9|15|1|4|||||||T20|Alarm = LED leuchtet
 Telenot|comstar VAYO pro C25 BUS|bus1|9|15|0.41|3.41|||||||T1|
 Telenot|comstar VAYO pro DUAL B10|dc12|?|?|?|?||||||||Wert der konventionellen DUAL-Ausführung nicht gefunden
 Telenot|comstar VAYO pro DUAL B10 BUS|bus1|9|15|0.6|3.6|||||||T1|
-Telenot|comstar VAYO pro DUAL C10|dc12|?|?|?|?||||||||Wert der konventionellen DUAL-Ausführung nicht gefunden
+Telenot|comstar VAYO pro DUAL C10|dc12|9|15|1.2|4.2|||||||T20|Alarm = LED leuchtet
 Telenot|comstar VAYO pro DUAL C10 BUS|bus1|9|15|0.6|3.6|||||||T1|
 Telenot|histar DUAL B360|dc12|9|15|1.2|4.2|||||||T1|
 Telenot|histar DUAL B360 BUS|bus1|9|15|0.75|3.75|||||||T1|
@@ -303,7 +313,7 @@ Telenot|Smart|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
 Telenot|RTK 4|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
 Telenot|RTK 5|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
 Telenot|GBS 1|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
-Telenot|MAGS-S|dc12|?|?|22|22|||||||W4|Wert des MAGS-E, Einschaltstrom 28 mA
+Telenot|MAGS-S|dc12|10.4|15|22|22|||||||T20|Datenblatt nennt 18 mA, der Katalog 22 mA. Gerechnet wird mit dem höheren Wert
 Telenot|GS930|dc12|9|15|12|15|||||||T2|
 Telenot|Aufbau-EM|dc12|?|?|?|?||||||||
 Telenot|Einbau-EM|dc12|?|?|?|?||||||||
@@ -311,7 +321,7 @@ Telenot|GM730|dc12|8|16|3|5|||||||T2|
 Telenot|GM775|dc12|8|16|4|5|||||||T2|
 Telenot|HMK 1|dc12|?|?|?|?||||||||
 Telenot|WM5|dc12|?|?|?|?||||||||
-Telenot|GM2|dc12|?|?|?|?||||||||
+Telenot|GM2|dc12|9|27|36|50|||||||T20|
 Telenot|CO-ALARM|dc12|?|?|17|100|||||||T2|
 Telenot|hiflac|dc12|9|14|0|640|||||||T3|Sirene 420 mA und Blitz 220 mA
 Telenot|hiflac F|funk|?|?|?|?||||||||Batteriebetrieb
@@ -357,14 +367,14 @@ Honeywell|Viewguard PIR AM BUS-2/BUS-1|bus2|8|15|0.6|4.6|||||||W1|
 Honeywell|Viewguard PIR AM BUS-2/BUS-1|hbus1|8|15|3|7|||||||W1|
 Honeywell|Viewguard PIR BUS-2/BUS-1|bus2|8|15|0.6|4.6|||||||W1|
 Honeywell|Viewguard PIR BUS-2/BUS-1|hbus1|8|15|3|7|||||||W1|
-Honeywell|Viewguard PIR AM EMK|dc12|?|?|?|?||||||||Wert der konventionellen Ausführung nicht gefunden
-Honeywell|Viewguard PIR EMK|dc12|?|?|?|?||||||||Wert der konventionellen Ausführung nicht gefunden
+Honeywell|Viewguard PIR AM EMK|dc12|8|15|1.6|5.6|||||||W5|4 mA LED im Alarm
+Honeywell|Viewguard PIR EMK|dc12|8|15|1.6|5.6|||||||W5|4 mA LED im Alarm
 Honeywell|Viewguard DUAL AM BUS-2/BUS-1|bus2|8|15|6.6|10.6|||||||W1|
 Honeywell|Viewguard DUAL AM BUS-2/BUS-1|hbus1|8|15|9|13|||||||W1|
 Honeywell|Viewguard DUAL BUS-2/BUS-1|bus2|8|15|6.6|10.6|||||||W1|
 Honeywell|Viewguard DUAL BUS-2/BUS-1|hbus1|8|15|9|13|||||||W1|
-Honeywell|Viewguard DUAL AM EMK|dc12|?|?|?|?||||||||Wert der konventionellen Ausführung nicht gefunden
-Honeywell|Viewguard DUAL EMK|dc12|?|?|?|?||||||||Wert der konventionellen Ausführung nicht gefunden
+Honeywell|Viewguard DUAL AM EMK|dc12|8|15|7.6|11.6|||||||W5|4 mA LED im Alarm
+Honeywell|Viewguard DUAL EMK|dc12|8|15|7.6|11.6|||||||W5|4 mA LED im Alarm
 Honeywell|Viewguard PIR AM BUS-2/BUS-1 mit Vorhangoptik|bus2|8|15|0.6|4.6|||||||W1|
 Honeywell|Viewguard PIR AM BUS-2/BUS-1 mit Vorhangoptik|hbus1|8|15|3|7|||||||W1|
 Honeywell|Viewguard PIR BUS-2/BUS-1 mit Vorhangoptik|bus2|8|15|0.6|4.6|||||||W1|
@@ -405,7 +415,7 @@ Honeywell|Rolltorkontakt 031066|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, ke
 Honeywell|Rolltorkontakt 031067|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
 Honeywell|AGB 600|dc12|8|16|3.2|8|||||||W2|
 Honeywell|Mini-Glasbruchsensor Z|dc12|0|99|0.001|0.001|||||||W2|
-Honeywell|MAGS-E|dc12|?|?|22|22|||||||W4|Einschaltstrom 28 mA
+Honeywell|MAGS-E|dc12|10.4|15|22|22|||||||W5|Einschaltstrom 28 mA
 Honeywell|GM775|dc12|8|16|4|5|||||||T2|
 Honeywell|SC100|dc12|8|16|3|3|||||||W2|
 Honeywell|SC105|dc12|8|16|3|3|||||||W2|
@@ -415,26 +425,352 @@ Honeywell|Überfallmelder 031592|dc12|6|18|0.001|5|||||||W2|
 Honeywell|Überfallmelder 031593|dc12|6|18|0.001|5|||||||W2|
 Honeywell|Überfalltretleiste 30 cm|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
 Honeywell|Tretmatte 720 × 390 mm|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
-Honeywell|Außen-Signalgeber 048700.17|dc12|10|15|0|250|||||||W3|
-Honeywell|Kompaktalarmierung 048720.17|dc12|10|15|0|650|||||||W3|Sirene 250 mA und Blitz 400 mA
-Honeywell|Kompaktsignalgeber P2500 opt./akust.|dc12|?|?|0|530|||||||W3|Sirene 330 mA und Blitz 200 mA bei 12 V
-Honeywell|Kompaktsignalgeber P2500 akust.|dc12|?|?|0|330|||||||W3|
+Honeywell|Außen-Signalgeber 048700.17|dc12|10|15|0|250|||||||W5|
+Honeywell|Kompaktalarmierung 048720.17|dc12|10|15|0|650|||||||W5|Sirene 250 mA und Blitz 400 mA
+Honeywell|Kompaktsignalgeber P2500 opt./akust.|dc12|12|24|0|570|||||||W5|Alarmton Brand 370 mA und Blitz 200 mA bei 12 V
+Honeywell|Kompaktsignalgeber P2500 akust.|dc12|12|24|0|370|||||||W5|Alarmton Brand bei 12 V
 Honeywell|Innensirene 120015|dc12|9|14.2|0|130|||||||W3|
 Honeywell|Innensirene mit Blitzleuchte 120016|dc12|9|14.2|0|240|||||||W3|Sirene 130 mA und Blitz 110 mA
-Honeywell|Signalgeber BUS-2 044500|bus2|?|?|?|?||||||||
-Honeywell|LED-Bedienteil 013000|bus2|?|?|?|?||||||||
-Honeywell|LED/LCD-Bedienteil 013001|bus2|?|?|?|?||||||||
+Honeywell|Signalgeber BUS-2 044500|bus2|9|15|4|79.8|||||||W5|Sirene 50 mA, Blitz 25 mA, zwei Gruppen 0,8 mA
+Honeywell|LED-Bedienteil 013000|bus2|9|15|20|88|||||||W5|
+Honeywell|LED/LCD-Bedienteil 013001|bus2|9|15|20|98|||||||W5|
 Honeywell|TouchCenter plus|bus2|10|15|140|260|||||||W3|Höchstens 16 je Zentrale
-Honeywell|MB-TouchScreen MB-TS001|bus2|?|?|?|?||||||||
-Honeywell|MB-TouchScreen MB-TS002|bus2|?|?|?|?||||||||
-Honeywell|Sperrelement 1 plus|dc12|9|15|4|130|||||||W3|
-Honeywell|Sperrelement SE 1 plus/MK|dc12|?|?|?|?||||||||
-Honeywell|Blockschloss-Modul BUS-2/BUS-1|bus2|?|?|?|?||||||dc12||
-Honeywell|Blockschloss-Modul BUS-2/BUS-1|hbus1|?|?|?|?||||||dc12||
-Honeywell|IB2 BUS-Erweiterung|ib2|?|?|?|?||||||bus2|W1|4 BUS-2-Ausgänge, je mit 1 A abgesichert
+Honeywell|MB-TouchScreen MB-TS001|bus2|?|?|210|270|||||||W5|270 mA bei größter Helligkeit
+Honeywell|MB-TouchScreen MB-TS002|bus2|?|?|210|270|||||||W5|270 mA bei größter Helligkeit
+Honeywell|Sperrelement 1 plus|dc12|9|15|4|130|||||||W5|130 mA für höchstens 0,6 s
+Honeywell|Sperrelement SE 1 plus/MK|dc12|9|15|4|130|||||||W5|130 mA für höchstens 0,6 s
+Honeywell|Blockschloss-Modul BUS-2/BUS-1|bus2|9|15|7.4|10||||||dc12|W5|5 mA, je Gruppe 0,6 mA und je LED 1,3 mA, hier für 4 Gruppen und 2 LED
+Honeywell|Blockschloss-Modul BUS-2/BUS-1|hbus1|9|15|7.4|10||||||dc12|W5|5 mA, je Gruppe 0,6 mA und je LED 1,3 mA, hier für 4 Gruppen und 2 LED
+Honeywell|IB2 BUS-Erweiterung|ib2|10|15|90|90||||||bus2|W5|4 BUS-2-Ausgänge, je mit 1 A abgesichert
 Honeywell|IB2 16 I/O Erweiterung|ib2|9.5|15|55|55||||||dc12|W1|
 Honeywell|IB2 16 I/O Erweiterung|bus2|9.5|15|20|20||||||dc12|W1|
-Honeywell|Relaismodul 013941|ib2|?|?|?|?||||||dc12||
-Honeywell|Relaismodul 013941|bus2|?|?|?|?||||||dc12||
+Honeywell|Relaismodul 013941|dc12|10|15|0|?||||||dc12|W5|Ansteuerung über 12 V, mindestens 19 mA je Relais
 Honeywell|DS 7700|dc12|?|?|?|?||||||||
 Honeywell|MB-Secure 4G IP USB Modul|ohne|?|?|?|?||||||||Steckt in der Zentrale, Stromaufnahme nicht gefunden
+Hekatron|MTD 533X-SES|xline|7|31|0.15|?||||?|?||H9|Signalgeber aus Hilfsspannung 12,5 bis 28 V, Strom nicht im Katalog
+Hekatron|MTD 533X-SPES|xline|12|31|0.29|?|||||||H9|Strom des Signalgebers nicht im Katalog
+Esser|IQ8Quad OTG|esserbus|8|42|0.065|18||0.36|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8Quad O/So|esserbus|8|42|0.05|18|2|0.32|?||||E8|Alarmstrom ohne Kommunikation
+Esser|IQ8Quad O²T/F|esserbus|8|42|0.075|20|2|0.4|?||||E8|Höchster genannter Alarmstrom
+Esser|IQ8Quad O²T/So|esserbus|8|42|0.08|18|2|0.45|?||||E8|Alarmstrom der Reihe IQ8Quad
+Esser|IQ8Quad O²T/Sp|esserbus|8|42|0.09|18|3|0.5|?||||E8|Alarmstrom der Reihe IQ8Quad
+Esser|IQ8Quad O²T/FSp|esserbus|8|42|0.09|18|3|0.5|?||||E8|Alarmstrom der Reihe IQ8Quad
+Esser|ES Detect TM|gruppe|8|42|0.025|9|||||||E8|Ströme bei 9 V
+Esser|ES Detect TM Klasse B|gruppe|8|42|0.025|9|||||||E8|Ströme bei 9 V
+Esser|ES Detect TD|gruppe|8|42|0.025|9|||||||E8|Ströme bei 9 V
+Esser|ES Detect O|gruppe|8|42|0.03|9|||||||E8|Ströme bei 9 V
+Esser|ES Detect OTblue|gruppe|8|42|0.035|9|||||||E8|Ströme bei 9 V
+Esser|ES Detect O²T|gruppe|8|42|0.045|9|||||||E8|Ströme bei 9 V
+Esser|Standard MCP|gruppe|8|30|0|9|||||||E8|Strom bei 9 V
+Honeywell|Sirenenmodul 013920|ib2|10.5|15|55|55||||||dc12|W5|Dazu der Strom der angeschlossenen Signalgeber, höchstens 1,1 A
+Honeywell|RF BUS-2 Koppler|bus2|?|?|15|15||||||funk|W5|
+Honeywell|1-Meldergruppenmodul BUS-2/BUS-1|bus2|9|15|4.7|4.7||||||dc12|W5|3,5 mA und je Gruppe 0,6 mA, hier für 2 Gruppen
+Honeywell|1-Meldergruppenmodul BUS-2/BUS-1|hbus1|9|15|4.7|4.7||||||dc12|W5|3,5 mA und je Gruppe 0,6 mA, hier für 2 Gruppen
+Honeywell|2-Meldergruppenmodul BUS-2/BUS-1|bus2|9|15|4.7|4.7||||||dc12|W5|3,5 mA und je Gruppe 0,6 mA, hier für 2 Gruppen
+Honeywell|2-Meldergruppenmodul BUS-2/BUS-1|hbus1|9|15|4.7|4.7||||||dc12|W5|3,5 mA und je Gruppe 0,6 mA, hier für 2 Gruppen
+Honeywell|4-Meldergruppenmodul BUS-2/BUS-1|bus2|9|15|7.4|10||||||dc12|W5|5 mA, je Gruppe 0,6 mA und je LED 1,3 mA, hier für 4 Gruppen und 2 LED
+Honeywell|4-Meldergruppenmodul BUS-2/BUS-1|hbus1|9|15|7.4|10||||||dc12|W5|5 mA, je Gruppe 0,6 mA und je LED 1,3 mA, hier für 4 Gruppen und 2 LED
+Honeywell|2-MG-Modul BUS-2/BUS-1|bus2|9|15|7.4|10||||||dc12|W5|5 mA, je Gruppe 0,6 mA und je LED 1,3 mA, hier für 4 Gruppen und 2 LED
+Honeywell|2-MG-Modul BUS-2/BUS-1|hbus1|9|15|7.4|10||||||dc12|W5|5 mA, je Gruppe 0,6 mA und je LED 1,3 mA, hier für 4 Gruppen und 2 LED
+Honeywell|DUO I/O-Modul BUS-2/BUS-1|bus2|9|15|7.4|10||||||dc12|W5|5 mA, je Gruppe 0,6 mA und je LED 1,3 mA, hier für 4 Gruppen und 2 LED
+Honeywell|DUO I/O-Modul BUS-2/BUS-1|hbus1|9|15|7.4|10||||||dc12|W5|5 mA, je Gruppe 0,6 mA und je LED 1,3 mA, hier für 4 Gruppen und 2 LED
+Honeywell|Mini-Modul BUS-2|bus2|?|?|1|37||||||dc12|W5|
+Honeywell|luminAXS mifare DESFire ohne Tastatur|dc12|?|?|40|80|||||||W5|Dazu Leuchtring bis 110 mA
+Honeywell|luminAXS mifare DESFire mit 16 Tasten|dc12|?|?|40|80|||||||W5|Dazu Leuchtring bis 110 mA
+Honeywell|luminAXS mifare DESFire mit 2 Tasten|dc12|?|?|40|80|||||||W5|Dazu Leuchtring bis 110 mA
+Honeywell|luminAXS proX ohne Tastatur|dc12|?|?|20|56|||||||W5|Dazu Leuchtring bis 110 mA
+Honeywell|luminAXS proX mit 16 Tasten|dc12|?|?|20|56|||||||W5|Dazu Leuchtring bis 110 mA
+Honeywell|luminAXS proX mit 2 Tasten|dc12|?|?|20|56|||||||W5|Dazu Leuchtring bis 110 mA
+Honeywell|MB Schlüsselschalter BUS-2|bus2|?|?|?|?|||||||W5|Eigenverbrauch nicht im Katalog, Sirene und Blitz je bis 25 mA
+Honeywell|PRO E-45|dc12|?|?|18|18|||||||W5|
+Honeywell|Rundreedkontakt EMK 46 S G3|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
+Honeywell|Einbaumagnetkontakt EMK 46 S G3 M|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
+Honeywell|Aufbaukontakt MBMCMK48SG3|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
+Honeywell|Einbaukontakt MBMCEMK84KN6G2|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
+Honeywell|Magnetkontakt MBMCEMK46ATG2|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
+Honeywell|Rolltorkontakt AMK 4 G2|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
+Honeywell|Rolltorkontakt AMK 4 S G3|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
+Honeywell|Riegelschaltkontakt RSK-RT|dc12|0|99|0|0||||||||Potenzialfreier Kontakt, kein Eigenverbrauch
+Notifier|NFXI-OPT|notifier|15|28|0.2|3.5|||||||N1|
+Notifier|NFXI-SMT2|notifier|15|28|0.2|3.5|||||||N1|
+Notifier|NFXI-SMT3|notifier|15|28|0.2|3.5|||||||N1|
+Notifier|NFXI-TFIX58|notifier|15|28|0.16|3.5|||||||N1|
+Notifier|NFXI-TFIX78|notifier|15|28|0.16|3.5|||||||N1|
+Notifier|NFXI-TDIFF|notifier|15|28|0.16|3.5|||||||N1|
+Notifier|NFX-OPT-IV|notifier|15|28|0.2|3.5|||||||N1|Alarmstrom der Reihe OPAL
+Notifier|NFX-SMT2-IV|notifier|15|28|0.2|3.5|||||||N1|Alarmstrom der Reihe OPAL
+Notifier|NFX-SMT3-IV|notifier|15|28|0.2|3.5|||||||N1|Alarmstrom der Reihe OPAL
+Notifier|NFX-TFIX58-IV|notifier|15|28|0.16|3.5|||||||N1|Alarmstrom der Reihe OPAL
+Notifier|NFX-TFIX78-IV|notifier|15|28|0.16|3.5|||||||N1|Alarmstrom der Reihe OPAL
+Notifier|NFX-TDIFF-IV|notifier|15|28|0.16|3.5|||||||N1|Alarmstrom der Reihe OPAL
+Notifier|NFXI-VIEW|notifier|15|32|0.25|?|||||||N1|
+Notifier|IRX-751CTEM-W|notifier|15|32|0.2|?|||||||N1|
+Notifier|NFSTI-OPT|notifier|15|28|0.2|4.5|||||||N1|Ruhe nach Betriebsstrom, mit Anzeige 4,5 mA. Beim Selbsttest bis 180 mA
+Notifier|NFSTI-SMT2|notifier|15|28|0.2|4.5|||||||N1|Ruhe nach Betriebsstrom, mit Anzeige 4,5 mA. Beim Selbsttest bis 180 mA
+Notifier|NFSTI-THE|notifier|15|28|0.2|4.5|||||||N1|Ruhe nach Betriebsstrom, mit Anzeige 4,5 mA. Beim Selbsttest bis 5 mA
+Notifier|IDX-751 AE|notifier|15|28|0.22|?|||||||N1|Nur über Ex-Barriere
+Notifier|NFXI-DKME-R|notifier|15|28|0.11|?|||||||N1|
+Notifier|NFXI-DKME-B|notifier|15|28|0.11|?|||||||N1|
+Notifier|NFXI-DKME-W|notifier|15|28|0.11|?|||||||N1|
+Notifier|M700 DKM KR IP66|notifier|15|28|0.3|?|||||||N1|
+Notifier|M701E|notifier|15|32|0.16|?||||||gruppe,dc24|N2|Ruhestrom ohne Kommunikation
+Notifier|M701E-240|notifier|15|32|0.16|?|||||||N2|Ruhestrom ohne Kommunikation
+Notifier|M710E|notifier|15|32|0.14|?||||||gruppe|N2|Ruhestrom ohne Kommunikation
+Notifier|M720E|notifier|15|32|0.14|?||||||gruppe|N2|Ruhestrom ohne Kommunikation
+Notifier|M721E|notifier|15|32|0.14|?||||||gruppe|N2|Ruhestrom ohne Kommunikation
+Notifier|M710E-CZR|notifier|15|28|?|?||||60|60|gruppe|N1|Hilfsspannung 14,5 bis 28 V, 60 mA
+Notifier|M721-SST|notifier|15|28|?|?||||||gruppe|N1|
+Notifier|NFXI-MM10|notifier|15|28|3.5|60||||||gruppe|N1|
+Notifier|NFXI-RM6|notifier|15|28|1.45|32||||||gruppe,dc24|N1|
+Notifier|NFXI-BEAM-E|notifier|15|28|2|8.5|||||||N1|Beim Ausrichten 20 mA
+Notifier|NFXI-BEAM-TE|notifier|15|28|2|8.5|||||||N1|Beim Ausrichten 20 mA
+Notifier|NFXI-OSI-RIE|notifier|15|28|20|22|||||||N1|
+Notifier|WRA-PC-I02|notifier|15|29|0.13|25.2|||||||N1|
+Notifier|WRA-RC-I02|notifier|15|29|0.13|25.2|||||||N1|
+Notifier|WRL-PC-I02|notifier|15|29|0.13|11|||||||N1|
+Notifier|WRL-RC-I02|notifier|15|29|0.13|11|||||||N1|
+Notifier|WSO-PR-I02|notifier|15|29|0.45|5.14|||||||N4|Werte der baugleichen Reihe MI-WSO, MI-WSS, MI-WST mit Trenner
+Notifier|WSO-PP-I02|notifier|15|29|0.45|5.14|||||||N4|Werte der baugleichen Reihe MI-WSO, MI-WSS, MI-WST mit Trenner
+Notifier|WSS-PR-I02|notifier|15|29|0.45|9.09|||||||N4|Werte der baugleichen Reihe MI-WSO, MI-WSS, MI-WST mit Trenner
+Notifier|WSS-PC-I02|notifier|15|29|0.45|9.09|||||||N4|Werte der baugleichen Reihe MI-WSO, MI-WSS, MI-WST mit Trenner
+Notifier|WST-PC-I02|notifier|15|29|0.45|4.13|||||||N4|Werte der baugleichen Reihe MI-WSO, MI-WSS, MI-WST mit Trenner
+Notifier|WST-PA-I02|notifier|15|29|0.45|4.13|||||||N4|Werte der baugleichen Reihe MI-WSO, MI-WSS, MI-WST mit Trenner
+Notifier|BSO-PP-I02|notifier|?|?|?|4.3|||||||N1|Ruhestrom nicht im Katalog, Alarmstrom ist der Höchstwert
+Notifier|DSS-PC-I02|notifier|?|?|?|8.01|||||||N1|Ruhestrom nicht im Katalog, Alarmstrom ist der Höchstwert
+Notifier|BRS-PC-I02|notifier|?|?|?|18|||||||N1|Ruhestrom nicht im Katalog, Alarmstrom ist der Höchstwert
+Notifier|BRH-PC-I02|notifier|?|?|?|27|||||||N1|Ruhestrom nicht im Katalog, Alarmstrom ist der Höchstwert
+Notifier|BGL-PC-I02|notifier|?|?|?|15|||||||N1|Ruhestrom nicht im Katalog, Alarmstrom ist der Höchstwert
+Notifier|NBS3D|dc24|10|27|0|12|||||||N1|DIN-Ton 8 mA
+Notifier|SD-851E A|gruppe|8|30|0.05|?|||||||N1|
+Notifier|SD-851TE A|gruppe|8|30|0.065|?|||||||N1|
+Notifier|FD-851TE A|gruppe|8|30|0.065|?|||||||N1|
+Notifier|FD-851HTE A|gruppe|8|30|0.065|?|||||||N1|
+Notifier|FD-851RE A|gruppe|8|30|0.06|?|||||||N1|
+Notifier|ECO1002 A|gruppe|8|30|0.24|50|||||||N3|Ruhestrom aus dem Datenblatt, der Katalogwert ist wohl ein Druckfehler. Alarmstrom begrenzt die Zentrale
+Notifier|ECO1003 A|gruppe|8|30|0.11|50|||||||N3|Ruhestrom aus dem Datenblatt, der Katalogwert ist wohl ein Druckfehler. Alarmstrom begrenzt die Zentrale
+Notifier|ECO1004T A|gruppe|8|30|?|?|||||||N1|Katalog nennt einen hundertfach höheren Wert als bei der Serie 800, wohl Druckfehler, daher offen
+Notifier|ECO1005 A|gruppe|8|30|0.125|50|||||||N3|Ruhestrom aus dem Datenblatt, der Katalogwert ist wohl ein Druckfehler. Alarmstrom begrenzt die Zentrale
+Notifier|ECO1005T A|gruppe|8|30|?|?|||||||N1|Katalog nennt einen hundertfach höheren Wert als bei der Serie 800, wohl Druckfehler, daher offen
+Notifier|DKM KR|gruppe|?|?|?|?||||||||Kein Strom im Katalog genannt
+Notifier|NFXI-ASD11-HS|dc24|18.5|31.5|170|360|||||||N1|Strom aus der 24-V-Versorgung, der Ring führt nur die Daten
+Notifier|NFXI-ASD12-HS|dc24|18.5|31.5|170|360|||||||N1|Strom aus der 24-V-Versorgung, der Ring führt nur die Daten
+Notifier|NFXI-ASD22-HS|dc24|18.5|31.5|270|570|||||||N1|Strom aus der 24-V-Versorgung, der Ring führt nur die Daten
+Notifier|FLX-010|dc24|18|30|200|400|||||||N1|
+Notifier|FLX-020|dc24|18|30|200|400|||||||N1|
+Notifier|OSI-10|dc24|20|30|8|8|||||||N1|
+Notifier|OSI-90|dc24|20|30|10|10|||||||N1|Mit 7 Sendern, mit einem 8 mA
+Notifier|LWM-PACC|dc24|20|30|31|85|||||||N1|
+Notifier|RIV-601P/F|dc24|20.4|27.6|13|?|||||||N1|
+Notifier|N120|dc24|10|60|0|550|||||||N1|Höchstwert, DIN-Ton 500 mA
+Notifier|PA 1|dc24|10|57|0|38|||||||N1|DIN-Ton
+Notifier|PA 5|dc24|10|57|0|38|||||||N1|DIN-Ton
+Notifier|PA 10|dc24|10|60|0|282|||||||N1|DIN-Ton
+Notifier|PY X-S-05 CL|dc24|18|30|0|300|||||||N1|
+Notifier|PY X-S-05 RD|dc24|18|30|0|300|||||||N1|
+Notifier|PY X-M-10-SSM CL|dc24|18|30|0|540|||||||N1|
+Notifier|PY X-M-10-SSM RD|dc24|18|30|0|540|||||||N1|
+Notifier|CWSO-RR-S1|dc24|9|29|0|33.4|||||||N1|DIN-Ton, hohe Lautstärke
+Notifier|CWSO-WW-S1|dc24|9|29|0|33.4|||||||N1|DIN-Ton, hohe Lautstärke
+Notifier|CWSO-RR-W1|dc24|9|29|0|33.4|||||||N1|DIN-Ton, hohe Lautstärke
+Notifier|CWSO-WW-W1|dc24|9|29|0|33.4|||||||N1|DIN-Ton, hohe Lautstärke
+Notifier|CWSS-RR-S5|dc24|12|29|0|69.9|||||||N1|DIN-Ton, hohe Lautstärke
+Notifier|CWSS-WW-S5|dc24|12|29|0|69.9|||||||N1|DIN-Ton, hohe Lautstärke
+Notifier|CWSS-WR-S5|dc24|12|29|0|69.9|||||||N1|DIN-Ton, hohe Lautstärke
+Notifier|CWSS-RW-S5|dc24|12|29|0|69.9|||||||N1|DIN-Ton, hohe Lautstärke
+Notifier|CWST-RR-S5|dc24|12|29|0|37|||||||N1|
+Notifier|CWST-WW-S5|dc24|12|29|0|37|||||||N1|
+Notifier|CWST-RW-S5|dc24|12|29|0|37|||||||N1|
+Notifier|CWST-WA-S7|dc24|12|29|0|3|||||||N1|
+Notifier|FBF 2001|fw|10|28|5|20|||||||N1|
+Notifier|FBF 2003|fw|10|30|10|20|||||||N1|
+Notifier|FAT 2002|fw|10|30|18|75|||||||N1|
+Notifier|FAT 2002 RE|fw|10|30|18|75|||||||N1|
+Notifier|FAT 4000 INSPIRE|fw|10|30|16|23|||||||N1|Werte bei 24 V
+Notifier|FIBS-A4-S2|fw|10|30|50|180|||||||N1|
+Notifier|FIBS-A3-S2|fw|10|30|50|180|||||||N1|
+Notifier|FIBS-A4-S2-RE-V2|fw|10|30|50|180|||||||N1|
+Notifier|FIBS-A3-S2-RE-V2|fw|10|30|50|180|||||||N1|
+Hertek|Soteria optischer Rauchmelder BIM576|apollo|17|35|0.35|3.5|||||||K1|
+Hertek|Soteria Thermomelder BIM577|apollo|17|35|0.35|3.5|||||||K1|
+Hertek|Soteria Multisensormelder BIM578|apollo|17|35|0.35|3.5|||||||K1|
+Hertek|Soteria Multisensormelder BIM578.B|apollo|17|35|0.35|3.5|||||||K1|
+Hertek|Soteria Multisensormelder BIM573|apollo|17|35|0.6|3.5|||||||K1|
+Hertek|Soteria Multisensormelder BIM574|apollo|17|35|0.65|3.5|||||||K1|
+Hertek|Soteria Dimension deckenbündiger Rauchmelder BIM820|apollo|17|35|1|4.5|||||||K1|
+Hertek|Soteria Dimension deckenbündiger Rauchmelder BIM821|apollo|17|35|1|4.5|||||||K1|
+Hertek|Discovery optischer Rauchmelder BIM521|apollo|17|35|0.4|3.4|||||||K1|
+Hertek|Discovery Multisensormelder BIM523|apollo|17|35|0.4|3.4|||||||K1|
+Hertek|Discovery Thermomelder BIM528|apollo|17|35|0.4|3.4|||||||K1|
+Hertek|Discovery Multisensormelder BIM531|apollo|17|35|0.4|3.4|||||||K1|
+Hertek|Intelligenter Handmelder BIM245|apollo|17|35|0.1|4|||||||K1|
+Hertek|Intelligenter Handmelder BIM246|apollo|17|35|0.1|4|||||||K1|
+Hertek|XP95 Handfeuermelder BIM200|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|XP95 Handfeuermelder BIM201|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|XP95 Handmelder BIM202|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|XP95 Handmelder BIM203|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|XP95 Handmelder BIM207|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|XP95 Handfeuermelder BIM230|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|XP95 Handfeuermelder BIM231|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|XP95 Handmelder BIM232|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|XP95 Handmelder BIM233|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|Discovery/Core EN54-Handfeuermelder BIM430|apollo|17|28|0.2|?|||||||K1|Alarmstrom nicht getrennt genannt
+Hertek|Intelligentes 1 Eing.-Modul BRT670|apollo|17|35|0.5|2||||||gruppe,dc24|K1|
+Hertek|Intelligentes 2 Eing.-Modul BRT676|apollo|17|35|1|4||||||gruppe,dc24|K1|
+Hertek|Intelligentes 1 Eing./ 1 Rel.-Modul BRT671|apollo|17|35|0.5|3.5||||||gruppe,dc24|K1|
+Hertek|Intelligentes 2 Eing./ 1 Rel. 250V Modul BRT674|apollo|17|35|0.7|5.2||||||gruppe,dc24|K1|
+Hertek|Intelligentes 2 Eing./ 2 Rel.-Modul BRT675|apollo|17|35|0.5|3.5||||||gruppe,dc24|K1|
+Hertek|XP95 1 Eing. Grenzwertmeldermodul BRT490|apollo|17|35|4|11||||||gruppe|K1|Dazu der Ruhestrom der angeschlossenen Melder
+Hertek|XP95 1 Ausg. Signalgebermodul BRT492|apollo|17|28|1.95|1.95||||0|47|dc24|K1|Im Alarm 47 mA aus der Hilfsspannung, dazu die Signalgeber
+Hertek|Intelligentes 1 Eing. Einbaumodul BRT673|apollo|17|35|0.5|2||||||gruppe,dc24|K1|
+Hertek|Intelligentes 1 Eing./ 1 Rel. Einbaumodul BRT672|apollo|17|35|0.5|3.5||||||gruppe,dc24|K1|
+Hertek|XP95 1 Eing. Mini Einbaumodul BRT485|apollo|17|35|0.2|3.5||||||gruppe,dc24|K1|
+Hertek|XP95 1 Eing. Grenzwertmelder Einbaumodul BRT490D|apollo|17|28|4|11||||||gruppe|K1|Dazu der Ruhestrom der angeschlossenen Melder
+Hertek|XP95 1 Ausg. Signalgeber Einbaumodul BRT492D|apollo|17|28|1.9|1.9||||0|47|dc24|K1|Im Alarm 47 mA aus der Hilfsspannung, dazu die Signalgeber
+Hertek|Soteria Slicer Sockelsirene BIM860|apollo|17|35|1|6.85|||||||K1|
+Hertek|XP95 Loop-Sockelsirene BIM643|apollo|17|28|0.2|5|||||||K1|
+Hertek|Discovery Loop-Sockelsirene BIM647|apollo|17|28|0.37|5.5|||||||K1|
+Hertek|Soteria Slicer Signalleuchte BIM861|apollo|17|35|1|5.05|||||||K1|
+Hertek|Soteria Slicer Signalleuchte BIM862|apollo|17|35|1|5.05|||||||K1|
+Hertek|XP95 Loop-Sockelblitzleuchte BIM614|apollo|17|28|0.35|9|||||||K1|
+Hertek|Soteria Slicer Sirene mit Signalleuchte BIM863|apollo|17|35|1|9.6|||||||K1|
+Hertek|Soteria Slicer Sirene mit Signalleuchte BIM864|apollo|17|35|1|9.6|||||||K1|
+Hertek|Discovery Loop-Sockelsignalgeber-Kombination BIM634|apollo|17|28|0.5|14|||||||K1|
+Hertek|Soteria Sirene BIM840|apollo|17|35|0.89|5.95|||||||K1|
+Hertek|Soteria Sirene BIM841|apollo|17|35|0.89|5.95|||||||K1|
+Hertek|XP95 Sonos Loop-Mehrtonsirene BIM640|apollo|17|28|0.33|5|||||||K1|
+Hertek|XP95 Sonos Loop-Mehrtonsirene BIM641|apollo|17|28|0.33|5|||||||K1|
+Hertek|Soteria Signalleuchte BIM844|apollo|17|35|0.89|3.1|||||||K1|
+Hertek|Soteria Signalleuchte BIM845|apollo|17|35|0.89|3.1|||||||K1|
+Hertek|XP95 Loop-Blitzleuchte BIM670|apollo|17|28|0.28|16|||||||K1|
+Hertek|XP95 Loop-Blitzleuchte BIM670.R|apollo|17|28|0.28|16|||||||K1|
+Hertek|XP95 Loop-Blitzleuchte BIM671|apollo|17|28|0.28|16|||||||K1|
+Hertek|XP95 Loop-Blitzleuchte BIM671.R|apollo|17|28|0.28|16|||||||K1|
+Hertek|XP95 Loop-Blitzleuchte BIM674|apollo|17|28|0.28|16|||||||K1|
+Hertek|XP95 Loop-Blitzleuchte BIM674.R|apollo|17|28|0.28|16|||||||K1|
+Hertek|XP95 Loop-Blitzleuchte BIM675|apollo|17|28|0.28|16|||||||K1|
+Hertek|XP95 Loop-Blitzleuchte BIM675.R|apollo|17|28|0.28|16|||||||K1|
+Hertek|XP95 Sonos Loop-Signalleuchte BIM625|apollo|17|28|0.33|3.1|||||||K1|
+Hertek|XP95 Sonos Loop-Signalleuchte BIM626|apollo|17|28|0.33|3.1|||||||K1|
+Hertek|Soteria Sirene mit Signalleuchte BIM850|apollo|17|35|0.89|8.2|||||||K1|
+Hertek|Soteria Sirene mit Signalleuchte BIM853|apollo|17|35|0.89|8.2|||||||K1|
+Hertek|Soteria Sirene mit Signalleuchte BIM851|apollo|17|35|0.89|8.2|||||||K1|
+Hertek|Soteria Sirene mit Signalleuchte BIM852|apollo|17|35|0.89|8.2|||||||K1|
+Hertek|Discovery Sonos Loop-Kombisignalgeber BIM638|apollo|17|28|0.33|8.3|||||||K1|
+Hertek|Discovery Sonos Loop-Kombisignalgeber BIM639|apollo|17|28|0.33|8.3|||||||K1|
+Hertek|XP95 Sonos Loop-Kombisignalgeber BIM645|apollo|17|28|0.33|8|||||||K1|
+Hertek|XP95 Sonos Loop-Kombisignalgeber BIM646|apollo|17|28|0.33|8|||||||K1|
+Hertek|Melderparallelanzeige BRT606|dc24|5|30|0|12|||||||K1|
+Hertek|Plattformsirene Squashni BRT616|dc24|18|28|0|35|||||||K1|
+Hertek|Mehrtonsirene Askari Compact BRT901|dc24|9|28|0|35|||||||K1|
+Hertek|Mehrtonsirene Askari Compact BRT902|dc24|9|28|0|35|||||||K1|
+Hertek|Starktonsirene Symphoni BRT614|dc24|9|28|0|260|||||||K1|
+Hertek|Starktonsirene Symphoni BRT643|dc24|9|28|0|260|||||||K1|
+Hertek|Mehrtonsirene PA 1 LV DC BRT980|dc24|10|57|0|38|||||||K1|
+Hertek|Mehrtonsirene PA 1 LV DC BRT981|dc24|10|57|0|38|||||||K1|
+Hertek|Starktonsirene PA 10 LV DC BRT982|dc24|10|60|0|282|||||||K1|
+Hertek|Starktonsirene PA 20 LV DC BRT983|dc24|10|60|0|477|||||||K1|
+Hertek|Mehrtonsirene Symphoni BRT640|dc24|9|60|0|8|||||||K1|
+Hertek|Mehrtonsirene Symphoni BRT641|dc24|9|60|0|8|||||||K1|
+Hertek|Blitzleuchte Solista LX BRT905|dc24|6|60|0|25|||||||K1|
+Hertek|Blitzleuchte Solista LX BRT906|dc24|6|60|0|25|||||||K1|
+Hertek|Blitzleuchte Solista LX BRT907|dc24|6|60|0|25|||||||K1|
+Hertek|Blitzleuchte Solista LX BRT908|dc24|6|60|0|25|||||||K1|
+Hertek|Signalleuchte Solex 10 BRT620|dc24|9|60|0|88|||||||K1|
+Hertek|Signalleuchte Solex 10 BRT622|dc24|9|60|0|88|||||||K1|
+Hertek|Signalleuchte Solex 10 BRT623|dc24|9|60|0|88|||||||K1|
+Hertek|Signalleuchte PB2010 BRT975.1|dc24|18|30|0|630|||||||K1|
+Hertek|Blitzleuchte Sonos Pulse BRT962|dc24|17|60|0|40|||||||K1|
+Hertek|Blitzleuchte Sonos Pulse BRT963|dc24|17|60|0|40|||||||K1|
+Hertek|Blitzleuchte Sonos Pulse BRT964|dc24|17|60|0|40|||||||K1|
+Hertek|Blitzleuchte Sonos Pulse BRT965|dc24|17|60|0|40|||||||K1|
+Hertek|Blitzleuchte Sonos Pulse BRT966|dc24|17|60|0|40|||||||K1|
+Hertek|Blitzleuchte Sonos Pulse BRT967|dc24|17|60|0|40|||||||K1|
+Hertek|Blitzleuchte PYX-S-05 BRT976|dc24|18|30|0|300|||||||K1|
+Hertek|Blitzleuchte PYX-S-05 BRT977|dc24|18|30|0|300|||||||K1|
+Hertek|Blitzleuchte PYX-M-05 BRT978|dc24|18|30|0|280|||||||K1|
+Hertek|Blitzleuchte PYX-M-05 BRT979|dc24|18|30|0|280|||||||K1|
+Hertek|Blitzleuchte PYX-M-10 BRT988|dc24|18|30|0|540|||||||K1|
+Hertek|Blitzleuchte PYX-M-10 BRT989|dc24|18|30|0|540|||||||K1|
+Hertek|Kombisignalgeber Rolp LX BRT935|dc24|9|60|0|40|||||||K1|
+Hertek|Kombisignalgeber Rolp LX BRT936|dc24|9|60|0|40|||||||K1|
+Hertek|Kombisignalgeber Sonos Pulse BRT968|dc24|17|60|0|45|||||||K1|
+Hertek|Kombisignalgeber Sonos Pulse BRT969|dc24|17|60|0|45|||||||K1|
+Hertek|Kombisignalgeber PAX 1-05 BRT985|dc24|18|30|0|398|||||||K1|
+Hertek|Kombisignalgeber PAX 1-05 BRT984|dc24|18|30|0|398|||||||K1|
+Hertek|REACH Hub-Funkloopkoppler BIM360|apollo|17|35|40|40||||||funk|K1|
+Hertek|REACH Handmelder BIM370|funk|?|?|?|?|||||||K1|
+Hertek|REACH optischer Rauchmelder BIM365|funk|?|?|?|?|||||||K1|
+Hertek|REACH Thermomelder BIM366|funk|?|?|?|?|||||||K1|
+Hertek|REACH Multisensormelder BIM367|funk|?|?|?|?|||||||K1|
+Hertek|REACH Sirene BIM380|funk|?|?|?|?|||||||K1|
+Hertek|REACH Sirene BIM381|funk|?|?|?|?|||||||K1|
+Hertek|REACH Sirene BIM382|funk|?|?|?|?|||||||K1|
+Hertek|REACH Kombisignalgeber BIM383|funk|?|?|?|?|||||||K1|
+Hertek|REACH Kombisignalgeber BIM384|funk|?|?|?|?|||||||K1|
+Hertek|REACH Kombisignalgeber BIM385|funk|?|?|?|?|||||||K1|
+Hertek|REACH Kombisignalgeber BIM386|funk|?|?|?|?|||||||K1|
+Hertek|REACH Eingangsmodul BIM372|funk|?|?|?|?||||||funk|K1|
+Hertek|REACH Ausgangsmodul BIM373|funk|?|?|?|?||||||funk|K1|
+Hertek|TITANUS MICRO·SENS BAS810|dc24|16|30|105|150|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS MICRO·SENS BAS811|dc24|16|30|105|150|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS MICRO·SENS BAS812|dc24|16|30|105|150|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS813|dc24|16|30|180|300|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS814|dc24|16|30|180|300|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS815|dc24|16|30|180|300|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS816|dc24|16|30|210|330|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS817|dc24|16|30|210|330|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS818|dc24|16|30|200|260|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS813.1|dc24|16|30|200|300|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS814.1|dc24|16|30|200|300|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS815.1|dc24|16|30|200|300|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS816.1|dc24|16|30|220|320|||||||K1|Alarm = Anlaufstrom
+Hertek|TITANUS PRO·SENS BAS817.1|dc24|16|30|220|320|||||||K1|Alarm = Anlaufstrom
+Hertek|XP95/Discovery Luftkanalmelder BIM551|apollo|17|28|0.5|2|||||||K1|
+Hertek|S65 Luftkanalmelder BKM553|gruppe|?|?|?|?|||||||K1|Strom des eingebauten Melders
+Hertek|Orbis Luftkanalmelder BKM554|gruppe|?|?|?|?|||||||K1|Strom des eingebauten Melders
+Hertek|OSID 3D-UV/IR Empfänger BKM420|dc24|20|30|7|10|||||||K1|
+Hertek|Linearer Rauchmelder Firebeam Xtra BKM530|dc24|10.2|30|3.5|3.5|||||||K1|
+Hertek|Linearer Rauchmelder Firebeam BLUE BKM539|dc24|12|30|5.5|5.5|||||||K1|
+Hertek|Linearer Sensorthermomelder SKM-03.2 BLACK BKM403|dc24|9|36|13|21|||||||K1|
+Hertek|Orbis optischer Rauchmelder BKM620|gruppe|14|28|0.085|?|||||||K1|
+Hertek|Orbis Multisensormelder BKM621|gruppe|14|28|0.085|?|||||||K1|
+Hertek|Orbis Thermodifferentialmelder BKM622|gruppe|14|28|0.085|?|||||||K1|
+Hertek|Orbis Thermomaximalmelder BKM623|gruppe|14|28|0.085|?|||||||K1|
+Hertek|Orbis Thermomaximalmelder BKM624|gruppe|14|28|0.085|?|||||||K1|
+Hertek|Orbis Thermodifferentialmelder BKM625|gruppe|14|28|0.085|?|||||||K1|
+Hertek|Orbis Thermomaximalmelder BKM626|gruppe|14|28|0.085|?|||||||K1|
+Hertek|Orbis Thermodifferentialmelder BKM627|gruppe|14|28|0.085|?|||||||K1|
+Hertek|Orbis Thermomaximalmelder BKM628|gruppe|14|28|0.085|?|||||||K1|
+Hertek|XP95 EN54-Handmelder BIM580|apollo|?|?|0.23|?|||||||K1|Nur über Ex-Barriere. Alarmstrom nicht getrennt genannt
+Hertek|Ex-Handfeuermelder BKM221|gruppe|0|30|20|?|||||||K1|
+Hertek|Ex-Mehrtonsirene BExS110d BRT654|dc24|18|30|0|265|||||||K1|
+Hertek|XP95 UV-Flammenmelder BIM660|apollo|17|28|2.3|4.2|||||||K1|
+Hertek|XP95 UV-/IR2-Flammenmelder BIM661|apollo|17|28|2.8|4.2|||||||K1|
+Hertek|XP95 IR3-Flammenmelder BIM662|apollo|17|28|2.5|4.2|||||||K1|
+Hertek|UV-Flammenmelder BKM250.1|gruppe|7.6|30|0.25|15|||||||K1|
+Hertek|IR-Flammenmelder BKM251.1|gruppe|7.6|30|2.4|15|||||||K1|
+Hertek|Thermomelder BKM255.1|gruppe|7.6|30|0.15|15|||||||K1|
+Hertek|Ex-Thermomelder BKM256.1|gruppe|7.6|30|0.15|15|||||||K1|
+Hertek|S65 optischer Rauchmelder BKM511|gruppe|9|33|0.04|52|||||||K1|
+Hertek|S65 Thermodifferentialmelder BKM531|gruppe|9|33|0.04|52|||||||K1|
+Hertek|S65 Thermodifferentialmelder BKM531A|gruppe|9|33|0.04|52|||||||K1|
+Hertek|S65 Thermodifferentialmelder BKM531B|gruppe|9|33|0.04|52|||||||K1|
+Hertek|S65 Thermomaximalmelder BKM531C|gruppe|9|33|0.04|52|||||||K1|
+Hertek|Orbis optischer Rauchmelder BKM600|gruppe|8.5|33|0.065|40|||||||K1|
+Hertek|Orbis Multisensormelder BKM601|gruppe|8.5|33|0.065|40|||||||K1|
+Hertek|Orbis Thermodifferentialmelder BKM602|gruppe|8.5|33|0.065|40|||||||K1|
+Hertek|Orbis Thermomaximalmelder BKM603|gruppe|8.5|33|0.065|40|||||||K1|
+Hertek|Orbis Thermodifferentialmelder BKM604|gruppe|8.5|33|0.065|40|||||||K1|
+Hertek|Orbis Thermomaximalmelder BKM605|gruppe|8.5|33|0.065|40|||||||K1|
+Hertek|Orbis Thermodifferentialmelder BKM606|gruppe|8.5|33|0.065|40|||||||K1|
+Hertek|Orbis Thermomaximalmelder BKM607|gruppe|8.5|33|0.065|40|||||||K1|
+Hertek|FAT3000|fw|10|30|60|80|||||||K1|Werte bei 24 V
+Hertek|FBF2003 RS485|fw|10|30|15|30|||||||K1|Werte bei 24 V
+Hertek|FBF2003 RS232|fw|10|30|15|30|||||||K1|Werte bei 24 V
+Hertek|FIBS-A4-S2|fw|10|30|120|155|||||||K1|Werte bei 24 V
+Hertek|FIBS-A3-S2|fw|10|30|120|155|||||||K1|Werte bei 24 V
+Hertek|FIBS-A4-FLD-96|fw|10|30|150|185|||||||K1|Werte bei 24 V
+Hertek|SDA3000|fw|10|42|20|20|||||||K1|Werte bei 24 V
+Hertek|FSD basic|fw|10.8|26.4|150|150|||||||K1|Heizung 12 V AC aus eigenem Netzteil
+Hertek|FSE-Abloy|fw|0|99|0|0|||||||K1|Potenzialfreier Kontakt, kein Eigenverbrauch
+Hertek|FSE-PZ|fw|0|99|0|0|||||||K1|Potenzialfreier Kontakt, kein Eigenverbrauch

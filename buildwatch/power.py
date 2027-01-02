@@ -33,8 +33,8 @@ PASSIVE = {"contact", "bolt", "shutter", "mat"}
 DC24 = {"fire_sounder", "fire_strobe", "fire_combi", "fbl", "remote_led", "aspirating", "beam", "line_heat", "flame"}
 DC12 = PASSIVE | {"glass_sensor", "siren", "siren_out", "siren_in", "dialer", "lock_element", "holdup", "reader", "lock"}
 FIRE_BRIGADE = {"fat", "fbf", "fibs", "fsd", "sda", "fse", "fire_ue", "fire_operator"}
-# Größter Lastfaktor eines esserbus-Rings je Länge, Planungshilfe IQ8Alarm Plus
-LOAD = ((700, 96), (800, 90), (900, 84), (1000, 78), (1100, 72), (1300, 66), (1500, 60), (1600, 54), (2000, 48), (2500, 42), (3000, 36), (3500, 30))
+# Größter Lastfaktor eines esserbus-Rings je Länge, Esser-Katalog 2023
+LOAD = ((700, 96), (800, 90), (900, 84), (1000, 78), (1100, 72), (1300, 66), (1500, 60), (1700, 54), (2000, 48), (2500, 42), (3000, 36), (3500, 30))
 
 
 # --- Angaben der Hersteller ---
@@ -48,6 +48,7 @@ class System:
     far_m: float = 0.0
     ohm: float = 0.0
     drop: float = 0.0
+    ma: float = 0.0  # größter Strom je Linie
     source: str = ""
     note: str = ""
 
@@ -98,8 +99,8 @@ def _list(t: str) -> tuple[str, ...]:
 
 @cache
 def systems() -> dict[str, System]:
-    return {k: System(k, name, _f(u) if u != "Q" else None, int(n or 0), *(_f(x) or 0.0 for x in (total, far, ohm, drop)), q, note)
-            for k, name, u, n, total, far, ohm, drop, q, note in _rows("bussysteme.txt")}
+    return {k: System(k, name, _f(u) if u != "Q" else None, int(n or 0), *(_f(x) or 0.0 for x in (total, far, ohm, drop, most)), q, note)
+            for k, name, u, n, total, far, ohm, drop, most, q, note in _rows("bussysteme.txt")}
 
 
 @cache
@@ -385,7 +386,7 @@ class _Run:
         order = sorted(self.supplies, key=lambda i: self.dev[i].type in SUPPLIES)
         todo = deque((i, None) for i in order)
         seen = set(order)
-        main = {"fire": ("xline", "esserbus", "stich"), "intrusion": ("bus1", "bus2", "hbus1")}
+        main = {"fire": ("xline", "esserbus", "apollo", "notifier", "stich"), "intrusion": ("bus1", "bus2", "hbus1")}
         for i, s in self.supplies.items():  # Zentrale ohne Modell: das System ergibt sich aus den Geräten
             if s.feeds is None:
                 fam = main.get(catalog.get(self.dev[i].type).group, ())
@@ -546,6 +547,8 @@ class _Run:
             for i in sorted(quiet, key=lambda i: (-dist.get(i, 0.0), i))[LEDS:]:
                 alarm[i] = rest[i]
         c.rest, c.alarm = sum(rest.values()), sum(alarm.values())
+        if sy.ma and c.alarm > sy.ma:
+            c.problems.append(f"{ma(c.alarm)} im Alarm, möglich sind {ma(sy.ma)}")
         self.limits(c, scaled, dist)
         if not src:
             c.hints.append("Keine Zentrale und kein Netzteil am Strang")

@@ -11,7 +11,7 @@ def test_models_fit_their_types():
     assert len({m.name for m in alarm.all_models()}) == len(alarm.all_models())
     for m in alarm.all_models():
         t = catalog.TYPES[m.type_key]
-        assert m.maker in (("Hekatron", "Esser") if t.group == "fire" else ("Telenot", "Honeywell")), m
+        assert m.maker in (("Hekatron", "Esser", "Hertek", "Notifier") if t.group == "fire" else ("Telenot", "Honeywell")), m
         assert m.vds_class in ("", "A", "B", "C") and m.remark in ("", "unsicher", "eingestellt"), m
         assert not m.vds or m.vds.startswith("G "), m
         assert t.coverage == "sector" or m.type_key in ("glassbreak",) or not (m.range_m or m.hfov), m

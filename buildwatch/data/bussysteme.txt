@@ -1,22 +1,24 @@
 # Bus-Systeme, Meldelinien und Versorgung: Grenzen laut Hersteller. Stand 02.01.2027. Quellen siehe strom.txt.
 #   U = Spannung in V, mit der das Programm rechnet, Q = nach der Zentrale oder dem Netzteil (10,8 V oder 21,6 V am Ende des Akkubetriebs)
-#   Teilnehmer, Gesamtlänge m, Länge bis zum fernsten Gerät m, Ω = größter Widerstand einer Ader, Abfall V = zulässiger Spannungsabfall, leer = Hersteller nennt keine Grenze
-# Kennung|Name|U|Teilnehmer|Gesamt m|Fernstes m|Ω|Abfall V|Quelle|Vermerk
-xline|X-LINE|29.1|250|3500||||H7|Grenzen für Integral IP und EvoxX, ältere Baugruppen 128 Teilnehmer und 2000 m. Hekatron nennt keinen zulässigen Ringstrom. Verbindlich ist das Rechenwerkzeug von Hekatron
-stich|Stichleitung Hekatron|Q|32||1000|||H7|Grenze für B6-EIO und B8-IM8, B8-SXI8 bis 1500 m
-mmi|MMI-BUS|Q|15||1200|||H7|
-epi|EPI-BUS|Q|3||1|||H7|
-esserbus|esserbus|27.5|127|3500||130||E4|Widerstand von A+ nach B+. Andere Ausgaben der Anleitung nennen 260 Ω, gerechnet wird mit dem strengeren Wert
-gruppe|Konventionelle Meldergruppe||||||||
-fw|Feuerwehrperipherie, Übertragung|Q|||||||
-dc24|24 V DC|Q|||||||
-bus1|BUS-1 Telenot|Q|63||1000|65|0.5|T7|Abfall zwischen Zentrale und fernstem Teilnehmer
-com2bus|com2BUS|Q|||1000|||T7|
-leser|Leserleitung comlock|Q|||100|||T4|
-dc12|Meldergruppe, 12 V DC|Q|||||||
-bus2|BUS-2 Honeywell|Q|64||1000|||W1|
-ib2|IB2 Honeywell|Q|10||2000|||W1|16-I/O-Modul bis 1000 m
-hbus1|BUS-1 Honeywell|Q|63||1000|||W1|Nur mit Wandler 013925
-funk|Funk||||||||
-ohne|Ohne Anschluss||||||||
-poe|PoE||||||||
+#   Teilnehmer, Gesamtlänge m, Länge bis zum fernsten Gerät m, Ω = größter Widerstand einer Ader, Abfall V = zulässiger Spannungsabfall, Strom mA = größter Strom je Linie, leer = Hersteller nennt keine Grenze
+# Kennung|Name|U|Teilnehmer|Gesamt m|Fernstes m|Ω|Abfall V|Strom mA|Quelle|Vermerk
+xline|X-LINE|29.1|250|3500|||||H7|Grenzen für Integral IP und EvoxX, ältere Baugruppen 128 Teilnehmer und 2000 m. Hekatron nennt keinen zulässigen Ringstrom. Verbindlich ist das Rechenwerkzeug von Hekatron
+stich|Stichleitung Hekatron|Q|32||1000||||H7|Grenze für B6-EIO und B8-IM8, B8-SXI8 bis 1500 m
+mmi|MMI-BUS|Q|15||1200||||H7|
+epi|EPI-BUS|Q|3||1||||H7|
+esserbus|esserbus|27.5|127|3500||130|||E4|Widerstand von A+ nach B+. Andere Ausgaben der Anleitung nennen 260 Ω, gerechnet wird mit dem strengeren Wert
+apollo|Apollo-Loop (Hertek Penta)|23|254|3000||||500|K1|254 Teilnehmer mit Core-Protokoll, 126 mit XP95 und Discovery. 3000 m hängen von den Teilnehmern ab
+notifier|Ringbus Notifier|Q|198||||||N1|99 Melder und 99 Module nach VdS 2540. Größte Leitungslänge und Ringstrom stehen nicht im Katalog, verbindlich ist das Rechenwerkzeug von Notifier
+gruppe|Konventionelle Meldergruppe|||||||||
+fw|Feuerwehrperipherie, Übertragung|Q||||||||
+dc24|24 V DC|Q||||||||
+bus1|BUS-1 Telenot|Q|63||1000|65|0.5||T7|Abfall zwischen Zentrale und fernstem Teilnehmer
+com2bus|com2BUS|Q|||1000||||T7|
+leser|Leserleitung comlock|Q|||100||||T4|
+dc12|Meldergruppe, 12 V DC|Q||||||||
+bus2|BUS-2 Honeywell|Q|64||1000||||W1|
+ib2|IB2 Honeywell|Q|10||2000||||W1|16-I/O-Modul bis 1000 m
+hbus1|BUS-1 Honeywell|Q|63||1000||||W1|Nur mit Wandler 013925
+funk|Funk|||||||||
+ohne|Ohne Anschluss|||||||||
+poe|PoE|||||||||

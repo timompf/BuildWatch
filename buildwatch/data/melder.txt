@@ -1,10 +1,11 @@
-# Brand- und Einbruchmeldetechnik: Modelle zu den Gerätearten aus catalog.py. Stand 27.12.2026.
+# Brand- und Einbruchmeldetechnik: Modelle zu den Gerätearten aus catalog.py. Stand 02.01.2027.
 # Quellen
 #   Hekatron, Esser: Typliste aus dem Prüfbuch (Herstellerkataloge Hekatron 2024, Esser 2023), Melder ergänzt aus
 #     https://www.hekatron-brandschutz.de/produkte/brandmeldesysteme/brandmelder
 #     https://esser-systems.com/fileadmin/uploads/News/ES_ST_datasheet_DE_V02.2025_final.pdf
+#   Hertek: Katalog Brandmeldesysteme 2024, Notifier: Katalog Brandmeldetechnik 2025 (Stand 12/2024)
 #   Telenot: https://www.telenot.com/produktloesungen/einbruchschutz und Katalogauszüge auf igs-hagen.de (ohne Datum)
-#   Honeywell Security: Datenblätter Viewguard und MB-Secure (04/2022), Katalogauszüge auf igs-hagen.de (ohne Datum), roteiv-shop.de
+#   Honeywell Security: Datenblätter Viewguard und MB-Secure (04/2022), Katalogauszüge auf igs-hagen.de (ohne Datum), roteiv-shop.de, Katalog 2026-2027
 # Leere Felder: Angabe nicht gefunden. Lieferbarkeit und Anerkennung vor der Bestellung beim Hersteller prüfen.
 # Vermerk: unsicher = Angaben widersprüchlich oder nicht bestätigt, eingestellt = laut Hersteller nicht mehr lieferbar
 # Bauart|Hersteller|Modell|Beschreibung|Artikelnummer|VdS-Anerkennung|VdS-Klasse|Reichweite m|Winkel °|Vermerk
@@ -447,3 +448,361 @@ intrusion_psu|Honeywell|Netz- und Ladeteil 12 V/26 Ah|Für MB-Secure|013950|||||
 intrusion_psu|Honeywell|Netz- und Ladeteil 12 V/52 Ah|Für MB-Secure|013960|||||
 dialer|Honeywell|DS 7700|Übertragungseinrichtung ISDN/IP|057651.20|||||
 dialer|Honeywell|MB-Secure 4G IP USB Modul|Übertragung über Mobilfunk und IP, für MB-Secure|057810|||||
+multi|Hekatron|MTD 533X-SES|Mehrfachsensormelder mit Signalton, Hilfsspannung nötig, Ringleitung|30-5000017-01-01|G 220025||||
+multi|Hekatron|MTD 533X-SPES|Mehrfachsensormelder mit Signalton und Sprache, Hilfsspannung nötig, Ringleitung|30-5000018-01-01|G 220027||||
+multi_co|Esser|IQ8Quad OTG|Mehrfachsensormelder mit CO, mit Trenner, Ringbus|802473|G 205072||||
+smoke|Esser|IQ8Quad O/So|Optischer Rauchmelder mit Signalton, mit Trenner, Ringbus|802382|G 206090||||
+multi|Esser|IQ8Quad O²T/F|Mehrfachsensormelder mit Blitz, mit Trenner, Ringbus|802383|G 205111||||
+multi|Esser|IQ8Quad O²T/So|Mehrfachsensormelder mit Signalton, mit Trenner, Ringbus|802384|G 205111||||
+multi|Esser|IQ8Quad O²T/Sp|Mehrfachsensormelder mit Sprachausgabe, mit Trenner, Ringbus|802386|G 205111||||
+multi|Esser|IQ8Quad O²T/FSp|Mehrfachsensormelder mit Blitz und Sprachausgabe, mit Trenner, Ringbus|802385|G 205111||||
+heat_max|Esser|ES Detect TM|Thermomaximalmelder, konventionell|800171|G 213068||||
+heat_max|Esser|ES Detect TM Klasse B|Thermomaximalmelder für höhere Temperaturen, konventionell|800177|G 213067||||
+heat_diff|Esser|ES Detect TD|Thermodifferentialmelder, konventionell|800271|G 213069||||
+smoke|Esser|ES Detect O|Optischer Rauchmelder, konventionell|800371|G 213066||||
+multi|Esser|ES Detect OTblue|Mehrfachsensormelder, konventionell|800375|G 213065||||
+multi|Esser|ES Detect O²T|Mehrfachsensormelder, konventionell|800374|G 213070||||
+callpoint|Esser|Standard MCP|Handfeuermelder mit Glasscheibe, rot, konventionell|804970|G 205131||||
+panel|Honeywell|MB-Secure PRO 2000|Einbruchmelderzentrale, Basisplatine mit Lizenz|MB-PN002|G 123002||||
+panel|Honeywell|MB-Secure PRO 3000|Einbruchmelderzentrale, Basisplatine mit Lizenz|MB-PN003|G 123002||||
+panel|Honeywell|MB-Secure PRO 4000|Einbruchmelderzentrale, Basisplatine mit Lizenz|MB-PN004|G 123002||||
+panel|Honeywell|MB-Secure PRO 5000|Einbruchmelderzentrale, Basisplatine mit Lizenz|MB-PN005|G 123002||||
+panel|Honeywell|MB-Secure PRO 6000|Einbruchmelderzentrale, Basisplatine mit Lizenz|MB-PN006|G 123002||||
+intrusion_psu|Honeywell|MBPSU26|Netz- und Ladeteil 2 A nach VdS, für MB-Secure|MBPSU26|G 124038||||
+intrusion_psu|Honeywell|MBPSU52|Netz- und Ladeteil 3 A, für MB-Secure|MBPSU52|G 124037||||
+intrusion_psu|Honeywell|MBPSU140|Netz- und Ladeteil 5 A, für MB-Secure|MBPSU140|G 124027||||
+intrusion_module|Honeywell|Sirenenmodul 013920|Anschluss von Außensignalgebern, für MB-Secure|013920|G 114026||||
+intrusion_module|Honeywell|RF BUS-2 Koppler|Funkkoppler für das MB-Funksystem, BUS-2|015600.01|G 108504||||
+intrusion_module|Honeywell|1-Meldergruppenmodul BUS-2/BUS-1|Aufputz|010134.10|G 109010||||
+intrusion_module|Honeywell|2-Meldergruppenmodul BUS-2/BUS-1|Aufputz|010135.10|G 109010||||
+intrusion_module|Honeywell|4-Meldergruppenmodul BUS-2/BUS-1|2 Ausgänge, Aufputz|010130.10|||||
+intrusion_module|Honeywell|2-MG-Modul BUS-2/BUS-1|Unterputz|010128|G 109010||||
+intrusion_module|Honeywell|DUO I/O-Modul BUS-2/BUS-1|4 Gruppen, 2 Ausgänge, Unterputz|010120.17|G 109010||||
+intrusion_module|Honeywell|Mini-Modul BUS-2|Kleines Ein- und Ausgangsmodul|013133|||||
+arm_reader|Honeywell|luminAXS mifare DESFire ohne Tastatur|Leser RS-485|027913.10|G 119005||||
+arm_reader|Honeywell|luminAXS mifare DESFire mit 16 Tasten|Leser RS-485|027914.10|||||
+arm_reader|Honeywell|luminAXS mifare DESFire mit 2 Tasten|Leser RS-485|027915.10|||||
+arm_reader|Honeywell|luminAXS proX ohne Tastatur|Leser RS-485|027910|||||
+arm_reader|Honeywell|luminAXS proX mit 16 Tasten|Leser RS-485|027911|||||
+arm_reader|Honeywell|luminAXS proX mit 2 Tasten|Leser RS-485|027912|||||
+arming|Honeywell|MB Schlüsselschalter BUS-2|Schlüsselschalter mit Leser mifare und prox|MB-KSB2MFPX|G 110068||||
+curtain|Honeywell|PRO E-45|Infrarot-Vorhangmelder, mittlere Reichweite|CH10023001|||||
+contact|Honeywell|Rundreedkontakt EMK 46 S G3|Magnetkontakt mit Flansch, 6 m|030285|G 109046|C|||
+contact|Honeywell|Einbaumagnetkontakt EMK 46 S G3 M|Magnetkontakt, Einbau, 6 m|030286|G 109046|C|||
+contact|Honeywell|Aufbaukontakt MBMCMK48SG3|Magnetkontakt, Aufbau|MBMCMK48SG3||C|||
+contact|Honeywell|Einbaukontakt MBMCEMK84KN6G2|Magnetkontakt, Einbau|MBMCEMK84KN6G2||B|||
+contact|Honeywell|Magnetkontakt MBMCEMK46ATG2|Magnetkontakt, Einbau oder Aufbau|MBMCEMK46ATG2||B|||
+shutter|Honeywell|Rolltorkontakt AMK 4 G2|Magnetkontakt für Rolltore, 2 m|031055|G 191565|B|||
+shutter|Honeywell|Rolltorkontakt AMK 4 S G3|Magnetkontakt für Rolltore, 2 m|031056|G 109045|C|||
+bolt|Honeywell|Riegelschaltkontakt RSK-RT|Riegelkontakt|031320|G 112061|C|||
+smoke|Notifier|NFXI-OPT|Optischer Rauchmelder, Ringleitung, mit Trenner|NFXI-OPT|G 209003||||
+multi|Notifier|NFXI-SMT2|Mehrfachsensormelder optisch-thermisch, Ringleitung, mit Trenner|NFXI-SMT2|G 209002||||
+multi|Notifier|NFXI-SMT3|Mehrfachsensormelder optisch, thermisch, infrarot, Ringleitung, mit Trenner|NFXI-SMT3|G 209001||||
+heat_max|Notifier|NFXI-TFIX58|Thermomaximalmelder 58 °C, Ringleitung, mit Trenner|NFXI-TFIX58|G 209004||||
+heat_max|Notifier|NFXI-TFIX78|Thermomaximalmelder 78 °C, Ringleitung, mit Trenner|NFXI-TFIX78|G 209005||||
+heat_diff|Notifier|NFXI-TDIFF|Thermodifferentialmelder, Ringleitung, mit Trenner|NFXI-TDIFF|G 209006||||
+smoke|Notifier|NFX-OPT-IV|Optischer Rauchmelder ohne Isolator, Ringleitung|NFX-OPT-IV|G 209009||||
+multi|Notifier|NFX-SMT2-IV|Mehrfachsensormelder optisch-thermisch ohne Isolator, Ringleitung|NFX-SMT2-IV|G 209008||||
+multi|Notifier|NFX-SMT3-IV|Mehrfachsensormelder optisch, thermisch, infrarot ohne Isolator, Ringleitung|NFX-SMT3-IV|G 209007||||
+heat_max|Notifier|NFX-TFIX58-IV|Thermomaximalmelder 58 °C ohne Isolator, Ringleitung|NFX-TFIX58-IV|G 209010||||
+heat_max|Notifier|NFX-TFIX78-IV|Thermomaximalmelder 78 °C ohne Isolator, Ringleitung|NFX-TFIX78-IV|G 209011||||
+heat_diff|Notifier|NFX-TDIFF-IV|Thermodifferentialmelder ohne Isolator, Ringleitung|NFX-TDIFF-IV|G 209212||||
+smoke|Notifier|NFXI-VIEW|Laser-Rauchmelder mit hoher Empfindlichkeit, Ringleitung, mit Trenner|NFXI-VIEW|G 219062||||
+multi_co|Notifier|IRX-751CTEM-W|Mehrfachsensormelder SMART4 mit CO, Ringleitung, mit Trenner|IRX-751CTEM-W|G 207056||||
+smoke|Notifier|NFSTI-OPT|Optischer Rauchmelder mit Selbsttest, Ringleitung|NFSTI-OPT|G 222063||||
+multi|Notifier|NFSTI-SMT2|Mehrfachsensormelder optisch-thermisch mit Selbsttest, Ringleitung|NFSTI-SMT2|G 222064||||
+heat_max|Notifier|NFSTI-THE|Thermomelder mit Selbsttest, Ringleitung|NFSTI-THE|G 222062||||
+smoke|Notifier|IDX-751 AE|Optischer Rauchmelder, Ex-Ausführung, Ringleitung|IDX-751 AE|G 209130||||
+callpoint|Notifier|NFXI-DKME-R|Handmelder rot, EN 54-11, Ringleitung, mit Trenner|NFXI-DKME-R|G 224003||||
+callpoint|Notifier|NFXI-DKME-B|Handmelder blau, Ringleitung, mit Trenner|NFXI-DKME-B|||||
+callpoint|Notifier|NFXI-DKME-W|Handmelder weiß, Ringleitung, mit Trenner|NFXI-DKME-W|||||
+callpoint|Notifier|M700 DKM KR IP66|Handfeuermelder rot, IP66, Ringleitung|M700 DKM KR IP66|||||
+fire_module|Notifier|M701E|Steuermodul, 1 Ausgang, Ringleitung, mit Trenner|M701E|||||
+fire_module|Notifier|M701E-240|Steuermodul, 1 Ausgang 250 V, Ringleitung, mit Trenner|M701E-240|G 222011||||
+fire_module|Notifier|M710E|Überwachungsmodul, 1 Eingang, Ringleitung, mit Trenner|M710E|G 222006||||
+fire_module|Notifier|M720E|Überwachungsmodul, 2 Eingänge, Ringleitung, mit Trenner|M720E|G 222005||||
+fire_module|Notifier|M721E|Überwachungsmodul, 2 Eingänge und 1 Ausgang, Ringleitung, mit Trenner|M721E|G 222004||||
+fire_module|Notifier|M710E-CZR|Anschluss einer konventionellen Meldergruppe, Ringleitung, mit Trenner|M710E-CZR|G 210089||||
+fire_module|Notifier|M721-SST|Standardschnittstelle Löschen, Ringleitung|M721-SST|G 213001||||
+fire_module|Notifier|NFXI-MM10|Überwachungsmodul, 10 Eingänge, Ringleitung|NFXI-MM10|||||
+fire_module|Notifier|NFXI-RM6|Steuermodul, 6 Ausgänge, Ringleitung|NFXI-RM6|||||
+beam|Notifier|NFXI-BEAM-E|Linienförmiger Rauchmelder, Ringleitung|NFXI-BEAM-E|||||
+beam|Notifier|NFXI-BEAM-TE|Linienförmiger Rauchmelder, Ringleitung, ferntestfähig|NFXI-BEAM-TE|||||
+beam|Notifier|NFXI-OSI-RIE|Linienförmiger Rauchmelder OSID mit Reflektor, Ringleitung|NFXI-OSI-RIE|||||
+fire_strobe|Notifier|WRA-PC-I02|Optischer Signalgeber für die Wand, Blitz rot, Gehäuse weiß, EN 54-23, Ringleitung, mit Trenner|WRA-PC-I02|G 223073||||
+fire_strobe|Notifier|WRA-RC-I02|Optischer Signalgeber für die Wand, Blitz rot, Gehäuse rot, EN 54-23, Ringleitung, mit Trenner|WRA-RC-I02|G 223073||||
+fire_strobe|Notifier|WRL-PC-I02|Optischer Signalgeber für die Wand, Blitz rot, Gehäuse weiß, geringer Strom, Ringleitung, mit Trenner|WRL-PC-I02|G 223074||||
+fire_strobe|Notifier|WRL-RC-I02|Optischer Signalgeber für die Wand, Blitz rot, Gehäuse rot, geringer Strom, Ringleitung, mit Trenner|WRL-RC-I02|G 223074||||
+fire_sounder|Notifier|WSO-PR-I02|Akustischer Signalgeber für die Wand, rot, Ringleitung, mit Trenner|WSO-PR-I02|G 212160||||
+fire_sounder|Notifier|WSO-PP-I02|Akustischer Signalgeber für die Wand, weiß, Ringleitung, mit Trenner|WSO-PP-I02|G 212160||||
+fire_combi|Notifier|WSS-PR-I02|Akustischer Signalgeber mit Blitz rot, Ringleitung, mit Trenner|WSS-PR-I02|G 212160||||
+fire_combi|Notifier|WSS-PC-I02|Akustischer Signalgeber mit Blitz klar, Ringleitung, mit Trenner|WSS-PC-I02|G 212160||||
+fire_strobe|Notifier|WST-PC-I02|Optischer Signalgeber, Blitz klar, Ringleitung, mit Trenner|WST-PC-I02|||||
+fire_strobe|Notifier|WST-PA-I02|Optischer Signalgeber, Blitz orange, Ringleitung, mit Trenner|WST-PA-I02|||||
+fire_sounder|Notifier|BSO-PP-I02|Meldersockel mit Signalton, weiß, Ringleitung, mit Trenner|BSO-PP-I02|G 212160||||
+fire_combi|Notifier|DSS-PC-I02|Meldersockel mit Signalton und Blitz, EN 54-23 Kategorie O, Ringleitung, mit Trenner|DSS-PC-I02|||||
+fire_combi|Notifier|BRS-PC-I02|Meldersockel mit Signalton und Blitz, EN 54-23 Kategorie C, Ringleitung, mit Trenner|BRS-PC-I02|||||
+fire_combi|Notifier|BRH-PC-I02|Meldersockel mit Signalton und hellem Blitz, EN 54-23 Kategorie C, Ringleitung, mit Trenner|BRH-PC-I02|||||
+fire_strobe|Notifier|BGL-PC-I02|Meldersockel mit Blitz, EN 54-23 Kategorie C, Ringleitung, mit Trenner|BGL-PC-I02|||||
+fire_sounder|Notifier|NBS3D|Meldersockel mit Signalton, konventionell, weiß|NBS3D|||||
+smoke|Notifier|SD-851E A|Optischer Rauchmelder Serie 800, konventionell|SD-851E A|G 202013||||
+multi|Notifier|SD-851TE A|Mehrfachsensormelder Serie 800, konventionell|SD-851TE A|G 202019||||
+heat_max|Notifier|FD-851TE A|Thermomaximalmelder Serie 800, konventionell|FD-851TE A|||||
+heat_max|Notifier|FD-851HTE A|Thermomaximalmelder Serie 800, hohe Temperatur, konventionell|FD-851HTE A|G 202017||||
+heat_diff|Notifier|FD-851RE A|Thermodifferentialmelder Serie 800, konventionell|FD-851RE A|G 202015||||
+multi|Notifier|ECO1002 A|Mehrfachsensormelder Serie ECO 1000, konventionell|ECO1002 A|G 201067||||
+smoke|Notifier|ECO1003 A|Optischer Rauchmelder Serie ECO 1000, konventionell|ECO1003 A|G 201060||||
+heat_max|Notifier|ECO1004T A|Thermomaximalmelder Serie ECO 1000, konventionell|ECO1004T A|G 204042||||
+heat_diff|Notifier|ECO1005 A|Thermodifferentialmelder Serie ECO 1000, konventionell|ECO1005 A|G 201016||||
+heat_max|Notifier|ECO1005T A|Thermomaximalmelder Serie ECO 1000, 58 °C, konventionell|ECO1005T A|G 201073||||
+callpoint|Notifier|DKM KR|Handfeuermelder rot, konventionell|DKM KR|G 296033||||
+aspirating|Notifier|NFXI-ASD11-HS|Ansaugrauchmelder FAAST LT, 1 Rohr, 1 Melder, für die Ringleitung, 24 V nötig|NFXI-ASD11-HS|G 215094||||
+aspirating|Notifier|NFXI-ASD12-HS|Ansaugrauchmelder FAAST LT, 1 Rohr, 2 Melder, für die Ringleitung, 24 V nötig|NFXI-ASD12-HS|G 215094||||
+aspirating|Notifier|NFXI-ASD22-HS|Ansaugrauchmelder FAAST LT, 2 Rohre, 2 Melder, für die Ringleitung, 24 V nötig|NFXI-ASD22-HS|G 215094||||
+aspirating|Notifier|FLX-010|Ansaugrauchmelder FAAST Flex, 1 Rohr|FLX-010|G 221059||||
+aspirating|Notifier|FLX-020|Ansaugrauchmelder FAAST Flex, 2 Rohre|FLX-020|G 221059||||
+beam|Notifier|OSI-10|Empfänger OSID, 7 Grad, bis 150 m|OSI-10|G 211072||||
+beam|Notifier|OSI-90|Empfänger OSID, 80 Grad, bis 68 m|OSI-90|G 211072||||
+line_heat|Notifier|LWM-PACC|Linienförmiger Wärmemelder|762291|G 220006||||
+flame|Notifier|RIV-601P/F|Infrarot-Flammenmelder|RIV-601P/F|||||
+fire_sounder|Notifier|N120|Akustischer Signalgeber 120 dB|766424|G 210106||||
+fire_sounder|Notifier|PA 1|Akustischer Signalgeber, rot|766432|G 212115||||
+fire_sounder|Notifier|PA 5|Akustischer Signalgeber, rot|766433|G 212115||||
+fire_sounder|Notifier|PA 10|Akustischer Signalgeber, rot|766434|G 212191||||
+fire_strobe|Notifier|PY X-S-05 CL|Blitzleuchte, Blitz weiß, 5 Joule|766435|G 212186||||
+fire_strobe|Notifier|PY X-S-05 RD|Blitzleuchte, Blitz rot, 5 Joule|766436|G 212186||||
+fire_strobe|Notifier|PY X-M-10-SSM CL|Blitzleuchte, Blitz weiß, 10 Joule|766437|G 216036||||
+fire_strobe|Notifier|PY X-M-10-SSM RD|Blitzleuchte, Blitz rot, 10 Joule|766438|G 216036||||
+fire_sounder|Notifier|CWSO-RR-S1|Akustischer Signalgeber, rot|CWSO-RR-S1|G 215015||||
+fire_sounder|Notifier|CWSO-WW-S1|Akustischer Signalgeber, weiß|CWSO-WW-S1|G 215015||||
+fire_sounder|Notifier|CWSO-RR-W1|Akustischer Signalgeber, rot, tiefer Sockel|CWSO-RR-W1|G 215015||||
+fire_sounder|Notifier|CWSO-WW-W1|Akustischer Signalgeber, weiß, tiefer Sockel|CWSO-WW-W1|G 215015||||
+fire_combi|Notifier|CWSS-RR-S5|Akustischer Signalgeber mit Blitz, rot, Blitz rot, EN 54-23|CWSS-RR-S5|G 215013||||
+fire_combi|Notifier|CWSS-WW-S5|Akustischer Signalgeber mit Blitz, weiß, Blitz weiß, EN 54-23|CWSS-WW-S5|G 215013||||
+fire_combi|Notifier|CWSS-WR-S5|Akustischer Signalgeber mit Blitz, weiß, Blitz rot, EN 54-23|CWSS-WR-S5|G 215013||||
+fire_combi|Notifier|CWSS-RW-S5|Akustischer Signalgeber mit Blitz, rot, Blitz weiß, EN 54-23|CWSS-RW-S5|G 215013||||
+fire_strobe|Notifier|CWST-RR-S5|Optischer Signalgeber, rot, Blitz rot, EN 54-23|CWST-RR-S5|G 215016||||
+fire_strobe|Notifier|CWST-WW-S5|Optischer Signalgeber, weiß, Blitz weiß, EN 54-23|CWST-WW-S5|G 215016||||
+fire_strobe|Notifier|CWST-RW-S5|Optischer Signalgeber, rot, Blitz weiß, EN 54-23|CWST-RW-S5|G 215016||||
+fire_strobe|Notifier|CWST-WA-S7|Optischer Signalgeber, weiß, Blitz gelb|CWST-WA-S7|||||
+fbf|Notifier|FBF 2001|Feuerwehrbedienfeld nach DIN 14661|FBF 2001|G 299034||||
+fbf|Notifier|FBF 2003|Feuerwehrbedienfeld nach DIN 14661|9102.0639|G 205053||||
+fat|Notifier|FAT 2002|Feuerwehranzeigetableau nach DIN 14662|9102.0079|G 203086||||
+fat|Notifier|FAT 2002 RE|Feuerwehranzeigetableau, redundant|9102.0082|G 203086||||
+fat|Notifier|FAT 4000 INSPIRE|Feuerwehranzeigetableau, redundant, für INSPIRE|784735|G 213058||||
+fibs|Notifier|FIBS-A4-S2|Feuerwehr-Informations- und Bediensystem|9102.0154|||||
+fibs|Notifier|FIBS-A3-S2|Feuerwehr-Informations- und Bediensystem|9102.0136|||||
+fibs|Notifier|FIBS-A4-S2-RE-V2|Feuerwehr-Informations- und Bediensystem, redundant|FIBS-A4-S2-RE-V2|||||
+fibs|Notifier|FIBS-A3-S2-RE-V2|Feuerwehr-Informations- und Bediensystem, redundant|FIBS-A3-S2-RE-V2|||||
+fire_panel|Notifier|INSPIRE E10|Brandmelderzentrale, 6 Modulplätze|HOP-131-206|G 221062||||
+fire_panel|Notifier|INSPIRE E15|Brandmelderzentrale, 12 Modulplätze|HOP-134-412|G 221062||||
+fire_panel|Notifier|NF 50-A|Brandmelderzentrale, 1 Ring|002-456-002|G 202097||||
+fire_panel|Notifier|NF 50|Brandmelderzentrale, 1 Ring|002-463-002|G 202099||||
+fire_panel|Notifier|NF 50-S|Brandmelderzentrale, 1 Ring, großer Akku|002-461-002|G 202099||||
+fire_panel|Notifier|NF 300|Brandmelderzentrale, 2 Ringe|002-303|G 201019||||
+fire_panel|Notifier|NF 3000|Brandmelderzentrale, bis 8 Ringe|020-538-002|G 201020||||
+fire_panel|Notifier|NF 500|Brandmelderzentrale, 2 Ringe, netzwerkfähig|002-458|G 201021||||
+fire_panel|Notifier|NF 5000|Brandmelderzentrale, bis 8 Ringe, netzwerkfähig|020-761-002|G 201022||||
+fire_panel|Notifier|NFS 4|Brandmelderzentrale für konventionelle Melder, 4 Gruppen|002-477-149|||||
+fire_panel|Notifier|NFS 8|Brandmelderzentrale für konventionelle Melder, 8 Gruppen|002-477-189|||||
+fire_panel|Notifier|NFS 8V|Brandmelderzentrale für konventionelle Melder, 8 Gruppen|002-478-189|G 209145||||
+fire_psu|Notifier|BF362-1|Netzgerät 24 V, 1,5 A|BF362-1|G 209196||||
+fire_psu|Notifier|BF562-5|Netzgerät 24 V, 5 A|BF562-5|G 220016||||
+smoke|Hertek|Soteria optischer Rauchmelder BIM576|Optischer Rauchmelder, Ringleitung|BIM576|G 216027||||
+heat_diff|Hertek|Soteria Thermomelder BIM577|Thermomelder, Ringleitung|BIM577|G 216026||||
+multi|Hertek|Soteria Multisensormelder BIM578|Mehrfachsensormelder, opt./therm., Ringleitung|BIM578|G 216028||||
+multi|Hertek|Soteria Multisensormelder BIM578.B|Mehrfachsensormelder, opt./therm., Ringleitung|BIM578.B|G 222016||||
+multi|Hertek|Soteria Multisensormelder BIM573|Mehrfachsensormelder, Dual opt./therm., Ringleitung|BIM573|||||
+multi_co|Hertek|Soteria Multisensormelder BIM574|Mehrfachsensormelder mit CO, Dual opt./therm./CO, Ringleitung|BIM574|||||
+smoke|Hertek|Soteria Dimension deckenbündiger Rauchmelder BIM820|Optischer Rauchmelder, weiß, Ringleitung|BIM820|G 218020||||
+smoke|Hertek|Soteria Dimension deckenbündiger Rauchmelder BIM821|Optischer Rauchmelder, vandalismussicher, Ringleitung|BIM821|G 218021||||
+smoke|Hertek|Discovery optischer Rauchmelder BIM521|Optischer Rauchmelder, Ringleitung|BIM521|G 299037||||
+multi|Hertek|Discovery Multisensormelder BIM523|Mehrfachsensormelder, opt./therm., Ringleitung|BIM523|G 299038||||
+heat_diff|Hertek|Discovery Thermomelder BIM528|Thermomelder, Ringleitung|BIM528|G 299039||||
+multi_co|Hertek|Discovery Multisensormelder BIM531|Mehrfachsensormelder mit CO, CO/therm., Ringleitung|BIM531|G 215018||||
+callpoint|Hertek|Intelligenter Handmelder BIM245|Handmelder, Kunststoff, rot, Haus/Flamme, IP52, Isolator, Ringleitung|BIM245|G 220044||||
+callpoint|Hertek|Intelligenter Handmelder BIM246|Handmelder, Kunststoff, blau, IP52, Isolator, Ringleitung|BIM246|||||
+callpoint|Hertek|XP95 Handfeuermelder BIM200|Handmelder, ABS, rot, Haus/Flamme, IP42, Isolator, Ringleitung|BIM200|G 297059||||
+callpoint|Hertek|XP95 Handfeuermelder BIM201|Handmelder, ABS, rot, FW + Haus/Flamme, IP42, Isolator, Ringleitung|BIM201|||||
+callpoint|Hertek|XP95 Handmelder BIM202|Handmelder, ABS, blau, Hausalarm, IP42, Isolator, Ringleitung|BIM202|||||
+callpoint|Hertek|XP95 Handmelder BIM203|Handmelder, ABS, gelb, ohne Beschriftung, IP42, Isolator, Ringleitung|BIM203|||||
+callpoint|Hertek|XP95 Handmelder BIM207|Handmelder, ABS, grün, ohne Beschriftung, IP42, Isolator, Ringleitung|BIM207|||||
+callpoint|Hertek|XP95 Handfeuermelder BIM230|Handmelder, Metall, Haus/Flamme, IP42, Isolator, Ringleitung|BIM230|G 297059||||
+callpoint|Hertek|XP95 Handfeuermelder BIM231|Handmelder, Metall, rot, FW + Haus/Flamme, IP42, Isolator, Ringleitung|BIM231|||||
+callpoint|Hertek|XP95 Handmelder BIM232|Handmelder, Metall, blau, Hausalarm, IP42, Isolator, Ringleitung|BIM232|||||
+callpoint|Hertek|XP95 Handmelder BIM233|Handmelder, Metall, gelb, ohne Beschriftung, IP42, Isolator, Ringleitung|BIM233|||||
+callpoint|Hertek|Discovery/Core EN54-Handfeuermelder BIM430|Handmelder, Isolator, rot, Ringleitung|BIM430|G 216017||||
+fire_module|Hertek|Intelligentes 1 Eing.-Modul BRT670|Modul, Ringleitung|BRT670|G 217055||||
+fire_module|Hertek|Intelligentes 2 Eing.-Modul BRT676|Modul, Ringleitung|BRT676|G 217062||||
+fire_module|Hertek|Intelligentes 1 Eing./ 1 Rel.-Modul BRT671|Modul, Ringleitung|BRT671|G 217056||||
+fire_module|Hertek|Intelligentes 2 Eing./ 1 Rel. 250V Modul BRT674|Modul, Ringleitung|BRT674|G 217057||||
+fire_module|Hertek|Intelligentes 2 Eing./ 2 Rel.-Modul BRT675|Modul, Ringleitung|BRT675|G 217058||||
+fire_module|Hertek|XP95 1 Eing. Grenzwertmeldermodul BRT490|Modul, Ringleitung|BRT490|G 201094||||
+fire_module|Hertek|XP95 1 Ausg. Signalgebermodul BRT492|Modul, Ringleitung|BRT492|G 201095||||
+fire_module|Hertek|Intelligentes 1 Eing. Einbaumodul BRT673|Modul, Ringleitung|BRT673|G 217059||||
+fire_module|Hertek|Intelligentes 1 Eing./ 1 Rel. Einbaumodul BRT672|Modul, Ringleitung|BRT672|G 217060||||
+fire_module|Hertek|XP95 1 Eing. Mini Einbaumodul BRT485|Modul, Ringleitung|BRT485|G 210034||||
+fire_module|Hertek|XP95 1 Eing. Grenzwertmelder Einbaumodul BRT490D|Modul, Ringleitung|BRT490D|||||
+fire_module|Hertek|XP95 1 Ausg. Signalgeber Einbaumodul BRT492D|Modul, Ringleitung|BRT492D|||||
+fire_sounder|Hertek|Soteria Slicer Sockelsirene BIM860|Akustischer Signalgeber, Ringleitung|BIM860|G 221038||||
+fire_sounder|Hertek|XP95 Loop-Sockelsirene BIM643|Akustischer Signalgeber, DIN-Ton, mit Isolator, Ringleitung|BIM643|G 207009||||
+fire_sounder|Hertek|Discovery Loop-Sockelsirene BIM647|Akustischer Signalgeber, Mehrton, mit Isolator, Ringleitung|BIM647|G 215029||||
+fire_strobe|Hertek|Soteria Slicer Signalleuchte BIM861|Optischer Signalgeber, Licht weiß, Ringleitung|BIM861|G 221039||||
+fire_strobe|Hertek|Soteria Slicer Signalleuchte BIM862|Optischer Signalgeber, Licht rot, Ringleitung|BIM862|G 221040||||
+fire_strobe|Hertek|XP95 Loop-Sockelblitzleuchte BIM614|Optischer Signalgeber, EN54-23, Kategorie O, Ringleitung|BIM614|G 218093||||
+fire_combi|Hertek|Soteria Slicer Sirene mit Signalleuchte BIM863|Akustischer Signalgeber mit Blitz, Licht weiß, Ringleitung|BIM863|G 221041||||
+fire_combi|Hertek|Soteria Slicer Sirene mit Signalleuchte BIM864|Akustischer Signalgeber mit Blitz, Licht rot, Ringleitung|BIM864|G 221042||||
+fire_combi|Hertek|Discovery Loop-Sockelsignalgeber-Kombination BIM634|Akustischer Signalgeber mit Blitz, EN54-3 und 23, Kategorie O, Ringleitung|BIM634|G 218091||||
+fire_sounder|Hertek|Soteria Sirene BIM840|Akustischer Signalgeber, rot, Ringleitung|BIM840|||||
+fire_sounder|Hertek|Soteria Sirene BIM841|Akustischer Signalgeber, weiß, Ringleitung|BIM841|||||
+fire_sounder|Hertek|XP95 Sonos Loop-Mehrtonsirene BIM640|Akustischer Signalgeber, rot, DIN-Ton/Slow Whoop, Ringleitung|BIM640|G 212187||||
+fire_sounder|Hertek|XP95 Sonos Loop-Mehrtonsirene BIM641|Akustischer Signalgeber, weiß, DIN-Ton/Slow Whoop, Ringleitung|BIM641|G 212187||||
+fire_strobe|Hertek|Soteria Signalleuchte BIM844|Optischer Signalgeber, Licht weiß, Ringleitung|BIM844|||||
+fire_strobe|Hertek|Soteria Signalleuchte BIM845|Optischer Signalgeber, Licht rot, Ringleitung|BIM845|||||
+fire_strobe|Hertek|XP95 Loop-Blitzleuchte BIM670|Optischer Signalgeber, rot, EN54-23, Kategorie C-3-8, Ringleitung|BIM670|G 217033||||
+fire_strobe|Hertek|XP95 Loop-Blitzleuchte BIM670.R|Optischer Signalgeber, rot, EN54-23, Kategorie C-3-8, Ringleitung|BIM670.R|G 222054||||
+fire_strobe|Hertek|XP95 Loop-Blitzleuchte BIM671|Optischer Signalgeber, weiß, EN54-23, Kategorie C-3-8, Ringleitung|BIM671|G 217036||||
+fire_strobe|Hertek|XP95 Loop-Blitzleuchte BIM671.R|Optischer Signalgeber, weiß, EN54-23, Kategorie C-3-8, Ringleitung|BIM671.R|G 222055||||
+fire_strobe|Hertek|XP95 Loop-Blitzleuchte BIM674|Optischer Signalgeber, rot, EN54-23, Kategorie W-2,4-6, Ringleitung|BIM674|G 217032||||
+fire_strobe|Hertek|XP95 Loop-Blitzleuchte BIM674.R|Optischer Signalgeber, rot, EN54-23, Kategorie W-2,4-6, Ringleitung|BIM674.R|G 222052||||
+fire_strobe|Hertek|XP95 Loop-Blitzleuchte BIM675|Optischer Signalgeber, weiß, EN54-23, Kategorie W-2,4-6, Ringleitung|BIM675|G 217035||||
+fire_strobe|Hertek|XP95 Loop-Blitzleuchte BIM675.R|Optischer Signalgeber, weiß, EN54-23, Kategorie W-2,4-6, Ringleitung|BIM675.R|G 222053||||
+fire_strobe|Hertek|XP95 Sonos Loop-Signalleuchte BIM625|Optischer Signalgeber, rot, Ringleitung|BIM625|||||
+fire_strobe|Hertek|XP95 Sonos Loop-Signalleuchte BIM626|Optischer Signalgeber, klarglas, Ringleitung|BIM626|||||
+fire_combi|Hertek|Soteria Sirene mit Signalleuchte BIM850|Akustischer Signalgeber mit Blitz, rot, Licht weiß, Ringleitung|BIM850|||||
+fire_combi|Hertek|Soteria Sirene mit Signalleuchte BIM853|Akustischer Signalgeber mit Blitz, rot, Licht rot, Ringleitung|BIM853|||||
+fire_combi|Hertek|Soteria Sirene mit Signalleuchte BIM851|Akustischer Signalgeber mit Blitz, weiß, Licht weiß, Ringleitung|BIM851|||||
+fire_combi|Hertek|Soteria Sirene mit Signalleuchte BIM852|Akustischer Signalgeber mit Blitz, weiß, Licht rot, Ringleitung|BIM852|||||
+fire_combi|Hertek|Discovery Sonos Loop-Kombisignalgeber BIM638|Akustischer Signalgeber mit Blitz, rot, Mehrton, Ringleitung|BIM638|||||
+fire_combi|Hertek|Discovery Sonos Loop-Kombisignalgeber BIM639|Akustischer Signalgeber mit Blitz, klarglas, Mehrton, Ringleitung|BIM639|||||
+fire_combi|Hertek|XP95 Sonos Loop-Kombisignalgeber BIM645|Akustischer Signalgeber mit Blitz, rot, DIN-Ton/Slow Whoop, Ringleitung|BIM645|||||
+fire_combi|Hertek|XP95 Sonos Loop-Kombisignalgeber BIM646|Akustischer Signalgeber mit Blitz, klarglas, DIN-Ton/Slow Whoop, Ringleitung|BIM646|||||
+remote_led|Hertek|Melderparallelanzeige BRT606|Melderparallelanzeige, konventionell, 24V|BRT606|G 208160||||
+fire_sounder|Hertek|Plattformsirene Squashni BRT616|Akustischer Signalgeber, weiß, Mehrton|BRT616|G 206022||||
+fire_sounder|Hertek|Mehrtonsirene Askari Compact BRT901|Akustischer Signalgeber, für uP-Montage, rot, Mehrton|BRT901|G 206025||||
+fire_sounder|Hertek|Mehrtonsirene Askari Compact BRT902|Akustischer Signalgeber, für uP-Montage, weiß, Mehrton|BRT902|G 206025||||
+fire_sounder|Hertek|Starktonsirene Symphoni BRT614|Akustischer Signalgeber, rot, Mehrton, IP21C, 120dB(A)|BRT614|G 206027||||
+fire_sounder|Hertek|Starktonsirene Symphoni BRT643|Akustischer Signalgeber, rot, Mehrton, IP66, 120dB(A)|BRT643|G 206027||||
+fire_sounder|Hertek|Mehrtonsirene PA 1 LV DC BRT980|Akustischer Signalgeber, rot, IP66|BRT980|G 212115||||
+fire_sounder|Hertek|Mehrtonsirene PA 1 LV DC BRT981|Akustischer Signalgeber, weiß, IP66|BRT981|G 212115||||
+fire_sounder|Hertek|Starktonsirene PA 10 LV DC BRT982|Akustischer Signalgeber, rot, Mehrton, IP66, 117dB(A)|BRT982|G 212191||||
+fire_sounder|Hertek|Starktonsirene PA 20 LV DC BRT983|Akustischer Signalgeber, rot, Mehrton, IP66, 122dB(A)|BRT983|G 212191||||
+fire_sounder|Hertek|Mehrtonsirene Symphoni BRT640|Akustischer Signalgeber, rot, mit Sprachausgabe|BRT640|||||
+fire_sounder|Hertek|Mehrtonsirene Symphoni BRT641|Akustischer Signalgeber, weiß, mit Sprachausgabe|BRT641|||||
+fire_strobe|Hertek|Blitzleuchte Solista LX BRT905|Optischer Signalgeber, rot, EN54-23, Kategorie W 2,4-7,5|BRT905|G 214067||||
+fire_strobe|Hertek|Blitzleuchte Solista LX BRT906|Optischer Signalgeber, weiß, EN54-23, Kategorie W 2,4-7,5|BRT906|G 214067||||
+fire_strobe|Hertek|Blitzleuchte Solista LX BRT907|Optischer Signalgeber, rot, EN54-23, Kategorie C 3,0-7,3|BRT907|G 214069||||
+fire_strobe|Hertek|Blitzleuchte Solista LX BRT908|Optischer Signalgeber, weiß, EN54-23, Kategorie C 3,0-7,3|BRT908|G 214069||||
+fire_strobe|Hertek|Signalleuchte Solex 10 BRT620|Optischer Signalgeber, gelb/orange/bernstein, IP21C|BRT620|G 207018||||
+fire_strobe|Hertek|Signalleuchte Solex 10 BRT622|Optischer Signalgeber, rot, IP21C|BRT622|G 207018||||
+fire_strobe|Hertek|Signalleuchte Solex 10 BRT623|Optischer Signalgeber, grün, IP21C|BRT623|G 207018||||
+fire_strobe|Hertek|Signalleuchte PB2010 BRT975.1|Optischer Signalgeber, gelb, IP55|BRT975.1|||||
+fire_strobe|Hertek|Blitzleuchte Sonos Pulse BRT962|Optischer Signalgeber, rot, EN54-23, Kategorie W 2,4-7,5, Blitz rot|BRT962|G 214107||||
+fire_strobe|Hertek|Blitzleuchte Sonos Pulse BRT963|Optischer Signalgeber, rot, EN54-23, Kategorie W 3,1-11,3, Blitz weiß|BRT963|G 214105||||
+fire_strobe|Hertek|Blitzleuchte Sonos Pulse BRT964|Optischer Signalgeber, weiß, EN54-23, Kategorie W 2,4-7,5, Blitz rot|BRT964|G 214107||||
+fire_strobe|Hertek|Blitzleuchte Sonos Pulse BRT965|Optischer Signalgeber, weiß, EN54-23, Kategorie W 3,1-11,3, Blitz weiß|BRT965|G 214105||||
+fire_strobe|Hertek|Blitzleuchte Sonos Pulse BRT966|Optischer Signalgeber, weiß, EN54-23, Kategorie C 3,0-8,9, Blitz rot|BRT966|G 214107||||
+fire_strobe|Hertek|Blitzleuchte Sonos Pulse BRT967|Optischer Signalgeber, weiß, EN54-23, Kategorie C 3,0-15,0, Blitz weiß|BRT967|G 214105||||
+fire_strobe|Hertek|Blitzleuchte PYX-S-05 BRT976|Optischer Signalgeber, rot, EN54-23, Kategorie O 6,3-8,4-11,1, Blitz weiß|BRT976|G 212186||||
+fire_strobe|Hertek|Blitzleuchte PYX-S-05 BRT977|Optischer Signalgeber, rot, EN54-23, Kategorie O 3,2-2,2-4,1, Blitz rot|BRT977|G 212186||||
+fire_strobe|Hertek|Blitzleuchte PYX-M-05 BRT978|Optischer Signalgeber, rot, EN54-23, Kategorie O 6,4-12,6-13,6, Blitz weiß|BRT978|G 216036||||
+fire_strobe|Hertek|Blitzleuchte PYX-M-05 BRT979|Optischer Signalgeber, weiß, EN54-23, Kategorie O 4,0-7,6-8,6, Blitz rot|BRT979|G 216036||||
+fire_strobe|Hertek|Blitzleuchte PYX-M-10 BRT988|Optischer Signalgeber, rot, EN54-23, Kategorie O 10,0-18,0-22,6, Blitz weiß|BRT988|G 216036||||
+fire_strobe|Hertek|Blitzleuchte PYX-M-10 BRT989|Optischer Signalgeber, weiß, EN54-23, Kategorie O 7,0-11,2-14,0, Blitz rot|BRT989|G 216036||||
+fire_combi|Hertek|Kombisignalgeber Rolp LX BRT935|Akustischer Signalgeber mit Blitz, rot, EN54-3 und 23, Kategorie W 2,4-7,5, Blitz rot|BRT935|G 206019||||
+fire_combi|Hertek|Kombisignalgeber Rolp LX BRT936|Akustischer Signalgeber mit Blitz, weiß, EN54-3 und 23, Kategorie W 2,4-7,5, Blitz rot|BRT936|G 206019||||
+fire_combi|Hertek|Kombisignalgeber Sonos Pulse BRT968|Akustischer Signalgeber mit Blitz, rot, EN54-3 und 23, Kategorie W 2,4-7,5, Blitz rot|BRT968|G 214108||||
+fire_combi|Hertek|Kombisignalgeber Sonos Pulse BRT969|Akustischer Signalgeber mit Blitz, rot, EN54-3 und 23, Kategorie W 3,1-11,3, Blitz weiß|BRT969|G 214106||||
+fire_combi|Hertek|Kombisignalgeber PAX 1-05 BRT985|Akustischer Signalgeber mit Blitz, rot, EN54-3 und 23, Kategorie O 3,1-4,9-5,6, Blitz rot|BRT985|G 212188||||
+fire_combi|Hertek|Kombisignalgeber PAX 1-05 BRT984|Akustischer Signalgeber mit Blitz, weiß, EN54-3 und 23, Kategorie O 4,1-7,0-11,0, Blitz weiß|BRT984|G 212188||||
+fire_module|Hertek|REACH Hub-Funkloopkoppler BIM360|Modul, mit Isolator, max. 32 Geräte anschließbar, Ringleitung|BIM360|||||
+callpoint|Hertek|REACH Handmelder BIM370|Handmelder, rot, Funk|BIM370|||||
+smoke|Hertek|REACH optischer Rauchmelder BIM365|Optischer Rauchmelder, Funk|BIM365|||||
+heat_diff|Hertek|REACH Thermomelder BIM366|Thermomelder, A1R, CS, Funk|BIM366|||||
+multi|Hertek|REACH Multisensormelder BIM367|Mehrfachsensormelder, Funk|BIM367|||||
+fire_sounder|Hertek|REACH Sirene BIM380|Akustischer Signalgeber, weiß, Montage unter dem Melder, Funk|BIM380|||||
+fire_sounder|Hertek|REACH Sirene BIM381|Akustischer Signalgeber, rot, Wandmontage, Funk|BIM381|||||
+fire_sounder|Hertek|REACH Sirene BIM382|Akustischer Signalgeber, weiß, Wandmontage, Funk|BIM382|||||
+fire_combi|Hertek|REACH Kombisignalgeber BIM383|Akustischer Signalgeber mit Blitz, rot, weißer Blitz Kl. W-2,5-7, Funk|BIM383|||||
+fire_combi|Hertek|REACH Kombisignalgeber BIM384|Akustischer Signalgeber mit Blitz, weiß, weißer Blitz Kl. W-2,5-7, Funk|BIM384|||||
+fire_combi|Hertek|REACH Kombisignalgeber BIM385|Akustischer Signalgeber mit Blitz, weiß, roter Blitz Kl. C-3-10, Montage unter dem Melder, Funk|BIM385|||||
+fire_combi|Hertek|REACH Kombisignalgeber BIM386|Akustischer Signalgeber mit Blitz, weiß, weißer Blitz Kl. C-3-15, Montage unter dem Melder, Funk|BIM386|||||
+fire_module|Hertek|REACH Eingangsmodul BIM372|Modul, Funk|BIM372|||||
+fire_module|Hertek|REACH Ausgangsmodul BIM373|Modul, Funk|BIM373|||||
+aspirating|Hertek|TITANUS MICRO·SENS BAS810|Ansaugrauchmelder, 0,5 bis 2%/m|BAS810|G 206004||||
+aspirating|Hertek|TITANUS MICRO·SENS BAS811|Ansaugrauchmelder, Room-Ident, 0,5 bis 2%/m|BAS811|G 206004||||
+aspirating|Hertek|TITANUS MICRO·SENS BAS812|Ansaugrauchmelder, 0,1 bis 2%/m|BAS812|G 206004||||
+aspirating|Hertek|TITANUS PRO·SENS BAS813|Ansaugrauchmelder, Silent, 1 Kanal, 0,5 bis 1%/m|BAS813|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS814|Ansaugrauchmelder, Silent, 1 Kanal, 0,1 bis 0,8%/m|BAS814|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS815|Ansaugrauchmelder, Silent, 1 Kanal, 0,015 bis 0,12%/m|BAS815|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS816|Ansaugrauchmelder, Silent, 2 Kanal, 0,5 bis 1%/m|BAS816|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS817|Ansaugrauchmelder, Silent, 2 Kanal, 0,1 bis 0,8%/m|BAS817|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS818|Ansaugrauchmelder, Silent, 2 Kanal mit Voralarm, 0,1 bis 0,8%/m|BAS818|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS813.1|Ansaugrauchmelder, Standard, 1 Kanal, 0,5 bis 1%/m|BAS813.1|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS814.1|Ansaugrauchmelder, Standard, 1 Kanal, 0,1 bis 0,8%/m|BAS814.1|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS815.1|Ansaugrauchmelder, Standard, 1 Kanal, 0,015 bis 0,12%/m|BAS815.1|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS816.1|Ansaugrauchmelder, Standard, 2 Kanal, 0,5 bis 1%/m|BAS816.1|G 202064||||
+aspirating|Hertek|TITANUS PRO·SENS BAS817.1|Ansaugrauchmelder, Standard, 2 Kanal, 0,1 bis 0,8%/m|BAS817.1|G 202064||||
+duct|Hertek|XP95/Discovery Luftkanalmelder BIM551|Lüftungskanalmelder, inkl. Sockel, für opt. Rauchmelder, Ringleitung|BIM551|||||
+duct|Hertek|S65 Luftkanalmelder BKM553|Lüftungskanalmelder, inkl. Sockel, für opt. Rauchmelder, konventionell|BKM553|||||
+duct|Hertek|Orbis Luftkanalmelder BKM554|Lüftungskanalmelder, inkl. Sockel, für opt. Rauchmelder, konventionell|BKM554|||||
+beam|Hertek|OSID 3D-UV/IR Empfänger BKM420|Linienförmiger Rauchmelder, 7 Grad Sichtfeld|BKM420|G 211072||||
+beam|Hertek|Linearer Rauchmelder Firebeam Xtra BKM530|Linienförmiger Rauchmelder, 7-70m|BKM530|G 206056||||
+beam|Hertek|Linearer Rauchmelder Firebeam BLUE BKM539|Linienförmiger Rauchmelder, 7-70m|BKM539|G 221060||||
+line_heat|Hertek|Linearer Sensorthermomelder SKM-03.2 BLACK BKM403|Linienförmiger Wärmemelder, integrierend|BKM403|G 221005||||
+smoke|Hertek|Orbis optischer Rauchmelder BKM620|Optischer Rauchmelder, Ex-Ausführung, konventionell|BKM620|G 207027||||
+multi|Hertek|Orbis Multisensormelder BKM621|Mehrfachsensormelder, opt./therm., Ex-Ausführung, konventionell|BKM621|G 207028||||
+heat_diff|Hertek|Orbis Thermodifferentialmelder BKM622|Thermomelder, A1R, Ex-Ausführung, konventionell|BKM622|G 207020||||
+heat_max|Hertek|Orbis Thermomaximalmelder BKM623|Thermomaximalmelder, A1S, Ex-Ausführung, konventionell|BKM623|||||
+heat_max|Hertek|Orbis Thermomaximalmelder BKM624|Thermomaximalmelder, A2S, Ex-Ausführung, konventionell|BKM624|||||
+heat_diff|Hertek|Orbis Thermodifferentialmelder BKM625|Thermomelder, BR, Ex-Ausführung, konventionell|BKM625|||||
+heat_max|Hertek|Orbis Thermomaximalmelder BKM626|Thermomaximalmelder, BS, Ex-Ausführung, konventionell|BKM626|||||
+heat_diff|Hertek|Orbis Thermodifferentialmelder BKM627|Thermomelder, CR, Ex-Ausführung, konventionell|BKM627|||||
+heat_max|Hertek|Orbis Thermomaximalmelder BKM628|Thermomaximalmelder, CS, Ex-Ausführung, konventionell|BKM628|G 207025||||
+callpoint|Hertek|XP95 EN54-Handmelder BIM580|Handmelder, rot, Ex-Ausführung, IP65, Ringleitung|BIM580|||||
+callpoint|Hertek|Ex-Handfeuermelder BKM221|Handmelder, ABS, rot, Haus/Flamme, IP66, zum Anschluss an intelligentem Eing.-Modul, konventionell|BKM221|G 206113||||
+fire_sounder|Hertek|Ex-Mehrtonsirene BExS110d BRT654|Akustischer Signalgeber, rot, zum Direktanschluss, IP66|BRT654|G 209081||||
+flame|Hertek|XP95 UV-Flammenmelder BIM660|Flammenmelder, Ringleitung|BIM660|||||
+flame|Hertek|XP95 UV-/IR2-Flammenmelder BIM661|Flammenmelder, Ringleitung|BIM661|||||
+flame|Hertek|XP95 IR3-Flammenmelder BIM662|Flammenmelder, Ringleitung|BIM662|||||
+flame|Hertek|UV-Flammenmelder BKM250.1|Flammenmelder, Industrieausführung, konventionell|BKM250.1|G 221017||||
+flame|Hertek|IR-Flammenmelder BKM251.1|Flammenmelder, Industrieausführung, konventionell|BKM251.1|G 217027||||
+heat_max|Hertek|Thermomelder BKM255.1|Thermomaximalmelder, Industrieausführung, konventionell|BKM255.1|G 221018||||
+heat_max|Hertek|Ex-Thermomelder BKM256.1|Thermomaximalmelder, Industrieausführung, konventionell|BKM256.1|G 221018||||
+smoke|Hertek|S65 optischer Rauchmelder BKM511|Optischer Rauchmelder, konventionell|BKM511|G 200017||||
+heat_diff|Hertek|S65 Thermodifferentialmelder BKM531|Thermomelder, A1R, konventionell|BKM531|G 200059||||
+heat_diff|Hertek|S65 Thermodifferentialmelder BKM531A|Thermomelder, BR, konventionell|BKM531A|G 200060||||
+heat_diff|Hertek|S65 Thermodifferentialmelder BKM531B|Thermomelder, CR, konventionell|BKM531B|G 200061||||
+heat_max|Hertek|S65 Thermomaximalmelder BKM531C|Thermomaximalmelder, CS, konventionell|BKM531C|G 200062||||
+smoke|Hertek|Orbis optischer Rauchmelder BKM600|Optischer Rauchmelder, konventionell|BKM600|G 204039||||
+multi|Hertek|Orbis Multisensormelder BKM601|Mehrfachsensormelder, opt./therm., konventionell|BKM601|G 204040||||
+heat_diff|Hertek|Orbis Thermodifferentialmelder BKM602|Thermomelder, A1R, konventionell|BKM602|G 204033||||
+heat_max|Hertek|Orbis Thermomaximalmelder BKM603|Thermomaximalmelder, A2S, konventionell|BKM603|||||
+heat_diff|Hertek|Orbis Thermodifferentialmelder BKM604|Thermomelder, BR, konventionell|BKM604|||||
+heat_max|Hertek|Orbis Thermomaximalmelder BKM605|Thermomaximalmelder, BS, konventionell|BKM605|||||
+heat_diff|Hertek|Orbis Thermodifferentialmelder BKM606|Thermomelder, CR, konventionell|BKM606|||||
+heat_max|Hertek|Orbis Thermomaximalmelder BKM607|Thermomaximalmelder, CS, konventionell|BKM607|||||
+fat|Hertek|FAT3000|Feuerwehr-Anzeigetableau nach DIN 14662|BWP400|G 205076||||
+fbf|Hertek|FBF2003 RS485|Feuerwehr-Bedienfeld, seriell|BWP410.1|G 205053||||
+fbf|Hertek|FBF2003 RS232|Feuerwehr-Bedienfeld, seriell|BWP410.2|G 205053||||
+fibs|Hertek|FIBS-A4-S2|Feuerwehr-Informations- und Bediensystem|BWP430|G 205076||||
+fibs|Hertek|FIBS-A3-S2|Feuerwehr-Informations- und Bediensystem|BWP431|G 205076||||
+fibs|Hertek|FIBS-A4-FLD-96|Feuerwehr-Informations- und Bediensystem|BWP439|G 205076||||
+sda|Hertek|SDA3000|Schlüsseldepot-Adapter|BWP500|G 106003||||
+fsd|Hertek|FSD basic|Feuerwehr-Schlüsseldepot|BWP540.1|G 103133||||
+fse|Hertek|FSE-Abloy|Freischaltelement|BWP562|G 192034||||
+fse|Hertek|FSE-PZ|Freischaltelement|BWP560|G 199083||||
+fire_panel|Hertek|Penta 6112|Brandmelderzentrale Penta 6000, 1 Loop|BIC617|G 210044||||
+fire_panel|Hertek|Penta 6145|Brandmelderzentrale Penta 6000, 1 Loop|BIC618|G 210044||||
+fire_panel|Hertek|Penta 6418|Brandmelderzentrale Penta 6000, bis 4 Loops|BIC645|G 210044||||
+fire_panel|Hertek|Penta 6445|Brandmelderzentrale Penta 6000, bis 4 Loops|BIC646|G 210044||||
+fire_panel|Hertek|Penta 6845|Brandmelderzentrale Penta 6000, bis 8 Loops|BIC649|G 210044||||
+fire_panel|Hertek|Penta 5112|Brandmelderzentrale Penta 5000, 1 Loop|BIC217|G 210044||||
+fire_panel|Hertek|Penta 5145|Brandmelderzentrale Penta 5000, 1 Loop|BIC218|G 210044||||
+fire_panel|Hertek|Penta 5418|Brandmelderzentrale Penta 5000, bis 4 Loops|BIC245|G 210044||||
+fire_panel|Hertek|Penta 5445|Brandmelderzentrale Penta 5000, bis 4 Loops|BIC246|G 210044||||
+fire_panel|Hertek|Penta 5845|Brandmelderzentrale Penta 5000, bis 8 Loops|BIC249|G 210044||||
+fire_psu|Hertek|Netzteil BNW560|Netzteil 24 V, 2 A, davon 1 A dauernd|BNW560|G 511007||||
+fire_psu|Hertek|Netzteil BNW561|Netzteil 24 V, 3 A, davon 1,5 A dauernd|BNW561|G 511007||||
+fire_psu|Hertek|Netzteil BNW562|Netzteil 24 V, 5 A, davon 3 A dauernd|BNW562|G 511007||||
+fire_psu|Hertek|Netzteil BNW563|Netzteil 24 V, 7 A, davon 5 A dauernd|BNW563|G 511007||||
