@@ -1,7 +1,7 @@
 """Inhalte, die sich aus der Planung ergeben. Niemand trägt sie im Dokument noch einmal ein."""
 from __future__ import annotations
 
-from .. import calc, catalog, floors, hardware, heads, limits, notes, products, racks, signs
+from .. import calc, capacity, catalog, floors, hardware, heads, limits, notes, products, racks, signs
 from ..calc import _num, days_text
 from ..model import Device
 from .engine import BOX, Card, Context, Heading, Images, Pairs, Plan, Table, Text
@@ -262,6 +262,15 @@ def _ups(book, ctx):
             Text("Laufzeit gerechnet mit 90 % Wirkungsgrad und neuen Akkus.", muted=True)] if rows else []
 
 
+def _capacity(p, rec):
+    """Abgleich mit dem Rekorder: was in welcher Qualität geht."""
+    c = capacity.compare(p, rec)
+    rows = [[s.res, s.fps if s.fps != s.res else "", _num(s.mbit), f"{_num(s.tb, 2)} TB", "ja" if s.fits else "nein", "offen" if s.count is None else str(s.count), s.by] for s in c.steps]
+    return [Text(" ".join(t for t in (c.verdict, c.live) if t)),
+            Table(["Auflösung", "Bildrate", "Mbit/s", "Speicher", "Alle Kameras", "Möglich", "Grenze"], rows, [24, 18, 10, 12, 12, 10, 14], right=(2, 3, 5)),
+            Text("Möglich: Zahl der Kameras bei gleicher Mischung der Modelle. " + " ".join(c.notes), muted=True)]
+
+
 def _storage(book, ctx):
     p, out = book.p, []
     recs = [d for d in p.devices() if d.type == "nvr"]
@@ -277,6 +286,7 @@ def _storage(book, ctx):
                           *([("Kanäle", f"{sum(len(d.heads) for d in x.members)} von {r.channels}")] if r.channels else [])]))
         if x.members:
             out.append(table(x.members))
+            out += _capacity(p, r)
     rest = [d for d in cameras(book) if not d.recorder and d.rec_mode != "live"]
     if rest:
         if recs:

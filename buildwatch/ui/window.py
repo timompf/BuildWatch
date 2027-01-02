@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, limits, naming, notes, products, racks, scale, shapes, store
 from ..docs.engine import Book
 from ..model import Device, Note, Obstacle, Project, floors_of, new_id
-from . import datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
+from . import capacitydialog, datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
 from .canvas import PAN, Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
@@ -430,6 +430,8 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         for title, words in ProjectPage.SECTIONS.items():
             self._act(title, lambda title=title: self.show_project(title), menu=m).setProperty("words", words)
+        m.addSeparator()
+        self._act("Kameras und Rekorder abgleichen …", self.open_capacity, menu=m).setProperty("words", "Recorder Receiver NVR Kapazität Kanäle Datenrate Speicher Auflösung Bildrate Qualität Auswertung Leistung")
         m = mb.addMenu("Plan")
         self._act("Plan-Eigenschaften", self.show_plan, menu=m).setProperty("words", "Name Norden Graustufen Abblenden Geschoss Fußboden")
         m.addSeparator()
@@ -1403,6 +1405,10 @@ class MainWindow(QMainWindow):
         commit_input()
         strangdialog.SchemaDialog(self).exec()
 
+    def open_capacity(self):
+        commit_input()
+        capacitydialog.show(self, self.doc, next((d.id for d in self.doc.selected() if getattr(d, "type", "") == "nvr"), ""))
+
     def export_pdf(self):
         title = "Als PDF ausgeben"
         if self.doc.sheet:
@@ -1494,6 +1500,7 @@ HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tip
 <p><b>Kennzeichen (Strg+Umschalt+N)</b><br>„Bearbeiten“, „Geräte neu nummerieren“ vergibt fortlaufende Kennzeichen, für das Projekt, einen Plan, ein Geschoss oder die Auswahl. Die Vorschau zeigt alt und neu. Eigene Namen wie „Einfahrt“ bleiben, solange der Haken fehlt. Doppelte Kennzeichen stehen im Plan rot, unter dem Feld „Kennzeichen“ und unten in der Statuszeile. Ein Klick dort behebt nur die doppelten.
 <p><b>Netzwerkschrank</b><br>Switch, Rekorder, USV, Patchfeld, Monitor und Einbruchmelderzentrale lassen sich einbauen: im Plan auf den Schrank ziehen, oder am Schrank rechts „Einbauen“ und „Aus dem Plan …“. Im Plan steht dann nur der Schrank. Ein Klick auf ein Gerät in seiner Liste öffnet dessen Eigenschaften, unter „Schrank“ kommt es wieder einzeln in den Plan. Ein Kabel zum Schrank führt zum Switch darin.
 <p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
+<p><b>Kameras und Rekorder abgleichen</b><br>Am Rekorder „Mit Kameras abgleichen“ oder im Menü „Projekt“. Zeigt, wie viele Kameras in welcher Auflösung und Bildrate laufen und was zuerst begrenzt: Kanäle, Datenrate oder Speicher. Grenzen und Bildraten stammen aus den Axis-Datenblättern, die Datenrate je Kamera ist ein Richtwert, bis du sie an der Kamera einträgst.
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.
 <p><b>Hinweisschild</b><br>Unter „Projekt“ steht der Abschnitt „Hinweisschild“: Nutzung und Bundesland wählen, dann steht dort, ob ein Schild vorgeschrieben ist. „Übernimmt: Betreiber“ übergibt die Aufgabe im Übergabeprotokoll. Das Gerät „Hinweisschild“ markiert die Standorte im Plan.
 <p><b>Notizen</b><br>An einer Kamera: Rechtsklick und „Notiz …“, oder rechts bei den Eigenschaften. Frei im Plan: Werkzeug „Notiz“ (O). Bei der Ausgabe wählst du, ob der Text im Plan steht oder dort nur eine Nummer und der Text im Anhang. „Text“ ist eine Beschriftung und steht immer im Plan.

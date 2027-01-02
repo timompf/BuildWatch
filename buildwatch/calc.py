@@ -123,6 +123,9 @@ def recorder_load(p: Project, rec: Device) -> Load:
         x.problems.append(f"{n} Videokanäle, möglich sind {rec.channels}")
     if rec.max_mbit and x.mbit > rec.max_mbit:
         x.problems.append(f"Datenrate {_num(x.mbit)} Mbit/s, möglich sind {_num(rec.max_mbit)} Mbit/s")
+    if bad := sorted({d.codec for d in ds if not hardware.records(rec.product, d.codec)}):
+        names = ", ".join(sorted(d.name for d in ds if d.codec in bad))
+        x.problems.append(f"{rec.product} zeichnet laut Datenblatt kein {' und kein '.join(bad)} auf: {names}")
     if rec.disks and not x.usable_tb:
         x.problems.append(f"{rec.raid} braucht mehr Festplatten")
     elif x.need_tb > x.usable_tb:
