@@ -1,0 +1,13 @@
+# Aufnahme und Anzeige der Axis-Rekorder. Quelle: Datenblätter (de-DE) auf axis.com, abgerufen am 02.01.2027.
+# Kanäle, Mbit/s, Platten und PoE stehen in axis-technik.txt und wurden am selben Tag gegengelesen.
+# Codecs: was sich aufzeichnen lässt. ? = das Datenblatt nennt keine Einschränkung.
+# Anzeige am eigenen Monitorausgang: Bilder zugleich:Breite x Höhe:Bilder je s. * = nur auf einem von zwei Monitoren. - = kein Monitorausgang.
+# Modell|Codecs|Anzeige|Produktseite
+Axis S4000|H.264,H.265|-|axis-s4000
+Axis S3016|H.264,H.265|-|axis-s3016
+Axis S3008 Mk II|H.264,H.265|-|axis-s3008-mk-ii
+Axis S2224 Mk II|?|1:3840x2160:30,4:1920x1080:30*,9:1280x720:30*,16:640x360:15,25:640x360:15,36:640x360:15|axis-s2224-mk-ii
+Axis S2216 Mk II|?|1:3840x2160:30,4:1920x1080:30*,9:1280x720:30*,16:640x360:15,25:640x360:15,36:640x360:15|axis-s2216-mk-ii
+Axis S2212 Mk II|?|1:3840x2160:30,4:1920x1080:30*,9:1280x720:30*,16:640x360:15,25:640x360:15,36:640x360:15|axis-s2212-mk-ii
+Axis S2208 Mk II|?|1:3840x2160:30,4:1920x1080:30*,9:1280x720:30*,16:640x360:15,25:640x360:15,36:640x360:15|axis-s2208-mk-ii
+Axis S2108|?|1:1920x1080:30,4:1920x1080:30,9:1280x720:15|axis-s2108

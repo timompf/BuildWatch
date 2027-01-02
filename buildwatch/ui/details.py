@@ -16,7 +16,7 @@ from ..calc import _num, days_text
 from ..docs.engine import Book
 from ..docs.forms import LAENDER
 from ..model import Device, Photo, Revision
-from . import datasheet, icons
+from . import capacitydialog, datasheet, icons
 from .devices import MakerDialog
 from .widgets import Combo, Slot, button, cells, fixed_scroll, label
 
@@ -628,6 +628,7 @@ def hardware_box(i, sel):
             return "\n".join([*x.problems, t]), not x.problems
         i.box.addWidget(_result(i, load, 4))
         assign(i, d, "recorder", lambda x: catalog.is_camera(x))
+        i.box.addWidget(button("Mit Kameras abgleichen …", lambda: _later(lambda: capacitydialog.show(i.window(), i.doc, d.id))))
     if d.type in ("switch", "nvr"):
         i._section("Anschlüsse")
         f = i._form(sel)
