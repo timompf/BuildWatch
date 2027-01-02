@@ -271,6 +271,9 @@ def _tool(p: QPainter, name: str, c: QColor) -> None:
         p.drawPath(path.subtracted(cut))
     elif name == "map":
         p.drawPolygon(_poly((3, 6), (9, 4), (15, 6), (21, 4), (21, 18), (15, 20), (9, 18), (3, 20))), L(9, 4, 9, 18), L(15, 6, 15, 20)
+    elif name == "aerial":  # Dächer und Straße von oben
+        p.drawRect(R(3, 4, 18, 16)), L(3, 14, 21, 10)
+        p.drawRect(R(6, 7, 5, 3.5)), p.drawRect(R(13, 14.5, 5, 3))
     elif name == "open":
         p.drawPolygon(_poly((3, 19), (3, 5), (9, 5), (11, 8), (20, 8), (20, 19)))
     elif name == "save":

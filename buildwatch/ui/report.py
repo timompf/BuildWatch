@@ -117,13 +117,13 @@ def sheet_image(doc: Doc, sheet, opt, width: int | None = None, how: str | None 
     if sheet.m_per_px:
         p.fillRect(QRectF(10 * s, height - 46 * s, 178 * s, 36 * s), QColor(255, 255, 255, 225))
         render.draw_scale_bar(p, 20 * s, height - 17 * s, 150 * s, sheet.m_per_px / k, s=s)
-    if sheet.attribution:
+    if sheet.shown_attribution:
         p.setFont(font(11 * s))
         r = QRectF(img.width() * 0.3, height - 24 * s, img.width() * 0.7 - 8 * s, 20 * s)
         p.setPen(QColor("white"))
-        p.drawText(r.translated(s, s), Qt.AlignmentFlag.AlignRight, sheet.attribution)
+        p.drawText(r.translated(s, s), Qt.AlignmentFlag.AlignRight, sheet.shown_attribution)
         p.setPen(INK)
-        p.drawText(r, Qt.AlignmentFlag.AlignRight, sheet.attribution)
+        p.drawText(r, Qt.AlignmentFlag.AlignRight, sheet.shown_attribution)
     p.setClipping(False)
     y = height + 16 * s
     for x, h in rows:
@@ -317,8 +317,8 @@ class Page:
             p.fillRect(QRectF(x + 6, y + h - 32, 124, 26), QColor(255, 255, 255, 225))
             render.draw_scale_bar(p, x + 12, y + h - 11, 110, sheet.m_per_px / k, s=0.75)
             extra = f"1:{sheet.m_per_px / k / PT:.0f}"
-        if sheet.attribution:
-            self.text(QRectF(x + w - 420, y + h - 12, 416, 10), sheet.attribution, 6.5, INK, flags=Qt.AlignmentFlag.AlignRight)
+        if sheet.shown_attribution:
+            self.text(QRectF(x + w - 420, y + h - 12, 416, 10), sheet.shown_attribution, 6.5, INK, flags=Qt.AlignmentFlag.AlignRight)
         head = self.title_block(sheet.title(floor), extra, plansets.KINDS[kind] + (f", Teil {name}" if name else ""))[1]
         lx, ly, bottom = self.W - EDGE - side, float(EDGE), head
         more = []  # weitere Spalten im Hochformat, die letzte steht über dem Plankopf

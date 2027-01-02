@@ -895,15 +895,15 @@ class Canvas(QWidget):
         self._legend, self._legend_right = [], 0
         if s.m_per_px:
             self._paint_legend(p, s)
-        if s.attribution:
+        if s.shown_attribution:
             p.setFont(font(11))
-            w = p.fontMetrics().horizontalAdvance(s.attribution) + 14
+            w = p.fontMetrics().horizontalAdvance(s.shown_attribution) + 14
             r = QRectF(self.width() - w - 8, self.height() - 28, w, 20)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(255, 255, 255, 215))
             p.drawRoundedRect(r, 3, 3)
             p.setPen(QColor("#1A2A37"))
-            p.drawText(r, Qt.AlignmentFlag.AlignCenter, s.attribution)
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, s.shown_attribution)
         hint = HINTS.get(self.tool)
         if self.tool == "select" and (n := self.point_text()):
             hint = f"{n}: ziehen oder Pfeiltasten. Entf löscht, Einfg fügt ein, Eingabetaste: nächster"

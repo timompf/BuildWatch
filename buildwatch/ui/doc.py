@@ -78,6 +78,18 @@ class Doc(QObject):
         self.replaced.emit()
         self.selection_changed.emit()
 
+    def show_alt(self, on: bool) -> None:
+        """Zwischen Karte und Luftbild wechseln."""
+        self.sheet.alt = on
+        self.touch()
+        self.commit()
+
+    def add_alt(self, sheet: Sheet, image: bytes, ext: str, attribution: str) -> None:
+        sheet.alt_image, sheet.alt_ext, sheet.alt_attribution, sheet.alt = image, ext, attribution, True
+        self._images[f"{sheet.id}-alt"] = image
+        self.touch()
+        self.commit()
+
     def add_photo(self, photo) -> None:
         self.project.photos.append(photo)
         self._images[photo.id] = photo.image
@@ -119,11 +131,11 @@ class Doc(QObject):
         self.selection_changed.emit()
 
     def background(self, sheet: Sheet) -> Background | None:
-        key = (sheet.id, sheet.gray)
+        key = (sheet.id, sheet.gray, sheet.shows_alt)
         if key not in self._bg:
             for k in [k for k in self._bg if k[0] == sheet.id]:
                 del self._bg[k]
-            img = QImage.fromData(sheet.image) if sheet.image else QImage()
+            img = QImage.fromData(sheet.shown_image) if sheet.shown_image else QImage()
             self._bg[key] = None if img.isNull() else Background(img, sheet.gray)
         return self._bg[key]
 

@@ -39,6 +39,7 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
    Zonen der Sichtbereiche ausblenden: in der Legende anklicken, Rechtsklick blendet alles ab dieser Zone aus.
    Unter jeder Zone steht dort, was in ihr zu erkennen ist, ebenso in der PDF.
    Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
+   **Luftbild** (S) wechselt bei Plänen aus der Karte zwischen Luftbild und Karte, auch nachträglich. PDF und Dokumente folgen.
 5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
    **Geräte neu nummerieren** (Strg+Umschalt+N) vergibt fortlaufende Kennzeichen. Doppelte stehen im Plan rot und in der Statuszeile.
 6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
@@ -84,6 +85,8 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Geschosse: `buildwatch/floors.py` baut für jedes Geschoss die Umgebung, `coverage.py` rechnet damit wie bisher. Elemente tragen die Geschoss-ID in `floor`, leer ist die unterste Ebene. Neue Elementarten brauchen das Feld ebenfalls. Gilt ein Element auch für andere Geschosse, stehen deren IDs in `also`: Abfragen daher immer über `floors_of`. Zonen haben je Geschoss ein eigenes Ergebnis (`ZoneResult.floor`, `Sheet.zone_pairs`). Kameras offener Geschosse sehen auch auf tiefere: `floors.downward` liefert deren Umgebung mit Unterkanten (`Raised.base`), `Coverage.below` die Flächen je Geschoss.
 
 - Ebenen: `buildwatch/layers.py` legt die eine Reihenfolge fest, nach der gezeichnet (`render.py`), angeklickt (`ui/picking.py`) und aufgelistet (`ui/layertree.py`) wird. Neue Elementarten dort eintragen. Ausgeblendetes und Gesperrtes steht als Schlüssel in `Sheet.hidden` und `Sheet.locked` und ändert nie die Berechnung. Dokumente zeichnen mit `Options(hidden=False)` immer alles. Verschieben und Löschen nur mit dem, was `Doc.free` übrig lässt.
+
+- Karte und Luftbild: `Sheet.image` ist das geladene Bild, `alt_image` dieselbe Fläche in der anderen Ansicht, geholt von `mapdialog.AltFetch`. Wer den Plan zeichnet oder die Quelle nennt, nimmt `shown_image` und `shown_attribution`. Erkennung von Maßstab und Wänden bleibt bei `image`, nur dessen Pixel sind Planpixel. Fehlt `alt_image` in der Datei, etwa nach dem Bearbeiten in der Android-App, gilt das geladene Bild.
 
 - PDF-Ausgabe: `buildwatch/plansets.py` kennt Planarten (`KINDS`), Papier und Aufteilung, `ui/report.py` zeichnet, `ui/printdialog.py` ist das Fenster. Eine neue Planart braucht einen Eintrag in `KINDS`, in `plansets.filled`, in `report.kind_options` und in `printdialog.SHORT`. Die Auswahl steht in `Project.prints`; Zeilen ohne Eintrag drucken den Gesamtplan, so sind neue Geschosse automatisch dabei.
 
