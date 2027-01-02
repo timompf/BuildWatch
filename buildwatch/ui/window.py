@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
 from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, limits, naming, notes, products, racks, scale, shapes, store
 from ..docs.engine import Book
 from ..model import Device, Note, Obstacle, Project, floors_of, new_id
-from . import capacitydialog, datasheet, details, icons, picking, render, report, strangdialog, theme, zonehelp
+from . import capacitydialog, datasheet, details, icons, picking, powerdialog, render, report, strangdialog, theme, zonehelp
 from .canvas import PAN, Canvas
 from .devices import DevicePanel, ProductDialog
 from .doc import Doc
@@ -434,6 +434,7 @@ class MainWindow(QMainWindow):
             self._act(title, lambda title=title: self.show_project(title), menu=m).setProperty("words", words)
         m.addSeparator()
         self._act("Kameras und Rekorder abgleichen …", self.open_capacity, menu=m).setProperty("words", "Recorder Receiver NVR Kapazität Kanäle Datenrate Speicher Auflösung Bildrate Qualität Auswertung Leistung")
+        self._act("Strom und Leitungen …", self.open_power, menu=m).setProperty("words", "Stromberechnung Leitungsberechnung Spannungsabfall Ringleitung Ringbus Bus BUS-1 BUS-2 esserbus X-LINE Akku Batterie Netzteil mA Ampere Querschnitt Auswertung PoE")
         m = mb.addMenu("Plan")
         self._act("Plan-Eigenschaften", self.show_plan, menu=m).setProperty("words", "Name Norden Graustufen Abblenden Geschoss Fußboden")
         m.addSeparator()
@@ -1458,6 +1459,10 @@ class MainWindow(QMainWindow):
     def open_capacity(self):
         commit_input()
         capacitydialog.show(self, self.doc, next((d.id for d in self.doc.selected() if getattr(d, "type", "") == "nvr"), ""))
+
+    def open_power(self):
+        commit_input()
+        powerdialog.show(self, self.doc)
 
     def export_pdf(self):
         title = "Als PDF ausgeben"

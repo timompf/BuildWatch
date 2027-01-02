@@ -1,7 +1,7 @@
 """Inhalte, die sich aus der Planung ergeben. Niemand trägt sie im Dokument noch einmal ein."""
 from __future__ import annotations
 
-from .. import calc, capacity, catalog, floors, hardware, heads, limits, notes, products, racks, signs
+from .. import calc, capacity, catalog, floors, hardware, heads, limits, notes, power, products, racks, signs
 from ..calc import _num, days_text
 from ..model import Device
 from .engine import BOX, Card, Context, Heading, Images, Pairs, Plan, Table, Text
@@ -309,6 +309,25 @@ def _cables(book, ctx):
     keep = [i for i in range(6) if i < 5 or any(r[i] for r in rows)]
     return [Table([head[i] for i in keep], [[r[i] for i in keep] for r in rows], [widths[i] for i in keep]),
             Text(f"Längen mit {_num(p.settings.cable_reserve)} % Reserve.", muted=True)] if rows else []
+
+
+def _power(book, ctx):
+    x, out = power.analyse(book.p), []
+    feeds = [f for f in x.feeds if f.circuits or f.children]
+    if x.circuits:
+        out.append(Table([*power.CIRCUIT_HEAD[:-1], "Ergebnis"], [power.circuit_row(c) for c in x.circuits], [21, 9, 9, 11, 12, 17, 10, 11]))
+    if feeds:
+        out += [Heading("Zentralen und Netzteile", 3), Table([*power.FEED_HEAD[:-1], "Ergebnis"], [power.feed_row(f) for f in feeds], [18, 15, 16, 15, 14, 11, 11])]
+    if x.poe:
+        out += [Heading("PoE-Leitungen", 3), Table([*power.POE_HEAD[:-1], "Ergebnis"], [power.poe_row(w) for w in x.poe], [12, 12, 11, 9, 10, 25, 10, 11])]
+    missing = dict.fromkeys(n for y in (*(c.open_rest + c.open_alarm for c in x.circuits), *(f.open for f in feeds)) for n in y)
+    if missing:
+        out.append(Text(f"Ohne Herstellerwert: {', '.join(missing)}."))
+    if x.circuits or feeds:
+        out += [Text(t, muted=True) for t in (power.LAWS[0], power.LAWS[1], power.LAWS[3])]
+    elif out:
+        out.append(Text("PoE gerechnet nach IEEE 802.3 mit 12,5 Ω je 100 m Schleife.", muted=True))
+    return out
 
 
 def _qty(x) -> str:
@@ -672,7 +691,7 @@ def _open(book, ctx):
 
 _BLOCKS = {
     "revisionen": _revisions, "aufgaben": _tasks, "zonen": _zones, "aufzeichnung": _recording, "standorte": _sites, "fotos": _photos,
-    "plaene": _plans, "geraete": _devices, "kamerablaetter": _cards, "netz": _network, "usv": _ups, "speicher": _storage, "kabel": _cables,
+    "plaene": _plans, "geraete": _devices, "kamerablaetter": _cards, "netz": _network, "usv": _ups, "speicher": _storage, "strom": _power, "kabel": _cables,
     "stueckliste": _bom, "pruef_kameras": _tests("pruef_kameras"), "pruef_system": _tests("pruef_system"), "pruef_kabel": _tests("pruef_kabel"),
     "unterlagen": _papers, "wartung": _service, "interessen": _interests, "privat": _private, "zwecke": _purposes, "fristen": _terms,
     "dauer": _duration, "rechte": _rights, "dsfa": _dsfa, "vds": _vds, "montage": _mounting, "schraenke": _racks, "preise": _priced, "summe": _sum,

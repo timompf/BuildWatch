@@ -395,6 +395,8 @@ def check(p: Project) -> list[Issue]:
                 add(f"{d.name}: kein Gerät zugeordnet", d)
             elif d.ups_min and m < d.ups_min:
                 add(f"{d.name}: hält {m:.0f} min, gefordert sind {d.ups_min:.0f} min", d, True)
+    from . import power  # rechnet selbst mit calc
+    out += [Issue(*x) for x in power.issues(p)]
     return sorted(out, key=lambda i: not i.must)
 
 

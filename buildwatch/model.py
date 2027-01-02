@@ -178,6 +178,12 @@ class Device(_Base):
     mac: str = ""
     firmware: str = ""
     floor: str = ""  # ID des Geschosses, leer = Außen
+    # Strom und Leitung, None oder leer = Angabe des Herstellers
+    bus: str = ""  # System aus power.SYSTEMS
+    i_rest: float | None = None  # mA, bei Zentralen und Netzteilen der Eigenverbrauch
+    i_alarm: float | None = None  # mA
+    psu_ma: float | None = None  # Dauerstrom für externe Geräte
+    battery_ah: float | None = None
     rack: str = ""  # ID des Netzwerkschranks, in dem es steckt. Ort und Geschoss kommen dann von dort
 
     def accessory_texts(self) -> list[str]:
@@ -241,6 +247,7 @@ class Cable(_Base):
     extra_m: float = 0.0  # Höhenunterschiede, Einführungen
     start: str = ""  # ID des Geräts am Anfang
     end: str = ""
+    cores: int = 1  # Adern je Pol der Versorgung
     route: str = ""  # Verlegeart, Brandabschnitte
     id: str = field(default_factory=new_id)
     floor: str = ""  # ID des Geschosses, leer = Außen
@@ -419,6 +426,10 @@ class Settings(_Base):
     night: bool = False
     retention_days: float = 3.0
     cable_reserve: float = 10.0  # %
+    fire_hours: float = 72.0  # Überbrückung bei Netzausfall
+    fire_alarm_min: float = 30.0
+    intrusion_hours: float = 60.0
+    intrusion_alarm_min: float = 1.0
     hidden_levels: list = field(default_factory=list)  # nicht gezeichnete Qualitätsstufen, als px/m
 
 

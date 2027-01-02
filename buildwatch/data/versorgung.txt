@@ -1,0 +1,61 @@
+# Zentralen und Netzteile aus melder.txt. Stand 02.01.2027. Quellen siehe strom.txt.
+#   ? = kein Wert gefunden. Dauer und Kurz = Strom für externe Geräte in mA, Eigen = Eigenverbrauch in mA, Akku = größter Akku in Ah bei dieser Spannung, 0 = kein eigenes Netzteil.
+#   Linien = Zahl der Ring- oder Buslinien, 0 = keine
+# Hersteller|Modell|U|Dauer|Kurz|Eigen Ruhe|Eigen Alarm|Akku|Speist|Linien|Quelle|Vermerk
+Esser|ES Line|24|?|?|?|?|?|gruppe,dc24,fw|0||
+Esser|Compact|24|?|?|?|?|?|esserbus,gruppe,fw,dc24|1||
+Esser|IQ8Control C|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E4|Mit Bedienteil. Für 72 h mit 2 × 24 Ah höchstens 650 mA
+Esser|IQ8Control C 19"|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E4|Mit Bedienteil. Für 72 h mit 2 × 24 Ah höchstens 650 mA
+Esser|IQ8Control M|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E4|Mit Bedienteil. Für 72 h mit 2 × 24 Ah höchstens 650 mA
+Esser|IQ8Control M 19"|12|2000|2000|230|230|48|esserbus,gruppe,fw,dc12|?|E4|Mit Bedienteil. Für 72 h mit 2 × 24 Ah höchstens 650 mA
+Esser|FlexES Control FX2|24|3000|3000|504|504|12|esserbus,gruppe,fw,dc24|?|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
+Esser|FlexES Control FX10/5|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|5|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
+Esser|FlexES Control FX10/10|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|10|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
+Esser|FlexES Control FX18/5|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|5|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
+Esser|FlexES Control FX18/10|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|10|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
+Esser|FlexES Control FX18/18|24|3000|3000|504|504|24|esserbus,gruppe,fw,dc24|18|E7|Eigenverbrauch 348 mA mit CPU und 156 mA Anzeige, ohne Ringmodule
+Esser|DCU 2401 V2|24|1400|1400|?|?|?|dc24|?|E8|
+Esser|DCU 2403|24|?|?|?|?|?|dc24|?||
+Esser|DCU560-24|24|1300|1300|?|?|?|dc24|?|E8|
+Esser|HLSPS-DB2|24|4000|4000|?|?|45|dc24|?|E8|
+Esser|VPS-250-STX5|24|2000|2000|?|?|24|dc24|?|E8|
+Esser|FX808363|24|?|?|?|?|12|dc24|?|E7|
+Esser|FX808364|24|?|?|?|?|24|dc24|?|E7|
+Esser|HLSPS-SB1|24|?|?|?|?|?|dc24|?||
+Esser|HLSPS-SB2|24|?|?|?|?|?|dc24|?||
+Hekatron|Integral EvoxX MX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|16|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
+Hekatron|Integral EvoxX CX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|4|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
+Hekatron|Integral EvoxX BX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|1|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
+Hekatron|Integral MX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|16|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
+Hekatron|Integral CX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|4|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
+Hekatron|Integral BX|24|?|?|?|?|?|xline,stich,mmi,epi,dc24,gruppe,fw|1|H7|Eigenverbrauch nicht gefunden. Hekatron rechnet Ring und Akku mit einem eigenen Werkzeug nach
+Hekatron|BE-PSE01-IOM|24|1000|1000|?|?|?|dc24|?|H2|
+Hekatron|BE-PSE01|24|1000|1000|?|?|?|dc24|?|H2|
+Hekatron|BE-PSE02-IOM|24|2000|2000|?|?|?|dc24|?|H2|SecuriFire-Katalog nennt 1,6 A
+Hekatron|BE-PSE02|24|2000|2000|?|?|?|dc24|?|H2|SecuriFire-Katalog nennt 1,6 A
+Hekatron|BE-PSE03-C|24|3000|3000|?|?|?|dc24|?|H2|
+Hekatron|BE-PSE03-P|24|3000|3000|?|?|?|dc24|?|H2|
+Hekatron|BE-PSE12-C|24|12000|12000|?|?|?|dc24|?|H2|
+Hekatron|BE-PSE12-P45|24|12000|12000|?|?|?|dc24|?|H2|
+Hekatron|BE-PSE12-P170|24|12000|12000|?|?|?|dc24|?|H2|
+Hekatron|BE-PSE24-P170|24|24000|24000|?|?|?|dc24|?|H2|Zwei getrennte Ausgänge mit je 12 A
+Hekatron|BE-PSU03-CF|24|3000|3000|?|?|?|dc24|?|H2|
+Hekatron|BE-PSU12-CF|24|12000|12000|?|?|?|dc24|?|H2|
+Hekatron|MCS-B|24|?|?|?|?|?|fw|?||
+Telenot|hiplex 8400H|12|?|?|115|115|7.2|bus1,com2bus,dc12|2|T7|Gehäuse GR80, mit eigenem Netzteil bis 34 Ah
+Telenot|compact easy|12|?|?|150|150|7|bus1,com2bus,dc12|1|T7|
+Telenot|complex 200H|12|110|1600|50|50|7|bus1,com2bus,dc12|?|T7|Dauerstrom für VdS-Klasse B und C, Klasse A 550 mA
+Telenot|complex 400H S8|12|110|1600|50|50|7.2|bus1,com2bus,dc12|2|T7|Dauerstrom für VdS-Klasse B und C, Klasse A 550 mA
+Telenot|complex 400H S10|12|360|1600|50|50|24|bus1,com2bus,dc12|2|T7|Dauerstrom für VdS-Klasse B und C, Klasse A 900 mA
+Telenot|complex 400H S11|12|360|1600|50|50|26|bus1,com2bus,dc12|2|T7|Dauerstrom für VdS-Klasse B und C, Klasse A 900 mA
+Telenot|complex 400H S12|12|360|1600|50|50|26|bus1,com2bus,dc12|2|T7|Dauerstrom für VdS-Klasse B und C, Klasse A 900 mA
+Honeywell|MB-Secure 1000|12|?|?|200|200|0|bus2,hbus1,ib2,dc12|?|W1|Braucht ein Netz- und Ladeteil. Ethernet 30 mA, je Gruppe 1 mA, Relais 45 mA zusätzlich. BUS-1 nur mit Wandler 013925
+Honeywell|MB-Secure 2000|12|?|?|200|200|0|bus2,hbus1,ib2,dc12|?|W1|Braucht ein Netz- und Ladeteil. Ethernet 30 mA, je Gruppe 1 mA, Relais 45 mA zusätzlich. BUS-1 nur mit Wandler 013925
+Honeywell|MB-Secure 3000|12|?|?|200|200|0|bus2,hbus1,ib2,dc12|?|W1|Braucht ein Netz- und Ladeteil. Ethernet 30 mA, je Gruppe 1 mA, Relais 45 mA zusätzlich. BUS-1 nur mit Wandler 013925
+Honeywell|MB-Secure 4000|12|?|?|200|200|0|bus2,hbus1,ib2,dc12|?|W1|Braucht ein Netz- und Ladeteil. Ethernet 30 mA, je Gruppe 1 mA, Relais 45 mA zusätzlich. BUS-1 nur mit Wandler 013925
+Honeywell|MB-Secure 5000|12|?|?|200|200|0|bus2,hbus1,ib2,dc12|?|W1|Braucht ein Netz- und Ladeteil. Ethernet 30 mA, je Gruppe 1 mA, Relais 45 mA zusätzlich. BUS-1 nur mit Wandler 013925
+Honeywell|MB-Secure 6000|12|?|?|200|200|0|bus2,hbus1,ib2,dc12|?|W1|Braucht ein Netz- und Ladeteil. Ethernet 30 mA, je Gruppe 1 mA, Relais 45 mA zusätzlich. BUS-1 nur mit Wandler 013925
+Honeywell|Netz- und Ladeteil 12 V/8 Ah|12|?|?|?|?|8|dc12|?||
+Honeywell|Netz- und Ladeteil 12 V/18 Ah|12|1500|1500|?|?|18|dc12|?|W1|
+Honeywell|Netz- und Ladeteil 12 V/26 Ah|12|1500|2400|105|105|26|dc12|?|W1|Drei Ausgänge mit je 800 mA
+Honeywell|Netz- und Ladeteil 12 V/52 Ah|12|3000|3000|105|105|52|dc12|?|W1|

@@ -6,7 +6,7 @@ import math
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, heads, layers, limits, naming, optics, products, racks, shapes, trees
+from .. import calc, catalog, coverage, floors, heads, layers, limits, naming, optics, power, products, racks, shapes, trees
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
@@ -74,6 +74,7 @@ class ProjectPage(Page):
     """Reiter „Projekt“: alles, was für das ganze Projekt gilt, unabhängig von der Auswahl im Plan."""
     # Abschnitt: Stichwörter, unter denen ihn die Funktionssuche findet
     SECTIONS = {"Bewertung": "Norm Zielhöhe Nachtansicht", "Speicher und Kabel": "Speicherdauer Kabelreserve Aufzeichnung",
+                "Netzausfall": "Überbrückung Akku Batterie Notstrom Stunden Alarmdauer",
                 "Hinweisschild": "Nutzung Bundesland Datenschutz", "Notizen": "Ausgabe Anhang", "Änderungsstand": "Revision Version",
                 "Varianten": "Kopie Alternative", "Fotos der Begehung": "Bilder", "Preise für Material": "Kosten Zubehör"}
 
@@ -127,6 +128,13 @@ class ProjectPage(Page):
         f.number("Speicherdauer", "retention_days", 0.5, 365, 1, 1, "Tage",
                  tip="Übliche Obergrenze der Datenschutzbehörden: 72 Stunden, in Niedersachsen 48 Stunden")
         f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
+        box.addLayout(f)
+        box = self._fold("Netzausfall", lambda: f"Brand {num(st.fire_hours, 0)} h, Einbruch {num(st.intrusion_hours, 0)} h")
+        f = self._form([st])
+        f.number("Brand", "fire_hours", 0, 240, 1, 0, "h", tip="Überbrückung der Brandmeldeanlage. DIN VDE 0833-2: 72 h, mit Störungsweiterleitung und Instandhaltung 30 h, mit Ersatzstrom 4 h")
+        f.number("Brand, Alarm", "fire_alarm_min", 0, 240, 5, 0, "min", tip="Danach muss der Akku die Alarmierung so lange versorgen")
+        f.number("Einbruch", "intrusion_hours", 0, 240, 1, 0, "h", tip="Überbrückung der Einbruchmeldeanlage, je nach VdS-Klasse und Auftrag")
+        f.number("Einbruch, Alarm", "intrusion_alarm_min", 0, 240, 1, 0, "min")
         box.addLayout(f)
         details.sign(self)
         details.notes_fold(self)
@@ -426,6 +434,7 @@ class Inspector(Page):
         if same and not camera:
             details.model_box(self, sel)
             details.hardware_box(self, sel)
+            details.power_box(self, sel)
         if same:
             details.connection(self, sel, camera)
             if d.type != "sign":
@@ -859,16 +868,23 @@ class Inspector(Page):
         f.choice("Nach", "end", ends)
         f.text("Verlegung", "route", tip="z. B. „Kabelkanal, Brandschott Achse C“")
         f.number("Zuschlag", "extra_m", 0, 500, 1, 1, "m", tip="Senkrechte Wege und Anschlusslängen")
+        cores = f.integer("Adern je Pol", "cores", 1, 8, tip="So viele Adern tragen zusammen Plus und ebenso viele Minus. Mehr Adern senken den Spannungsabfall")
         self.box.addLayout(f)
-        res = Slot(3, "")
+        res = Slot(5, "")
         self.box.addWidget(res)
 
         def show():
             n = calc.cable_length(self.doc.sheet, c, self.doc.project.settings.cable_reserve)
             limit = catalog.CABLES.get(c.kind, ("", 0))[1]
             bad = n is not None and limit and n > limit
-            res.setText("Länge erst mit Maßstab" if n is None else
-                        f"Länge mit Reserve: {num(n)} m" + (f"\nÜber {limit:.0f} m. Switch dazwischen oder Glasfaser einplanen." if bad else ""))
+            lines = ["Länge erst mit Maßstab" if n is None else f"Länge mit Reserve: {num(n)} m"]
+            if bad:
+                lines.append(f"Über {limit:.0f} m. Switch dazwischen oder Glasfaser einplanen.")
+            more, ok = power.cable_text(self.doc.project, c)
+            lines += more
+            bad = bad or not ok
+            cores.setEnabled(c.kind in power.OHM_KM)
+            res.setText("\n".join(lines))
             res.setObjectName("bad" if bad else "")
             res.style().polish(res)
         self._refresh.append(show)

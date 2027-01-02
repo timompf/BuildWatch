@@ -11,12 +11,12 @@ from PySide6.QtGui import QIcon, QImage, QImageReader, QPainter, QPalette, QPixm
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
                                QListWidgetItem, QMenu, QMessageBox, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import alarm, calc, catalog, hardware, importer, notes, products, racks, signs
+from .. import alarm, calc, catalog, hardware, importer, notes, power, products, racks, signs
 from ..calc import _num, days_text
 from ..docs.engine import Book
 from ..docs.forms import LAENDER
 from ..model import Device, Photo, Revision
-from . import capacitydialog, datasheet, icons
+from . import capacitydialog, datasheet, icons, powerdialog
 from .devices import MakerDialog
 from .widgets import Combo, Slot, button, cells, fixed_scroll, label
 
@@ -593,6 +593,59 @@ def model_box(i, sel):
         x = alarm.find(d.product)
         return "\n".join(t for t in (x.text, x.facts) if t) if x else "Noch kein Modell aus dem Katalog gewählt."
     i.box.addWidget(_result(i, lambda: (info(), True), 3))
+
+
+def power_box(i, sel):
+    """Brand, Einbruch und Zutritt: Strom laut Hersteller oder eigener Wert, darunter das Ergebnis des Strangs."""
+    d, p = sel[0], i.doc.project
+    if any(catalog.get(e.type).group not in ("fire", "intrusion", "access") or (e.type in power.SOURCES) != (d.type in power.SOURCES) for e in sel):
+        return
+    source = d.type in power.SOURCES
+    data = power.supply(d) if source else None
+
+    def hint():
+        if source:
+            f = power.analyse(p).feed(d.id)
+            return "offen" if f is None or f.fed_by else f"{_num(f.need_ah)} Ah nötig"
+        x = power.analyse(p).draws.get(d.id) or power.draw(d)
+        return "kein Eigenverbrauch" if x.rest == 0 == x.alarm else power.ma(x.rest if x.rest else x.alarm)
+    box = i._fold("Strom und Leitung", hint)
+    f = i._form(sel)
+    own = "laut Hersteller" if alarm.find(d.product) else "offen"
+    tip = "Leer gelassen gilt der Wert des Herstellers"
+    if not source:
+        keys = [x.system for x in power.draws(d.product)] or [k for k in power.systems() if k not in ("poe", "ohne")]
+        if d.bus and d.bus not in keys:
+            keys.append(d.bus)
+        f.choice("System", "bus", [("", "Nach der Zentrale")] + [(k, power.systems()[k].name) for k in keys])
+    f.number("Eigenverbrauch" if source else "Strom in Ruhe", "i_rest", -1, 100000, 1, 3, "mA", tip=tip, empty=own)
+    f.number("Eigen im Alarm" if source else "Strom im Alarm", "i_alarm", -1, 100000, 1, 3, "mA", tip=tip, empty=own)
+    if source:
+        f.number("Strom extern", "psu_ma", -1, 100000, 100, 0, "mA", tip="Dauernd für angeschlossene Geräte verfügbar. " + tip, empty=own)
+        f.number("Akku", "battery_ah", -1, 1000, 1, 1, "Ah", tip="Eingebaute Kapazität bei der Spannung der Zentrale", empty="größter möglicher" if data.ah else "offen")
+    box.addLayout(f)
+
+    def result():
+        x = power.analyse(p)
+        if source:
+            y = x.feed(d.id)
+            if not (y.circuits or y.children):
+                return "Noch keine Geräte mit Kabel verbunden.", True
+            row = power.feed_row(y)
+            return "\n".join([*y.problems, *y.hints, f"Ruhe {row[1]}, Alarm {row[2]}", f"{row[3]}: " + (f"Akku {row[4]}, geplant {row[5]}" if row[4] else f"versorgt {row[5]}"),
+                              *([f"Offen: {', '.join(y.open)}"] if y.open else [])]), not y.problems
+        y = x.draws.get(d.id) or power.draw(d)
+        name = power.systems()[y.system].name if y.system else "System offen, Modell wählen"
+        lines = [t for t, k in x.clashes if k == d.id]
+        bad = bool(lines)
+        for c in x.of(d.id):
+            bad = bad or bool(c.problems)
+            r = power.circuit_row(c)
+            lines += [*c.problems, f"{c.name}: {r[1]} Geräte, {r[2]}, {r[5]}"]
+        lines.append(f"{name}: Ruhe {power.ma(y.rest)}, Alarm {power.ma(y.alarm)}")
+        return "\n".join(lines), not bad
+    box.addWidget(_result(i, result, 5))
+    box.addWidget(button("Alle Stränge zeigen …", lambda: _later(lambda: powerdialog.show(i.window(), i.doc))))
 
 
 def hardware_box(i, sel):
