@@ -115,6 +115,18 @@ def test_documents_name_the_rack(sheet):
     assert "Schränke bestücken" in t and "NVR01" in t
 
 
+def test_accessory_notes_stay_internal(sheet):
+    ns, sw, *_, cam = fill(sheet)
+    racks.put(sheet, [sw], ns)
+    cam.accessories = ns.accessories = ["Halter"]
+    cam.accessory_notes, ns.accessory_notes = {"Halter": "RAL 7016"}, {"Halter": "liegt beim Kunden"}
+    b = Book(Project(sheets=[sheet]))
+    t = text(b.blocks(BY_KEY["montage"]))
+    assert "Halter (RAL 7016)" in t and "Halter (liegt beim Kunden)" in t
+    t = text(b.blocks(BY_KEY["system"]))
+    assert "('Zubehör', 'Halter')" in t and "Halter (" not in t
+
+
 def test_drag_onto_the_rack_and_back_with_undo(win, qtbot):  # noqa: F811
     s = with_plan(win)
     ns, sw, nvr, ups, _ = fill(s)
