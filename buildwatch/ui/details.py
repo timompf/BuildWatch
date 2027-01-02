@@ -880,9 +880,9 @@ def prices(i):
     box.addWidget(button("Preise bearbeiten …", edit))
 
 
-def issues_html(p, colors: dict) -> str:
-    """Offene Punkte für die Auswertung. Verweise führen zum Gerät."""
-    items = calc.check(p)
+def issues_html(p, colors: dict, items=None) -> str:
+    """Offene Punkte für die Auswertung. Verweise führen zum Gerät. `items`: Ergebnis von `calc.check`, falls es schon vorliegt."""
+    items = calc.check(p) if items is None else items
     if not items:
         return ""
     row = lambda x: (f"<a href='geraet:{x.device}' style='color:{colors['accent']}'>{escape(x.text)}</a>" if x.device else escape(x.text))

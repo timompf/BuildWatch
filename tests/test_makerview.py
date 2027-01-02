@@ -213,6 +213,7 @@ def drag(grip, dx):
 
 def test_panel_width_by_mouse(win, qtbot):  # noqa: F811
     win.resize(1480, 900)
+    QApplication.processEvents()  # die Namen der Werkzeuge nehmen sich ihren Platz
     d = win.devices
     assert d.width() == theme.LEFT_W
     plan = win.canvas.width()

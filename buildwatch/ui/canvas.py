@@ -5,7 +5,7 @@ import math
 from dataclasses import replace
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QToolTip, QWidget
 
 from .. import calc, catalog, coverage, floors, heads, layers, limits, naming, notes, products, racks, shapes, trees
@@ -54,6 +54,7 @@ class Canvas(QWidget):
     opened = Signal()  # Doppelklick auf ein Element
     level_clicked = Signal(float)  # Stufe in der Legende, px/m
     level_menu = Signal(float, object)
+    legend_toggled = Signal(bool)  # Kopfzeile der Legende angeklickt
 
     def __init__(self, doc: Doc):
         super().__init__()
@@ -63,6 +64,9 @@ class Canvas(QWidget):
         self.opt = render.Options()
         self._legend: list[tuple[QRectF, float]] = []  # Zeilen der Legende mit ihrer Stufe
         self._legend_right = 0.0
+        self.legend_head = QRectF()  # Kopfzeile, ein Klick klappt die Legende zu oder auf
+        self.legend_open = True
+        self.typed = ""  # eingetippte Länge in Metern, solange gezeichnet wird
         self.theme = LIGHT
         self.zoom = 1.0  # Ausgabepunkte je Bildpixel
         self.origin = QPointF(0, 0)  # Lage der Bildecke im Fenster
@@ -114,7 +118,12 @@ class Canvas(QWidget):
             return
         m = 24
         self.zoom = max(min((self.width() - 2 * m) / s.width, (self.height() - 2 * m) / s.height), 0.01)
-        self.origin = QPointF((self.width() - s.width * self.zoom) / 2, (self.height() - s.height * self.zoom) / 2)
+        x, y = (self.width() - s.width * self.zoom) / 2, (self.height() - s.height * self.zoom) / 2
+        rows, _, w, h = self._legend_size(s) if s.m_per_px else ([], False, 0, 0)
+        if rows:  # der freie Rand kommt der Legende unten links zugute
+            x += min(max(x - m, 0), max(12 + w + 8 - x, 0))
+            y -= min(max(y - m, 0), max(y + s.height * self.zoom + 8 - (self.height() - 12 - h), 0))
+        self.origin = QPointF(x, y)
         self._fit_sheet = s.id
         self.zoomed.emit()
         self.update()
@@ -147,7 +156,7 @@ class Canvas(QWidget):
         self.update()
 
     def _replaced(self) -> None:
-        self.points, self._extend = [], None
+        self.points, self._extend, self.typed = [], None, ""
         self._drag = None
         s = self.doc.sheet
         if s and s.id != self._fit_sheet:
@@ -156,7 +165,7 @@ class Canvas(QWidget):
         self.update()
 
     def _floor_changed(self) -> None:
-        self.points, self._extend = [], None
+        self.points, self._extend, self.typed = [], None, ""
         self.update()
 
     def resizeEvent(self, e):
@@ -168,7 +177,7 @@ class Canvas(QWidget):
 
     # --- Werkzeuge ---
     def set_tool(self, tool: str, template: dict | None = None) -> None:
-        self.points, self._run, self._extend = [], [], None
+        self.points, self._run, self._extend, self.typed = [], [], None, ""
         self.tool = tool
         self._key = None
         self.device_template = template or {}
@@ -213,7 +222,7 @@ class Canvas(QWidget):
     def finish(self) -> None:
         """Begonnene Linie oder Fläche abschließen."""
         pts, tool, s = self._clean(self.points), self.tool, self.doc.sheet
-        self.points = []
+        self.points, self.typed = [], ""
         if self._extend:
             self._finish_extend(pts)
             return
@@ -264,6 +273,34 @@ class Canvas(QWidget):
             self.doc.touch()
             self.doc.commit()
         self.doc.select([id_])
+
+    # --- Länge eintippen ---
+    def _types(self, text: str) -> bool:
+        """Gehört das Zeichen zu einer Länge? Nur beim Zeichnen und mit Maßstab."""
+        s = self.doc.sheet
+        return bool(self.points and self.tool in POLY_TOOLS and s and s.m_per_px and text and text in "0123456789,."
+                    and len(self.typed) < 7 and not (text in ",." and "," in self.typed))
+
+    def typed_point(self) -> tuple[float, float] | None:
+        """Punkt in der eingetippten Entfernung vom letzten, in Richtung der Maus."""
+        try:
+            n = float(self.typed.replace(",", ".")) / self.doc.sheet.m_per_px
+        except ValueError:
+            return None
+        (x, y), to = self.points[-1], self.cursor_pos
+        long = math.dist((x, y), to) if to else 0
+        return (x + (to[0] - x) / long * n, y + (to[1] - y) / long * n) if long and n else None
+
+    def _set_typed(self) -> None:
+        at, self.typed = self.typed_point(), ""
+        if at:
+            self.points.append(at)
+            if self._key:
+                self._key = self.cursor_pos = at
+                self._keep_inside(self.to_win(*at))
+        else:
+            self.doc.told.emit("Die Länge braucht eine Zahl über 0 und eine Richtung: zuerst die Maus vom letzten Punkt wegbewegen.")
+        self.update()
 
     def _cable_click(self, x: float, y: float) -> None:
         """Am Gerät endet ein Kabel und das nächste beginnt, daneben entsteht eine Ecke."""
@@ -467,6 +504,10 @@ class Canvas(QWidget):
         s = self.doc.sheet
         if not s:
             return
+        if self._on_head(pos):
+            if left:
+                self.legend_toggled.emit(not self.legend_open)
+            return
         if (px := self.legend_level(pos)) is not None:
             if e.button() == Qt.MouseButton.LeftButton:
                 self.level_clicked.emit(px)
@@ -505,6 +546,7 @@ class Canvas(QWidget):
 
     def _use_tool(self, pos, mods) -> None:
         """Ein Klick mit dem gewählten Werkzeug."""
+        self.typed = ""
         x, y = self._snap(pos, mods)
         if self.tool.startswith("device:"):
             self.place_device(self.tool[7:], x, y, self.device_template)
@@ -603,7 +645,7 @@ class Canvas(QWidget):
         if self._fresh is not None and (pos - self._fresh).manhattanLength() > 4:
             self._fresh = None
         if not self._drag:
-            if self.legend_level(pos) is not None:
+            if self._on_head(pos) or self.legend_level(pos) is not None:
                 self.setCursor(Qt.CursorShape.PointingHandCursor)
             elif self.points or self.tool != "select":
                 if self.cursor().shape() == Qt.CursorShape.PointingHandCursor:
@@ -758,6 +800,14 @@ class Canvas(QWidget):
         if k == Qt.Key.Key_Space and not e.isAutoRepeat():
             self._space = True
             self.setCursor(Qt.CursorShape.OpenHandCursor)
+        elif self._types(e.text()) and not e.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier):
+            self.typed += e.text().replace(".", ",")
+            self.update()
+        elif self.typed and k in (Qt.Key.Key_Escape, Qt.Key.Key_Backspace):
+            self.typed = self.typed[:-1] if k == Qt.Key.Key_Backspace else ""
+            self.update()
+        elif self.typed and k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self._set_typed()
         elif k == Qt.Key.Key_Escape:
             if self._extend:
                 id_ = self._extend[0]
@@ -812,12 +862,17 @@ class Canvas(QWidget):
         """Bewegt das Fadenkreuz. Es beginnt in der Mitte und schiebt den Plan am Rand mit."""
         at = self.to_win(*self._key) if self._key else QPointF(self.width() / 2, self.height() / 2)
         at += QPointF(dx * step, dy * step)
-        inside = QPointF(min(max(at.x(), 24), self.width() - 24), min(max(at.y(), 24), self.height() - 24))
         self._key = self.to_img(at)
-        self.origin += inside - at
+        inside = self._keep_inside(at)
         self.cursor_pos = self._snap(inside, Qt.KeyboardModifier.NoModifier)
         self._emit_status()
         self.update()
+
+    def _keep_inside(self, at: QPointF) -> QPointF:
+        """Schiebt den Plan mit, wenn `at` am Rand oder außerhalb liegt. Liefert die neue Stelle im Fenster."""
+        inside = QPointF(min(max(at.x(), 24), self.width() - 24), min(max(at.y(), 24), self.height() - 24))
+        self.origin += inside - at
+        return inside
 
     def _key_click(self, mods) -> None:
         """Eingabetaste am Fadenkreuz: setzt einen Punkt, noch einmal an derselben Stelle beendet."""
@@ -892,7 +947,7 @@ class Canvas(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._paint_selection(p, s)
         self._paint_tool(p, s)
-        self._legend, self._legend_right = [], 0
+        self._legend, self._legend_right, self.legend_head = [], 0, QRectF()
         if s.m_per_px:
             self._paint_legend(p, s)
         if s.shown_attribution:
@@ -909,6 +964,9 @@ class Canvas(QWidget):
             hint = f"{n}: ziehen oder Pfeiltasten. Entf löscht, Einfg fügt ein, Eingabetaste: nächster"
         if self.tool.startswith("device:"):
             hint = f"{catalog.get(self.tool[7:]).label} setzen: anklicken und in Blickrichtung ziehen. Strg setzt mehrere"
+        if self.points and self.tool in POLY_TOOLS and s.m_per_px:
+            hint = (f"{self.typed} m: Eingabetaste setzt den Punkt, Rücktaste kürzt" if self.typed else
+                    "Nächsten Punkt anklicken oder Länge in Metern tippen. Umschalt hält den Winkel, Doppelklick oder Eingabetaste beendet")
         if hint:
             left = self._legend_right if self.width() - self._legend_right >= 300 else 0  # neben die Legende, solange dort Platz ist
             text = _wrapped(QFontMetricsF(font(13)), hint, self.width() - left - 40)
@@ -927,24 +985,36 @@ class Canvas(QWidget):
         """Was die Ansicht zeigt, für die Ausgabe als Bild: ohne Blässe, wenn alle Geschosse sichtbar sind."""
         return replace(self.opt, floor=None if self.opt.others else self.doc.floor)
 
+    HEAD = 24  # Höhe der Kopfzeile
+
+    def _legend_size(self, s):
+        """Stufen in der Legende, ob sie beschrieben sind, Breite und Höhe der Karte. Zugeklappt bleiben Kopfzeile und Maßstab."""
+        cams = self.opt.legend and self.opt.coverage and any(
+            d.show_area and catalog.get(d.type).coverage == "camera" for d in s.devices)
+        rows = list(reversed(catalog.levels(self.doc.project.settings.norm))) if cams else []
+        w, _ = render.scale_bar(130, s.m_per_px * self.u)
+        fm, small = QFontMetricsF(font(12)), QFontMetricsF(font(11))
+        width = math.ceil(max([w] + [fm.horizontalAdvance(v.name.split(" (")[0]) + 18 for v in rows]) + 20)
+        if not rows or not self.legend_open:
+            return rows, False, max(width, 130) if rows else width, 34 + self.HEAD * bool(rows)
+        full = max([width] + [math.ceil(small.horizontalAdvance(v.hint)) + 38 for v in rows])
+        described = self.width() - full >= 312 and self.height() >= 2 * (42 + self.HEAD + len(rows) * 32)
+        return rows, described, full if described else width, 42 + self.HEAD + len(rows) * (32 if described else 18)
+
+    def set_legend(self, on: bool) -> None:
+        self.legend_open = on
+        self.update()
+
+    def _on_head(self, pos) -> bool:
+        return not self.points and self.legend_head.contains(QPointF(pos))
+
     def _paint_legend(self, p, s):
         """Maßstabsleiste und darüber die Farben der Qualitätsstufen, die nächste zuerst. Ausgeblendete behalten ihre Zeile.
 
         Unter dem Namen steht, was in der Zone zu erkennen ist, solange daneben genug vom Plan frei bleibt.
         """
-        cams = self.opt.legend and self.opt.coverage and any(
-            d.show_area and catalog.get(d.type).coverage == "camera" for d in s.devices)
-        rows = list(reversed(catalog.levels(self.doc.project.settings.norm))) if cams else []
-        w, _ = render.scale_bar(130, s.m_per_px * self.u)
-        p.setFont(font(12))
-        fm = p.fontMetrics()
-        width = max([w] + [fm.horizontalAdvance(v.name.split(" (")[0]) + 18 for v in rows]) + 20
-        small = QFontMetricsF(font(11))
-        full = max([width] + [math.ceil(small.horizontalAdvance(v.hint)) + 38 for v in rows])
-        described = self.width() - full >= 312 and self.height() >= 2 * (42 + len(rows) * 32)
+        rows, described, width, h = self._legend_size(s)
         row = 32 if described else 18
-        width = full if described else width
-        h = 34 + (len(rows) * row + 8 if rows else 0)
         x, y = 12, self.height() - h - 12
         self._legend_right = x + width
         card = QColor(self.theme["panel"])
@@ -952,8 +1022,16 @@ class Canvas(QWidget):
         p.setPen(QPen(QColor(self.theme["line"]), 1))
         p.setBrush(card)
         p.drawRoundedRect(QRectF(x, y, width, h), 6, 6)
-        for i, lev in enumerate(rows):
-            top = y + 7 + i * row
+        if rows:
+            self.legend_head = QRectF(x, y, width, self.HEAD)
+            p.setPen(QColor(self.theme["text"]))
+            p.setFont(font(12, QFont.Weight.DemiBold))
+            p.drawText(QRectF(x + 10, y + 3, width, 20), Qt.AlignmentFlag.AlignVCenter, "Legende")
+            c, turn = QPointF(x + width - 15, y + 13), 1 if self.legend_open else -1
+            p.setPen(QPen(QColor(self.theme["muted"]), 1.6, c=Qt.PenCapStyle.RoundCap, j=Qt.PenJoinStyle.RoundJoin))
+            p.drawPolyline([c + QPointF(-4, -2 * turn), c + QPointF(0, 2 * turn), c + QPointF(4, -2 * turn)])
+        for i, lev in enumerate(rows if self.legend_open else []):
+            top = y + self.HEAD + 3 + i * row
             off = lev.px_m in self.doc.project.settings.hidden_levels
             self._legend.append((QRectF(x, top, width, row), lev.px_m))
             p.setPen(QPen(QColor(lev.color), 1.4))
@@ -986,7 +1064,8 @@ class Canvas(QWidget):
             e.accept()
             return True
         if e.type() == e.Type.ToolTip:
-            QToolTip.showText(e.globalPos(), self.legend_tip(self.legend_level(e.pos())), self)
+            QToolTip.showText(e.globalPos(), ("Legende zuklappen" if self.legend_open else "Legende aufklappen") if self._on_head(e.pos())
+                              else self.legend_tip(self.legend_level(e.pos())), self)
             return True
         return super().event(e)
 
@@ -1082,7 +1161,7 @@ class Canvas(QWidget):
             p.drawRect(QRectF(a, b).normalized().adjusted(-12, -12, 12, 12))
         pts = list(self.points)
         if self.cursor_pos and pts:
-            pts.append(self.cursor_pos)
+            pts.append(self.typed and self.typed_point() or self.cursor_pos)
         if len(pts) >= 2:
             if self.tool in LINE_TOOLS:
                 self._measure(p, pts[0], pts[1], s)
@@ -1098,7 +1177,7 @@ class Canvas(QWidget):
                     seg = math.dist(pts[-1], pts[-2]) * s.m_per_px
                     total = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * s.m_per_px
                     text = f"{render.num(seg, 2)} m" + (f", gesamt {render.num(total, 2)} m" if len(pts) > 2 else "")
-                    render.plate(p, q[-1].x() + 14, q[-1].y() + 12, text, 1, center=False)
+                    render.plate(p, q[-1].x() + 14, q[-1].y() + 12, f"{self.typed} m" if self.typed else text, 1, center=False)
         pulled = self.doc.shape if self._moving and self._drag and self._drag[0] == "vertex" else None
         if (self.tool == "cable" or isinstance(pulled, Cable) and self._drag[2][1] in (0, len(pulled.points) - 1)) \
                 and self.cursor_pos and (d := self._device_at(*self.cursor_pos)):  # hier endet das Kabel

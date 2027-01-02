@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDockWid
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QSizePolicy, QTabBar,
                                QTabWidget, QTextBrowser, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_NAME, __version__, catalog, detect, geo, importer, layers, limits, naming, notes, products, racks, scale, shapes, store
+from .. import APP_NAME, __version__, calc, catalog, detect, geo, importer, layers, limits, naming, notes, products, progress, racks, scale, shapes, store
 from ..docs.engine import Book
 from ..model import Device, Note, Obstacle, Project, floors_of, new_id
 from . import capacitydialog, datasheet, details, icons, picking, powerdialog, render, report, strangdialog, theme, zonehelp
@@ -24,6 +24,7 @@ from .devices import DevicePanel, ProductDialog
 from .doc import Doc
 from .floorbar import FloorBar
 from .finder import FunctionFinder
+from .helpdialog import HelpDialog
 from .inspector import Inspector, ProjectPage, zone_text
 from .layertree import LayerTree
 from .numberdialog import NumberDialog
@@ -166,6 +167,7 @@ class MainWindow(QMainWindow):
         self._shown_sheet = None
         self._report_html = ""
         self.updates = Updates(self)
+        self.help_window = None  # entsteht beim ersten Öffnen und bleibt neben der Arbeit offen
         self.docs = None  # Fenster für Dokumente, entsteht beim ersten Öffnen
         self.data_dir = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -180,8 +182,18 @@ class MainWindow(QMainWindow):
         self._actions()
         self._style()
         self.statusBar().setSizeGripEnabled(False)
-        self.pos_label, self.scale_label = QLabel(), QLabel()
+        self.pos_label, self.scale_label = QLabel(), QToolButton()
         self.statusBar().addWidget(self.pos_label, 1)
+        self.open_btn = button("", lambda: self.show_page(self.report_view))
+        self.open_btn.setProperty("alert", True)
+        self.open_btn.setFixedSize(112, 24)
+        self.open_btn.setToolTip("Pflichtangaben und Fehler der Planung. Ein Klick zeigt sie in der Auswertung.")
+        keep_space(self.open_btn)
+        self.open_btn.hide()
+        self.statusBar().addPermanentWidget(self.open_btn)
+        self._issues: list = []
+        self._check_timer = QTimer(self, singleShot=True, interval=300)  # nicht bei jedem Mausschritt prüfen
+        self._check_timer.timeout.connect(self._check)
         self.doubles_btn = button("", lambda: self.renumber(True))
         self.doubles_btn.setProperty("alert", True)
         self.doubles_btn.setFixedWidth(196)
@@ -189,7 +201,7 @@ class MainWindow(QMainWindow):
         keep_space(self.doubles_btn)
         self.statusBar().addPermanentWidget(self.doubles_btn)
         self.scale_label.setFixedWidth(168)
-        self.scale_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.scale_label.clicked.connect(self._scale_clicked)
         self.statusBar().addPermanentWidget(self.scale_label)
         self.zoom_box = QWidget()
         z = QHBoxLayout(self.zoom_box)
@@ -223,6 +235,7 @@ class MainWindow(QMainWindow):
         self.canvas.opened.connect(self.show_properties)
         self.canvas.level_clicked.connect(self.toggle_level)
         self.canvas.level_menu.connect(self._level_menu)
+        self.canvas.legend_toggled.connect(self.a_legend.setChecked)
         QGuiApplication.styleHints().colorSchemeChanged.connect(lambda _: self._style())
         self._save_timer = QTimer(self, interval=60_000)
         self._save_timer.timeout.connect(self.autosave)
@@ -257,8 +270,8 @@ class MainWindow(QMainWindow):
         self.rail = QToolBar("Zeichenwerkzeuge")
         self.rail.setObjectName("rail")
         self.rail.setOrientation(Qt.Orientation.Vertical)
-        self.rail.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        self.rail.setIconSize(QSize(22, 22))
+        self.rail.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.rail.setIconSize(QSize(18, 18))
         row = QHBoxLayout()
         row.setSpacing(0)
         row.addWidget(self.rail)
@@ -293,6 +306,7 @@ class MainWindow(QMainWindow):
     def eventFilter(self, o, e):
         if o is self.canvas and e.type() == e.Type.Resize:
             self._place_overlays()
+        if e.type() == e.Type.Resize:
             self._fit_rail()
         return False
 
@@ -303,14 +317,13 @@ class MainWindow(QMainWindow):
             b.setToolButtonStyle(s.ToolButtonTextBesideIcon if self.width() >= wide else s.ToolButtonIconOnly)
 
     def _fit_rail(self):
-        """In niedrigen Fenstern nur Symbole, damit alle Werkzeuge sichtbar bleiben."""
+        """Namen neben den Symbolen, solange der Plan genug Platz behält. Gemessen wird mit der Leiste zusammen, sonst schaltet sie hin und her."""
         s = Qt.ToolButtonStyle
-        style = s.ToolButtonTextUnderIcon if self.canvas.height() >= 860 else s.ToolButtonIconOnly
+        room = self.width() - self.left.width() - theme.RIGHT_W
+        style = s.ToolButtonTextBesideIcon if room >= 700 and self.canvas.height() >= 500 else s.ToolButtonIconOnly
         if self.rail.toolButtonStyle() != style:
             self.rail.setToolButtonStyle(style)
-            side = 22 if style == s.ToolButtonTextUnderIcon else 18
-            self.rail.setIconSize(QSize(side, side))
-            self.rail.setProperty("compact", side == 18)
+            self.rail.setProperty("compact", style == s.ToolButtonIconOnly)
             for w in (self.rail, *self.rail.findChildren(QToolButton)):
                 w.style().unpolish(w)
                 w.style().polish(w)
@@ -326,6 +339,7 @@ class MainWindow(QMainWindow):
         self.devices.chosen.connect(self._choose_device)
         self.left = self._dock("Geräte", self.devices, Qt.DockWidgetArea.LeftDockWidgetArea, theme.LEFT_W)
         self.devices.follow(self)
+        self.left.installEventFilter(self)
 
         self.inspector = Inspector(self.doc)
         self.inspector.save_template.connect(self.save_template)
@@ -333,6 +347,7 @@ class MainWindow(QMainWindow):
         self.inspector.detect_scale.connect(lambda: self.detect_scale(True))
         self.inspector.find_walls.connect(self.find_walls)
         self.inspector.pick_product.connect(self.pick_product)
+        self.inspector.step_asked.connect(self.step_device)
         self.tree = LayerTree(self.doc, self.canvas.opt)
         self.tree.revealed.connect(self.canvas.reveal)
         self.tree.note_opened.connect(self.edit_note)
@@ -341,7 +356,7 @@ class MainWindow(QMainWindow):
         fixed_scroll(self.report_view)
         self.report_view.document().setDocumentMargin(14)
         self.report_view.setOpenLinks(False)
-        self.report_view.anchorClicked.connect(lambda u: self.show_device(u.toString().removeprefix("geraet:")))
+        self.report_view.anchorClicked.connect(lambda u: self.follow(u.toString()))
         self.side = QTabWidget()
         self.side.setDocumentMode(True)
         self.side.tabBar().setDrawBase(False)
@@ -415,6 +430,8 @@ class MainWindow(QMainWindow):
                                 ("Punkt löschen", self.doc.remove_point, None), ("Linie weiterzeichnen", self.canvas.extend, None)):
             self._act(text, slot, key, menu=points).setProperty("words", "Ecke Eckpunkt Umriss Gebäude Wand Zone Kabel bearbeiten anpassen")
         self._act("Alles auswählen", self.select_all, S.SelectAll, menu=m)
+        for text, by, key in (("Nächstes Gerät", 1, "F8"), ("Voriges Gerät", -1, "Shift+F8")):
+            self._act(text, lambda by=by: self.step_device(by), key, menu=m).setProperty("words", "springen weiter zurück durchgehen Kamera Reihenfolge")
         m.addSeparator()
         self._act("Geräte neu nummerieren …", self.renumber, "Ctrl+Shift+N", menu=m).setProperty("words", "Kennzeichen Bezeichnung Nummer doppelt durchnummerieren Reihenfolge Kameras")
         m.addSeparator()
@@ -458,6 +475,9 @@ class MainWindow(QMainWindow):
         self.layers = CheckMenu("Ebenen", self)
         self.layer_actions: list[QAction] = []
         m.addMenu(self.layers)
+        self.a_legend = self._act("Legende aufgeklappt", self._legend, check=True, menu=m)
+        self.a_legend.setChecked(self.settings.value("ansicht/legende offen", True, bool))
+        self.canvas.set_legend(self.a_legend.isChecked())
         for text, attr in (("Sichtbereiche", "coverage"), ("Beschriftungen", "labels"), ("Notizen", "notes"), ("Zonen", "zones"), ("Lücken in Zonen", "gaps"),
                            ("Hindernisse", "obstacles"), ("Kabel", "cables"), ("Weitere Gewerke", "other"), ("Legende", "legend")):
             a = self._act(text, lambda on, attr=attr: self._layer(attr, on), check=True, menu=self.layers)
@@ -585,7 +605,15 @@ class MainWindow(QMainWindow):
             a.setEnabled(s is not None)
         self.zoom_box.setVisible(s is not None)
         self._place_overlays()
-        self.scale_label.setText("" if not s else f"1 Pixel = {num(s.m_per_px * 100, 2)} cm" if s.m_per_px else "Kein Maßstab")
+        self.scale_label.setText("" if not s else f"1 Pixel = {num(s.m_per_px * 100, 2)} cm" if s.m_per_px else "Maßstab fehlt")
+        self.scale_label.setEnabled(s is not None)
+        missing = bool(s) and not s.m_per_px
+        if self.scale_label.property("alert") != missing:
+            self.scale_label.setProperty("alert", missing)
+            self.scale_label.style().polish(self.scale_label)
+        self.scale_label.setToolTip("Maßstab mit einer bekannten Strecke anlegen" if missing else "Maßstab in den Plan-Eigenschaften zeigen")
+        self.devices.show_used(p)
+        self._check_timer.start()
         if s and self.tabs.count() > self.doc.index and self.tabs.tabText(self.doc.index) != s.name:
             self.tabs.setTabText(self.doc.index, s.name)
         n = len(naming.doubles(p))
@@ -597,6 +625,25 @@ class MainWindow(QMainWindow):
             self.tree.sync()
         elif page is self.report_view:
             self._fill_report()
+
+    def _check(self):
+        """Offene Pflichtangaben in der Statuszeile. Ohne Gerät ist noch nichts zu klären."""
+        p = self.doc.project
+        n = sum(x.must for x in calc.check(p)) if any(True for _ in p.devices()) else 0
+        if n:
+            self.open_btn.setText(f"{n} zu klären")
+        self.open_btn.setVisible(n > 0)
+
+    def _scale_clicked(self):
+        if self.doc.sheet and not self.doc.sheet.m_per_px:
+            self._pick_tool("scale")
+        else:
+            self.show_plan()
+
+    def _legend(self, on: bool):
+        if on != self.settings.value("ansicht/legende offen", True, bool):
+            self.settings.setValue("ansicht/legende offen", on)
+        self.canvas.set_legend(on)
 
     def _sheets(self):
         self.tabs.blockSignals(True)
@@ -664,7 +711,8 @@ class MainWindow(QMainWindow):
     def _fill_report(self):
         from html import escape
         t = self.canvas.theme
-        h = ["<h3>Zonen in diesem Plan</h3>"]
+        issues = calc.check(self.doc.project)
+        h = [self._steps_html(issues, t), "<h3>Zonen in diesem Plan</h3>"]
         s = self.doc.sheet
         zones = {z.id: z for z in s.zones} if s else {}
         for r in self.doc.zone_results:
@@ -677,13 +725,13 @@ class MainWindow(QMainWindow):
                 else:
                     state = f"{r.share * 100:.0f} % gedeckt"
                 h.append(f"<table width='100%' cellspacing=0 cellpadding=0><tr><td colspan=2 style='font-size:5pt'>&nbsp;</td></tr>"
-                         f"<tr><td><b>{escape(f'{z.name}, {s.floor_name(r.floor)}' if z.also else z.name)}</b></td><td align=right>"
+                         f"<tr><td><a href='zone:{z.id}' style='color:{t['accent']}'><b>{escape(f'{z.name}, {s.floor_name(r.floor)}' if z.also else z.name) or 'Ohne Namen'}</b></a></td><td align=right>"
                          f"<b style='color:{t['good' if r.ok else 'bad']}'>{state}</b></td></tr></table>"
                          f"<p style='margin-top:2px;margin-bottom:4px;color:{t['muted']}'>"
                          + escape(zone_text(self.doc, z, r)).replace("\n", "<br>") + "</p>")
         if not zones:
             h.append("<p>Noch keine Zonen. Mit „Zone“ festlegen, was überwacht werden soll, und mit „Privat“, was nicht ins Bild darf.</p>")
-        h.append(details.issues_html(self.doc.project, t))
+        h.append(details.issues_html(self.doc.project, t, issues))
         h.append("<h3>Gesamtes Projekt</h3><table width='100%' cellspacing=0 cellpadding=4>")
         h += [f"<tr><td style='color:{t["muted"]}'>{escape(a)}</td><td><b>{escape(b)}</b></td></tr>" for a, b in report.summary_rows(self.doc)]
         h.append("</table>")
@@ -693,6 +741,71 @@ class MainWindow(QMainWindow):
             at = self.report_view.verticalScrollBar().value()
             self.report_view.setHtml(html)
             self.report_view.verticalScrollBar().setValue(at)
+
+    def _steps_html(self, issues, t) -> str:
+        """Stand der Planung: je Schritt eine Zeile, der nächste offene ist hervorgehoben."""
+        from html import escape
+        rows, ahead = [], True
+        for s in progress.steps(self.doc.project, issues, self.doc.zone_results):
+            sign, color = ("✓", "good") if s.done else ("•", "muted") if s.done is None else ("○", "text")
+            title = escape(s.title)
+            if s.link and not s.done:
+                title = f"<a href='{s.link}' style='color:{t['accent']}'>{title}</a>"
+            if s.done is False and ahead:
+                title, ahead = f"<b>{title}</b>", False
+            rows.append(f"<tr><td width=18 style='color:{t[color]}'>{sign}</td><td>{title}</td><td style='color:{t['muted']}'>{escape(s.text)}</td></tr>")
+        return "<h3>Stand der Planung</h3><table width='100%' cellspacing=0 cellpadding=3>" + "".join(rows) + "</table>"
+
+    def follow(self, link: str):
+        """Führt einen Verweis der Auswertung aus. Ziele, die es nicht mehr gibt, bleiben ohne Wirkung."""
+        kind, _, id_ = link.partition(":")
+        p = self.doc.project
+        if kind == "geraet":
+            self.show_device(id_)
+        elif kind == "zone":
+            if (i := next((i for i, s in enumerate(p.sheets) if s.find(id_)), None)) is not None:
+                self._show_element(i, id_)
+        elif kind == "massstab":
+            if (i := next((i for i, s in enumerate(p.sheets) if s.id == id_), None)) is not None:
+                self.doc.set_index(i)
+                self.tabs.setCurrentIndex(i)
+                self._pick_tool("scale")
+        elif kind == "karte":
+            self.open_map()
+        elif kind == "katalog":
+            self._search_devices()
+        elif kind == "zeichnen" and self.doc.sheet:
+            self._pick_tool(id_)
+        elif kind == "dokumente":
+            self.open_docs()
+
+    def _show_element(self, i: int, id_: str):
+        self.doc.set_index(i)
+        self.tabs.setCurrentIndex(i)
+        self.doc.select([id_])
+        self.canvas.reveal(id_)
+        self.show_properties()
+
+    def step_device(self, by: int):
+        """Zum nächsten oder vorigen Gerät gleicher Art. Das aktive Feld bleibt aktiv, so lassen sich Angaben der Reihe nach eintragen."""
+        commit_input()
+        p = self.doc.project
+        now = next((e for e in self.doc.selected() if isinstance(e, Device)), None)
+        ring = naming.peers(p, now)
+        if not ring:
+            self.doc.told.emit("Noch keine Geräte im Projekt.")
+            return
+        at = next((i for i, d in enumerate(ring) if now and d.id == now.id), -1 if by > 0 else 0)
+        d = ring[(at + by) % len(ring)]
+        w = self.focusWidget()
+        name = w.accessibleName() if w and self.inspector.isAncestorOf(w) else ""
+        self._show_element(next(i for i, s in enumerate(p.sheets) if s.find(d.id)), d.id)
+        same = name and next((x for x in self.inspector.findChildren(QWidget) if x.accessibleName() == name and x.isVisible() and x.isEnabled()), None)
+        if same:
+            same.setFocus(Qt.FocusReason.TabFocusReason)
+            self.inspector.ensureWidgetVisible(same)
+            if hasattr(same, "selectAll"):
+                same.selectAll()
 
     # --- Werkzeuge ---
     def _pick_tool(self, key):
@@ -1502,10 +1615,7 @@ class MainWindow(QMainWindow):
         i = next((i for i, s in enumerate(self.doc.project.sheets) if any(d.id == id_ for d in s.devices)), None)
         if i is None:
             return
-        self.doc.set_index(i)
-        self.tabs.setCurrentIndex(i)
-        self.doc.select([id_])
-        self.show_properties()
+        self._show_element(i, id_)
         self.raise_()
         self.activateWindow()
 
@@ -1520,7 +1630,11 @@ class MainWindow(QMainWindow):
 
     # --- Hilfe ---
     def help(self):
-        QMessageBox.information(self, "Bedienung", HELP)
+        if self.help_window is None:
+            self.help_window = HelpDialog(self, HELP)
+        self.help_window.show()
+        self.help_window.raise_()
+        self.help_window.activateWindow()
 
     def about(self):
         QMessageBox.about(self, f"Über {APP_NAME}", f"<b>{APP_NAME} {__version__}</b><p>Planung von Videoanlagen und weiterer Sicherheitstechnik."
@@ -1531,7 +1645,8 @@ class MainWindow(QMainWindow):
                           "<p>Sichtbereiche sind Planungswerte. Sie ersetzen keine Probeaufnahme vor Ort.")
 
 
-HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tippen, Eingabetaste führt aus. F4 zeigt die Projekt-Eigenschaften, Strg+1 bis Strg+4 wechseln rechts den Reiter. Ein Doppelklick auf ein Element zeigt seine Eigenschaften.
+HELP = """<b>Stand der Planung</b><br>Rechts unter „Auswertung“ steht oben, welche Schritte erledigt sind und welcher als Nächstes kommt. Ein Klick führt dorthin. Solange Pflichtangaben fehlen, steht ihre Zahl unten in der Statuszeile.
+<p><b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tippen, Eingabetaste führt aus. F4 zeigt die Projekt-Eigenschaften, Strg+1 bis Strg+4 wechseln rechts den Reiter. Ein Doppelklick auf ein Element zeigt seine Eigenschaften.
 <p><b>Mit der Tastatur zeichnen</b><br>Werkzeug über sein Kürzel wählen. Die Pfeiltasten bewegen ein Fadenkreuz, mit Umschalt schneller. Die Eingabetaste setzt einen Punkt, noch einmal an derselben Stelle beendet. Ohne Werkzeug und Auswahl verschieben die Pfeiltasten den Plan.
 <p><b>Axis-Katalog</b><br>Links unter „Kataloge“ nach Modell oder Schlagwort suchen, auch kombiniert: „P32 LVE“, „Kuppel 4K außen“, „8 MP IR“, „schwenkbar“, „PTRZ“, „Kennzeichen“, „IK10“, „ohne Mikrofon“. „Filter“ grenzt nach Produktlinie, Serie, Bauform, Öffnungswinkel, Reichweite je Zone und Ausstattung ein. Die Zahl hinter jeder Auswahl nennt die Treffer, ein Klick auf „×“ über der Liste oder im Feld löst einen Filter, „Alle zurücksetzen“ leert alles auf einmal. Ein zweiter Klick auf eine Auswahl schließt sie aus, etwa alle Dome-Kameras, ein dritter hebt sie auf. Daneben wählst du, wonach sortiert wird. Alles bleibt gespeichert, links und beim Modellwechsel getrennt. Ist im Plan nur die Art gesetzt, etwa „Dome-Kamera“, schlägt die Modellwahl Modelle dieser Art vor, ohne die gespeicherten Filter. Ein Klick nimmt sie dazu, Änderungen gelten dann nur in diesem Fenster.
 <p><b>Brand und Einbruch</b><br>Links unter „Kataloge“ hat jeder Hersteller seinen Katalog: Hekatron, Esser, Hertek und Notifier für Brand, Telenot und Honeywell für Einbruch, mit Filtern, Sortierung und Datenblatt wie bei Axis. Die Suche läuft über alle Hersteller und findet Bauart, Modell, Artikelnummer und VdS-Anerkennung. Geräte ohne Modell stehen unter „Allgemein“. An einem gesetzten Gerät steht rechts „Modell wählen“. Lieferbarkeit und Anerkennung vor der Bestellung beim Hersteller prüfen.
@@ -1539,7 +1654,7 @@ HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tip
 <p><b>Zonen</b><br>Was Überblicken bis Begutachten bedeutet, steht unter „Hilfe“, „Zonen der Bildqualität“.
 <p><b>Ebenen</b><br>Kleine Flächen liegen über großen. Noch ein Klick auf dieselbe Stelle wählt das nächste Element darunter, Rechtsklick und „Hier auswählen“ zeigt alle. Zonen und Gebäude lassen sich in der Fläche erst verschieben, wenn sie gewählt sind, am Rand immer. Rechts im Reiter „Ebenen“ steht alles nach Geschoss und Ebene. Das Auge blendet aus, das Schloss sperrt, jeweils für ein Element, eine Ebene oder ein ganzes Geschoss. Doppelklick benennt um, Ziehen legt auf ein anderes Geschoss. Ausgeblendetes fehlt im Plan, im PDF und im Bild, zählt aber weiter in der Berechnung und steht in den Dokumenten. Kürzel: Strg+L sperrt, Strg+H blendet aus, mit Umschalt wird alles frei oder sichtbar. Bild auf und Bild ab wechselt das Geschoss.
 <p><b>PDF ausgeben</b><br>Strg+P öffnet die Blattauswahl. Jede Zeile ist ein Geschoss, jede Spalte eine Planart, jeder Haken ein Blatt. „Alles mit Inhalt“ wählt alles, was nicht leer ist. Mit festem Maßstab verteilt sich ein großer Plan auf mehrere Blätter, die sich 10 mm überlappen. Schnittmarken und eine kleine Übersicht zeigen, wie sie zusammengehören. „Ausgabe“ schreibt eine PDF oder je Blatt eine Datei. „Symbole“ stellt ein, wie groß die Geräte auf dem Papier stehen, auch in den Dokumenten. Die Auswahl steht im Projekt.
-<p><b>Zonen der Sichtbereiche ausblenden</b><br>Ein Klick auf eine Zone in der Legende blendet sie aus oder ein. Rechtsklick blendet ab dieser Zone alles aus, was weiter weg oder näher liegt. Dasselbe steht unter „Ebenen“, „Zonen der Sichtbereiche“. PDF, Bild und Dokumente zeigen dieselbe Auswahl, die Berechnung bleibt gleich.
+<p><b>Zonen der Sichtbereiche ausblenden</b><br>Ein Klick auf eine Zone in der Legende blendet sie aus oder ein. Ein Klick auf die Kopfzeile klappt die Legende zu, im PDF bleibt sie vollständig. Rechtsklick blendet ab dieser Zone alles aus, was weiter weg oder näher liegt. Dasselbe steht unter „Ebenen“, „Zonen der Sichtbereiche“. PDF, Bild und Dokumente zeigen dieselbe Auswahl, die Berechnung bleibt gleich.
 <p><b>Kamera setzen</b><br>Links anklicken, dann in den Plan klicken und mit gedrückter Taste in Blickrichtung ziehen. Strg setzt mehrere nacheinander.
 <p><b>Ausrichten</b><br>Der runde Griff dreht die Kamera, Umschalt rastet auf 15° ein. Die beiden Rauten ändern den Öffnungswinkel.
 <p><b>Kameras mit mehreren Sensoren</b><br>Die Nummern um das Gerät sind die Sensoren. Anklicken wählt einen, Ziehen dreht ihn, noch ein Klick stellt wieder alle gemeinsam ein. Rechts unter „Blickfeld“, „Einstellen“ geht dasselbe. Ausrichtung, Winkel, Brennweite und Neigung gelten dann nur für diesen Sensor, in den Grenzen des Modells.
@@ -1548,6 +1663,7 @@ HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tip
 <p><b>Von oben nach unten sehen</b><br>Kameras auf Balkon, Terrasse und Dach zeigen ihren Bereich auch auf tieferen offenen Geschossen und unter „Außen“ und zählen dort in den Zonen. Gebäude, Wände und Brüstungen verdecken in ihrer Höhe. Den Boden des Geschosses mit „Fläche“ zeichnen, dann verdeckt auch er. Innenräume sind durch Wände und Decken abgeschlossen.
 <p><b>Ein Element für mehrere Geschosse</b><br>Wände, Gebäude, Flächen, Zonen und Texte haben in den Eigenschaften „Gilt auch für“. Mit Haken gilt dasselbe Element auf weiteren Geschossen, Änderungen wirken überall.
 <p><b>Zeichnen</b><br>Punkte anklicken, Doppelklick oder Eingabetaste beendet. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.
+<p><b>Länge eintippen</b><br>Nach dem ersten Punkt mit der Maus die Richtung zeigen, die Länge in Metern tippen, etwa 3,5, und mit der Eingabetaste setzen. Umschalt hält den Winkel. Dafür braucht der Plan einen Maßstab.
 <p><b>Gezeichnetes anpassen</b><br>Gebäude, Fläche, Wand, Hecke, Objekt, Zone oder Kabel anklicken. Quadrate sind die Punkte: ziehen verschiebt sie, Umschalt hält den Winkel, fremde Ecken ziehen sie an. Das Plus auf einer Seite setzt einen neuen Punkt, anklicken oder gleich ziehen. Rechtsklick auf eine Seite setzt ihn genau dort, Rechtsklick auf einen Punkt löscht ihn. Ein Kabelende auf ein anderes Gerät ziehen schließt es dort an. Offene Wände, Glas und Hecken führt „Linie weiterzeichnen“ fort. Mit der Tastatur: Eingabetaste wählt den nächsten Punkt, mit Umschalt den vorigen, Pfeiltasten verschieben ihn, Einfg setzt einen dahinter, Entf löscht ihn, Esc beendet.
 <p><b>Ansicht</b><br>Mausrad zoomt. Mittlere Maustaste oder Leertaste verschiebt. Eine andere Maustaste wählst du unter „Bearbeiten“, „Einstellungen“. Strg+0 zeigt den ganzen Plan.
 <p><b>Karte oder Luftbild (S)</b><br>„Luftbild“ oben wechselt den Hintergrund eines Plans, der über „Karte“ geladen ist. Maßstab, Geräte und Zeichnungen bleiben, wo sie sind. Die andere Ansicht kommt beim ersten Mal aus dem Internet und steht danach im Projekt. PDF, Bild und Dokumente zeigen die gewählte Ansicht.
@@ -1555,6 +1671,9 @@ HELP = """<b>Alles finden</b><br>F3 öffnet „Funktion suchen“: Stichwort tip
 <p><b>Strangschema (Strg+Umschalt+B)</b><br>Entsteht aus den Kabeln: Ein Weg von der Zentrale über mehrere Melder und zurück ist ein Ring, ohne Rückweg ein Stich. Abzweige stehen am Teilnehmer, alles andere auf dem Blatt „Allgemein“. Geräte ohne Kabel fehlen im Schema und stehen als Hinweis im Fenster. Ausgabe als PDF oder als Datei für das Prüfbuch.
 <p><b>Kennzeichen (Strg+Umschalt+N)</b><br>„Bearbeiten“, „Geräte neu nummerieren“ vergibt fortlaufende Kennzeichen, für das Projekt, einen Plan, ein Geschoss oder die Auswahl. Die Vorschau zeigt alt und neu. Eigene Namen wie „Einfahrt“ bleiben, solange der Haken fehlt. Doppelte Kennzeichen stehen im Plan rot, unter dem Feld „Kennzeichen“ und unten in der Statuszeile. Ein Klick dort behebt nur die doppelten.
 <p><b>Netzwerkschrank</b><br>Switch, Rekorder, USV, Patchfeld, Monitor und Einbruchmelderzentrale lassen sich einbauen: im Plan auf den Schrank ziehen, oder am Schrank rechts „Einbauen“ und „Aus dem Plan …“. Im Plan steht dann nur der Schrank. Ein Klick auf ein Gerät in seiner Liste öffnet dessen Eigenschaften, unter „Schrank“ kommt es wieder einzeln in den Plan. Ein Kabel zum Schrank führt zum Switch darin.
+<p><b>Von Gerät zu Gerät (F8)</b><br>F8 springt zum nächsten Gerät derselben Art, Umschalt+F8 zum vorigen, in der Reihenfolge der Kennzeichen. Das Feld, in dem du gerade schreibst, bleibt gewählt. Dasselbe tun die Pfeile über den Eigenschaften.
+<p><b>Mehrere Geräte auf einmal ändern</b><br>Mit Umschalt anklicken oder einen Rahmen ziehen. Wo sich die Werte unterscheiden, steht „verschieden“. Was du dort einträgst, gilt für alle, der Rest bleibt je Gerät erhalten.
+<p><b>Im Projekt verwendet</b><br>Modelle, die schon im Plan stehen, stehen links unter „Allgemein“ ganz oben und lassen sich von dort wieder setzen.
 <p><b>Zuordnen</b><br>Mehrere Kameras markieren und rechts unter „Anschluss“ Switch und Rekorder wählen, oder am Rekorder „Kameras zuordnen“.
 <p><b>Kameras und Rekorder abgleichen</b><br>Am Rekorder „Mit Kameras abgleichen“ oder im Menü „Projekt“. Zeigt, wie viele Kameras in welcher Auflösung und Bildrate laufen und was zuerst begrenzt: Kanäle, Datenrate oder Speicher. Grenzen und Bildraten stammen aus den Axis-Datenblättern, die Datenrate je Kamera ist ein Richtwert, bis du sie an der Kamera einträgst.
 <p><b>Dokumente (Strg+D)</b><br>Pflichtpunkte stehen immer im Dokument, leere mit Schreiblinie. Wahlpunkte entfallen leer oder ohne Haken. „⋯“ verschiebt Abschnitte und fügt eigene Felder hinzu, „Aufbau“ speichert das als Vorlage.

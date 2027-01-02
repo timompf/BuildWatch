@@ -29,8 +29,9 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Nach dei
 2. Erkannten Maßstab prüfen und übernehmen, sonst eine bekannte Strecke anlegen.
 3. Gerät aus „Allgemein“ setzen oder unter **Kataloge** ein Modell von Axis, Hekatron, Esser, Hertek, Notifier, Telenot oder Honeywell wählen, am Griff drehen.
    Mehrere Sensoren: Nummer am Gerät anklicken oder ziehen, dann gelten Ausrichtung, Zoom und Neigung nur für diesen Sensor.
-   Die Leiste links lässt sich an ihrem rechten Rand breiter und schmaler ziehen.
+   Die Leiste links lässt sich an ihrem rechten Rand breiter und schmaler ziehen. Schon verwendete Modelle stehen dort oben.
 4. Wände, Hecken, Bäume, Gegenstände und Zonen einzeichnen. Kabel ziehen (K): Geräte nacheinander anklicken.
+   Genaue Längen: Richtung zeigen, Meter tippen, Eingabetaste.
    Switch, Rekorder oder USV auf einen Netzwerkschrank ziehen baut sie ein, im Plan bleibt nur der Schrank.
    Innenraum, Etage, Balkon oder Dach: **+ Geschoss** über dem Plan. Jedes Geschoss hat eigene Geräte, Wände und Zonen.
    Was auf mehreren gilt, nur einmal zeichnen und in den Eigenschaften unter „Gilt auch für“ anhaken.
@@ -40,7 +41,9 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Nach dei
    Unter jeder Zone steht dort, was in ihr zu erkennen ist, ebenso in der PDF.
    Gebäude in einer Überwachungszone lassen sich in deren Eigenschaften einzeln von der Fläche abziehen.
    **Luftbild** (S) wechselt bei Plänen aus der Karte zwischen Luftbild und Karte, auch nachträglich. PDF und Dokumente folgen.
-5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. Unter **Auswertung** steht, was noch zu klären ist.
+5. Je Kamera Aufgabe, Zweck, Zielstufe und Anschluss eintragen. F8 springt zum nächsten Gerät derselben Art.
+   Unter **Auswertung** steht der Stand der Planung, ein Klick führt zum nächsten offenen Schritt. Die Statuszeile zählt, was zu klären ist.
+   Mehrere Geräte zusammen ändern: Unterschiedliche Werte zeigen „verschieden“, eine Eingabe gilt für alle.
    **Geräte neu nummerieren** (Strg+Umschalt+N) vergibt fortlaufende Kennzeichen. Doppelte stehen im Plan rot und in der Statuszeile.
    Rekorder gesetzt: **Mit Kameras abgleichen** (rechts am Rekorder oder Menü „Projekt“) zeigt, wie viele Kameras in welcher Auflösung und Bildrate laufen.
 6. **Dokumente** öffnen: Angaben ergänzen, Wahlpunkte ab- oder zuwählen, als PDF oder ODT ausgeben.
@@ -125,6 +128,11 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Nach dei
   - Einstellungen des Programms: `MainWindow._choice`. Sie erscheinen im Menü „Ansicht“ und unter „Einstellungen“.
   - Zeichnen geht auch mit Pfeiltasten und Eingabetaste (`Canvas._key`). Neue Werkzeuge gehören in `Canvas._use_tool`, dann gilt es für sie mit.
   - Text hat mindestens 4,5:1 Kontrast, Ränder von Eingabefeldern (`edge`) 3:1. Der Fokus ist immer zu sehen.
+- Ablauf, `tests/test_ablauf.py` prüft das:
+  - Schritte der Planung stehen in `progress.steps`. Ihre Verweise führt `MainWindow.follow` aus.
+  - Mehrfachauswahl: Formularfelder zeigen Abweichungen selbst als „verschieden“ (`Form.mixed`). Nie still den Wert des ersten Elements zeigen.
+  - Hilfetexte stehen in `window.HELP`, ein Absatz je Thema mit fetter Überschrift. `ui/helpdialog.py` macht daraus Liste und Suche.
+  - Schwebende Flächen im Plan lassen sich zuklappen, „Ganzer Plan“ hält den Plan daneben frei (`Canvas.fit`).
 - Menüs mit Haken sind ein `CheckMenu`: Sie bleiben beim An- und Abwählen offen.
 - Seltene Angaben kommen in einen `Fold` mit Eckwerten in der Titelzeile, neue Ausgaben ins Menü Datei.
 - Schlagwörter der Katalogsuche: `products.keywords`. Filter nach Winkel und Zonen: `products.aim`. Gemerkt werden Filter je Ort in den Einstellungen unter `katalog/`.

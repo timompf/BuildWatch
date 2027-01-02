@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from .. import calc, catalog, coverage, floors, heads, layers, limits, naming, optics, power, products, racks, shapes, trees
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
@@ -153,6 +153,7 @@ class Inspector(Page):
     pick_product = Signal()
     project_asked = Signal()
     extend_line = Signal()
+    step_asked = Signal(int)  # zum nächsten (1) oder vorigen (-1) Gerät gleicher Art
 
     def __init__(self, doc: Doc):
         super().__init__(doc)
@@ -163,6 +164,38 @@ class Inspector(Page):
         doc.point_changed.connect(self.refresh)
         doc.changed.connect(self.refresh)
         self.rebuild()
+
+    def _fold(self, title, hint=None, open_=False):
+        # Eckwerte stammen vom ersten Gerät, für mehrere wären sie falsch
+        return super()._fold(title, hint if len(self.doc.selected()) < 2 else None, open_)
+
+    def _device_head(self, d):
+        """Überschrift mit Knöpfen zum vorigen und nächsten Gerät gleicher Art."""
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        row.addWidget(label(catalog.get(d.type).label, "heading"), 1)
+        at = label("", "muted")
+        row.addWidget(at)
+        buttons = []
+        for text, tip, by in (("‹", "Voriges Gerät (Umschalt+F8)", -1), ("›", "Nächstes Gerät (F8)", 1)):
+            b = QToolButton()
+            b.setText(text)
+            b.setToolTip(tip)
+            b.setAccessibleName(tip)
+            b.setFixedSize(28, 28)
+            b.setProperty("step", True)
+            # Erst nach dem Klick springen, der Wechsel baut diese Seite neu auf
+            b.clicked.connect(lambda _=0, by=by: QTimer.singleShot(0, self, lambda: self.step_asked.emit(by)))
+            row.addWidget(b)
+            buttons.append(b)
+        self.box.addLayout(row)
+
+        def show():
+            ids = [e.id for e in naming.peers(self.doc.project, d)]
+            at.setText(f"{ids.index(d.id) + 1} von {len(ids)}" if d.id in ids else "")
+            for b in buttons:
+                b.setEnabled(len(ids) > 1)
+        self._refresh.append(show)
 
     def rebuild(self):
         sel = self.doc.selected()
@@ -391,8 +424,12 @@ class Inspector(Page):
     def _device(self, sel: list[Device]):
         d = sel[0]
         t = catalog.get(d.type)
-        same = all(catalog.get(e.type).coverage == t.coverage for e in sel)
-        self.box.addWidget(label(t.label if len(sel) == 1 else f"{len(sel)} Geräte", "heading"))
+        alike = all(catalog.get(e.type).coverage == t.coverage for e in sel)
+        same = alike and (t.coverage == "camera" or all(e.type == d.type for e in sel))  # Felder eines Rekorders gehören nicht an einen Switch
+        if len(sel) == 1:
+            self._device_head(d)
+        else:
+            self.box.addWidget(label(f"{len(sel)} Geräte", "heading"))
         f = self._form(sel)
         if len(sel) == 1:
             f.text("Kennzeichen", "name")
@@ -423,7 +460,7 @@ class Inspector(Page):
             height.setEnabled(not d.rack)
         if camera:
             self._camera(sel)
-        elif same and t.coverage == "sector":
+        elif alike and t.coverage == "sector":
             self._section("Erfassungsbereich")
             f = self._form(sel)
             f.number("Ausrichtung", "bearing", 0, 359.9, 5, 1, "°").setWrapping(True)
@@ -431,6 +468,8 @@ class Inspector(Page):
             f.number("Reichweite", "range_m", 0.5, 200, 1, 1, "m")
             f.check("Bereich anzeigen", "show_area")
             self.box.addLayout(f)
+        if not same:
+            self.box.addWidget(label("Verschiedene Gerätearten. Weitere Angaben gibt es für Geräte gleicher Art.", "muted", True))
         if same and not camera:
             details.model_box(self, sel)
             details.hardware_box(self, sel)
@@ -486,7 +525,9 @@ class Inspector(Page):
 
         prod = products.find(d.product)
         spec = Slot(2)
-        spec.setText(facts(prod, True) if prod else "Noch kein Axis-Modell gewählt.")
+        models = list(dict.fromkeys(e.product for e in sel))
+        spec.setText("Verschiedene Modelle: " + ", ".join(m.removeprefix("Axis ") or "ohne Modell" for m in models) if len(models) > 1 else
+                     facts(prod, True) if prod else "Noch kein Axis-Modell gewählt.")
         self.box.addWidget(spec)
         sheet_btn = button("Datenblatt", lambda: (p := products.find(d.product)) and datasheet.show(self.window(), p, self.doc.project.settings.norm))
         sheet_btn.setToolTip("Was das Modell kann, was sich verstellen lässt und wie das den Sichtbereich ändert")
@@ -501,7 +542,7 @@ class Inspector(Page):
         def show_limits():
             """Sperrt, was das Modell nicht kann, und zieht die Bereiche nach. Gespeicherte Werte bleiben sichtbar, auch unmögliche."""
             p = products.find(d.product)
-            sheet_btn.setEnabled(p is not None)
+            sheet_btn.setEnabled(p is not None and len(models) == 1)
             bad = list(dict.fromkeys(t for e in sel for t in limits.deviations(e)))
             old = any(limits.outdated(e) for e in sel)
             fit.setText("Ohne Axis-Modell sind alle Werte frei einstellbar." if not p else
@@ -531,7 +572,7 @@ class Inspector(Page):
                 if head is not None and (way := limits.turn(d, head)):
                     a, b = ((d.bearing + way[0] + v) % 360 for v in way[1:])
                     fields["bearing"].setToolTip(fields["bearing"].toolTip() + f"\nMöglich im Uhrzeigersinn von {num(a, 0)}° bis {num(b, 0)}°")
-        self._section("Reichweite")
+        self._section("Reichweite" if len(sel) == 1 else f"Reichweite von {d.name or 'der ersten Kamera'}")
         bars = Levels()
         self.box.addWidget(bars)
         info = Slot(3)

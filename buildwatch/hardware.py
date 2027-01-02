@@ -51,6 +51,14 @@ def apply(h: Hardware, d: Device) -> Device:
     return d
 
 
+def template(h: Hardware) -> dict:
+    """Werte des Modells für ein neues Gerät."""
+    from . import catalog
+    plain, d = catalog.create(h.kind, 0, 0), catalog.create(h.kind, 0, 0)
+    apply(h, d)
+    return {k: v for k, v in vars(d).items() if k != "id" and v != getattr(plain, k)}
+
+
 @dataclass(frozen=True)
 class Layout:
     """Anzeige am Monitorausgang des Rekorders."""
