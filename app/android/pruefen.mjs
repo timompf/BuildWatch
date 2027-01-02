@@ -1,6 +1,7 @@
 // Bedient die App im Emulator über die Entwicklerschnittstelle des WebView
 import { execFileSync, spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 
 const APP = "io.github.timompf.buildwatch.vorort", adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 28, timeout: 60000 }), sh = c => adb("shell", c).toString().trim();
 const warte = ms => new Promise(j => setTimeout(j, ms)), sag = t => console.log(`::notice::${t}`);
@@ -194,5 +195,60 @@ await verbinden();
 await bis("Projekt nach Neustart", () => js(`document.querySelector(".projekt")?.innerText.includes("1 Notiz")`));
 bild("5-neustart");
 sag("Nach dem Neustart ist alles noch da");
+
+// Update: gleiche App, aber mit diesem Server statt GitHub
+const U = process.env.UPDATE, PAKET = "BuildWatch-Vor-Ort-99.0.0.apk";
+createServer((a, b) => {
+  const liste = () => JSON.stringify({ tag_name: "v99.0.0", assets: [{ name: PAKET, size: statSync(`${U}/v99.0.0/${PAKET}`).size }] });
+  try { b.end(a.url === "/liste" ? liste() : readFileSync(U + (a.url === `/v99.0.0/${PAKET}` ? a.url : "/fehlt"))); } catch { b.statusCode = 404; b.end(); }
+}).listen(8770, "0.0.0.0");
+const version = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${APP}`))[1];
+/** Knopf in einem Fenster des Systems antippen. */
+const systemknopf = name => bis(`Systemknopf ${name}`, () => {
+  sh("uiautomator dump /sdcard/f.xml");
+  const k = new RegExp(`<node [^>]*text="${name}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, "i").exec(sh("cat /sdcard/f.xml"));
+  if (!k) return false;
+  sh(`input tap ${(+k[1] + +k[3]) / 2} ${(+k[2] + +k[4]) / 2}`);
+  return true;
+});
+const status = () => js(`document.querySelector(".updatefenster [role=status]")?.textContent`), alt = version();
+adb("install", "-r", `${U}/probe.apk`);
+sh(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`); // die Erlaubnis gibt sonst der Nutzer in den Einstellungen
+copyFileSync(`${U}/fremd.apk`, `${U}/v99.0.0/${PAKET}`);
+sh(`am start -W -n ${APP}/.Haupt`);
+await verbinden();
+// Die echte App hat am Anfang schon bei GitHub gesucht, wenn das Netz da war. Dann wäre erst morgen die nächste Suche fällig
+await js("localStorage.removeItem('updateGesucht'); globalThis.alt = true; setTimeout(() => location.reload(), 100); 0");
+await bis("Seite neu geladen", () => js("!globalThis.alt && document.readyState === 'complete'"));
+await js(`addEventListener("pointerdown", () => { globalThis.tipps = (globalThis.tipps ?? 0) + 1; }, true)`);
+await bis("Update beim Start angeboten", () => js(`document.querySelector("#start .update strong")?.textContent === "Version 99.0.0 ist da"`));
+bild("6-update");
+await tippe("#start .update button");
+await tippe(".updatefenster .haupt");
+const nein = await bis("Fremd signiertes Update abgelehnt", async () => { // manche Fassungen fragen erst und lehnen dann ab
+  const s = await status();
+  if (/Herausgeber|abgelehnt/.test(s)) return s;
+  if (!vorn().startsWith(APP)) { sh("uiautomator dump /sdcard/f.xml"); const k = /<node [^>]*text="(?:Update|OK|Done)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i.exec(sh("cat /sdcard/f.xml")); if (k) sh(`input tap ${(+k[1] + +k[3]) / 2} ${(+k[2] + +k[4]) / 2}`); }
+  return false;
+});
+if (version() !== alt) { console.log("::error::Fremd signiertes Update installiert"); process.exit(1); }
+sag(`Fremd signiertes Update: ${nein}`);
+copyFileSync(`${U}/neu.apk`, `${U}/v99.0.0/${PAKET}`);
+sh("am force-stop " + APP); sh(`am start -W -n ${APP}/.Haupt`); // Größe des Pakets neu erfragen: beim Antippen, nicht beim Start
+await verbinden();
+await js(`addEventListener("pointerdown", () => { globalThis.tipps = (globalThis.tipps ?? 0) + 1; }, true)`);
+await tippe("#start .update button");
+await tippe(".updatefenster .haupt");
+await bis("Android fragt nach", () => !vorn().startsWith(APP));
+bild("7-nachfrage");
+if (version() !== alt) { console.log("::error::Ohne Nachfrage installiert"); process.exit(1); }
+await systemknopf("Update");
+await bis("Update installiert", () => version() === "99.0.0");
+await warte(2000);
+sh(`am start -W -n ${APP}/.Haupt`);
+await verbinden();
+await bis("Projekt nach dem Update", () => js(`document.querySelector(".projekt:not(.neues)")?.innerText.includes("1 Notiz")`));
+bild("8-nach-update");
+sag(`Update von ${alt} auf 99.0.0 nach Bestätigung installiert, Projekt ist noch da`);
 if (/FATAL EXCEPTION/.test(spawnSync("adb", ["logcat", "-d"], { maxBuffer: 1 << 28 }).stdout.toString().split("\n").filter(l => /AndroidRuntime/.test(l)).join("\n"))) { console.log("::error::Absturz im Protokoll"); process.exit(1); }
 process.exit(0);

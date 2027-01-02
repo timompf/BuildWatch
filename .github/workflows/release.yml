@@ -46,12 +46,29 @@ jobs:
     environment: signatur  # gibt den Schlüssel nur Abläufen auf main
     permissions:
       contents: write
+    outputs:
+      quelle: ${{ steps.quelle.outputs.da }}
     steps:
       - run: git clone -q "https://github.com/${{ github.repository }}" q && git -C q checkout -q ${{ github.sha }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
         with: {name: BuildWatch-msi}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
         with: {name: BuildWatch-flatpak}
+      - name: Flatpak signieren und Update-Quelle bauen
+        id: quelle
+        env:
+          FLATPAK_GPG: ${{ secrets.FLATPAK_GPG }}
+        run: |
+          if [ ! -f q/buildwatch/data/flatpak.asc ]; then
+            echo "::notice::Noch keine Update-Quelle für das Flatpak, siehe signieren.sh flatpak"; exit 0
+          fi
+          sudo apt-get update -q; sudo apt-get install -yq flatpak ostree
+          q/flatpak/quelle.sh BuildWatch.flatpak seite/flatpak
+          tar -cf artifact.tar -C seite .
+          echo "da=ja" >> "$GITHUB_OUTPUT"
+      - if: steps.quelle.outputs.da
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: github-pages, path: artifact.tar, compression-level: 0, retention-days: 1}
       - id: paket
         run: |
           v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' q/buildwatch/__init__.py)
@@ -73,3 +90,14 @@ jobs:
         run: |
           gh release create "v$v" "BuildWatch-$v.msi" "BuildWatch-$v.flatpak" "$apk" SHA256SUMS* --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" --title "BuildWatch $v" --notes-file "q/docs/releases/$v.md"
+  quelle:  # erst nach der Veröffentlichung, damit niemand eine Fassung bekommt, die es dort nicht gibt
+    needs: release
+    if: needs.release.outputs.quelle
+    runs-on: ubuntu-24.04
+    environment: {name: github-pages, url: "${{ steps.seite.outputs.page_url }}"}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: seite
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e  # v4

@@ -4,6 +4,11 @@
   <!-- Nur für „Mein Standort“ in der Karte, gefragt wird erst beim Antippen -->
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <!-- Neue Fassungen der App selbst. Android fragt vor jeder Installation nach -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <!-- Bis Android 12: Ergebnis der Installation nur vom System oder von hier annehmen -->
+  <permission android:name="io.github.timompf.buildwatch.vorort.INTERN" android:protectionLevel="signature" />
+  <uses-permission android:name="io.github.timompf.buildwatch.vorort.INTERN" />
   <uses-feature android:name="android.hardware.location" android:required="false" />
   <uses-feature android:name="android.hardware.location.gps" android:required="false" />
   <uses-feature android:name="android.hardware.camera.any" android:required="false" />

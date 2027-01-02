@@ -3,6 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+# Für das Update: diese Fassung mit Testserver statt GitHub, dazu eine neuere mit demselben und eine mit fremdem Schlüssel
+t=$(mktemp -d); mkdir -p "$t/v99.0.0"; cp app/android/build/{test.p12,kennwort} "$t/"; mv BuildWatch-Vor-Ort.apk "$t/echt.apk"
+export SCHLUESSEL=$t/test.p12 SCHLUESSEL_KENNWORT=$t/kennwort
+PROBE_QUELLE=http://10.0.2.2:8770 app/android/build.sh; mv BuildWatch-Vor-Ort.apk "$t/probe.apk"
+PROBE_VERSION=99.0.0 app/android/build.sh; mv BuildWatch-Vor-Ort.apk "$t/neu.apk"
+SCHLUESSEL='' PROBE_VERSION=99.0.0 app/android/build.sh; mv BuildWatch-Vor-Ort.apk "$t/fremd.apk"
+mv "$t/echt.apk" BuildWatch-Vor-Ort.apk; export UPDATE=$t
 [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm
 # Ohne feste Ablage legt avdmanager das Gerät unter ~/.config an und der Emulator sucht es unter ~/.android
 export ANDROID_AVD_HOME=$PWD/app/android/build/avd

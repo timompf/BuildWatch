@@ -193,7 +193,11 @@ class Notes(QTextBrowser):
 
 
 class UpdateDialog(QDialog):
-    """Neuerungen, dann mit einem Klick laden und prüfen. Windows installiert danach, unter Linux übernimmt das Flatpak."""
+    """Neuerungen, dann mit einem Klick installieren.
+
+    Windows: Paket laden, prüfen, schließen, installieren. Flatpak: Das System aktualisiert aus der signierten Quelle. Kennt die
+    Installation die Quelle noch nicht, lädt und prüft BuildWatch das Paket und nennt den Befehl, der auch die Quelle einträgt.
+    """
 
     def __init__(self, window, updater: Updater, release: updates.Release):
         super().__init__(window)
@@ -224,7 +228,10 @@ class UpdateDialog(QDialog):
         row = QHBoxLayout()
         self.page = button("Bei GitHub ansehen", lambda: QDesktopServices.openUrl(QUrl(release.page)))
         self.later = button("Später", self.reject)
-        self.go = button("Jetzt installieren" if updater.kind == "windows" else "Laden und prüfen", self.start, primary=True)
+        self.portal = None
+        direct = updater.kind == "flatpak" and updates.SOURCE_KEY.exists()
+        self.go = button("Jetzt installieren" if direct or updater.kind == "windows" else "Laden und prüfen",
+                         self.start_portal if direct else self.start, primary=True)
         self.go.setEnabled(bool(release.sha256))
         row.addWidget(self.page)
         row.addStretch(1)
@@ -236,6 +243,47 @@ class UpdateDialog(QDialog):
         updater.progress.connect(self._progress)
         updater.loaded.connect(self._loaded)
         updater.failed.connect(self._failed)
+        self.watch = QTimer(self)
+        self.watch.timeout.connect(self._replaced)
+        if updater.kind == "flatpak" and not self._replaced():
+            self.watch.start(2000)  # auch wenn jemand im Terminal oder in der Softwareverwaltung installiert
+
+    def _replaced(self) -> bool:
+        if not updates.FLATPAK_REPLACED.exists():
+            return False
+        self.watch.stop()
+        self.updater.stop()
+        self.bar.setEnabled(True)
+        self.bar.setRange(0, 1000)
+        self.bar.setValue(1000)
+        self.state.setText("Installiert. Die neue Fassung läuft nach einem Neustart von BuildWatch.")
+        self._next("Jetzt neu starten", self._restart)
+        return True
+
+    def _restart(self):
+        self.after = updates.restart_flatpak
+        self.accept()
+
+    def start_portal(self):
+        from .portal import Portal  # fehlt im Windows-Paket
+        self.go.setEnabled(False)
+        self.bar.setEnabled(True)
+        self.state.setText("Wird installiert … Beim ersten Mal fragt das System nach der Erlaubnis.")
+        if not self.portal:
+            self.portal = Portal(self)
+            self.portal.progress.connect(lambda percent: self.bar.setValue(percent * 10))
+            self.portal.done.connect(self._replaced)
+            self.portal.empty.connect(lambda: self._by_hand("Die Update-Quelle bietet diese Fassung hier noch nicht an."))
+            self.portal.failed.connect(lambda _why: self._by_hand("Das System hat das Update nicht installiert."))
+        self.portal.update()
+
+    def _by_hand(self, why: str):
+        if self._replaced():
+            return
+        self.bar.setValue(0)
+        self.bar.setEnabled(False)
+        self.state.setText(f"{why} Das Paket laden und einmal mit einem Befehl installieren, der die Quelle gleich mit einträgt.")
+        self._next("Laden und prüfen", self.start)
 
     def start(self):
         self.go.setEnabled(False)
@@ -263,7 +311,8 @@ class UpdateDialog(QDialog):
             self.state.setText("Geprüft. Zum Installieren schließt sich BuildWatch und startet danach neu. Windows fragt nach der Erlaubnis.")
             self._next("Schließen und installieren", self._close)
             return
-        self.state.setText("Geprüft. Den Befehl im Terminal ausführen oder das Paket mit der Softwareverwaltung öffnen, danach BuildWatch neu starten.")
+        self.state.setText("Geprüft. Den Befehl im Terminal ausführen"
+                           + (", danach gehen Updates per Klick." if updates.SOURCE_KEY.exists() else " oder das Paket mit der Softwareverwaltung öffnen."))
         self.page.clicked.disconnect()
         self.page.clicked.connect(lambda *_: self._safe() and QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.file))))
         self.page.setText("Paket öffnen")
@@ -279,7 +328,12 @@ class UpdateDialog(QDialog):
 
     def _copy(self):
         if self._safe():
-            QGuiApplication.clipboard().setText(updates.flatpak_command(self.file))
+            try:
+                line = updates.flatpak_command(self.file)
+            except OSError as e:
+                self.state.setText(f"Das Update lässt sich nicht speichern: {e.strerror or e}")
+                return
+            QGuiApplication.clipboard().setText(line)
             self.go.setText("Befehl kopiert")
 
     def _close(self):
