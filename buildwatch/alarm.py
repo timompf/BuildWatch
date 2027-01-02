@@ -15,10 +15,12 @@ MAKERS = {
     "Hekatron": ("fire", "Herstellerkatalog 2024 und Produktseiten von Hekatron Brandschutz",
                  "https://www.hekatron-brandschutz.de/produkte/brandmeldesysteme/brandmelder"),
     "Esser": ("fire", "Herstellerkatalog 2023 und Datenblatt IQ8Quad-ST (02/2025)", "https://esser-systems.com"),
+    "Hertek": ("fire", "Herstellerkatalog Brandmeldesysteme 2024", "https://www.hertek.de"),
+    "Notifier": ("fire", "Herstellerkatalog Brandmeldetechnik 2025 (Stand 12/2024)", "https://www.notifier.de"),
     "Telenot": ("intrusion", "Produktseiten von Telenot und Katalogauszüge ohne Datum", "https://www.telenot.com/produktloesungen/einbruchschutz"),
-    "Honeywell": ("intrusion", "Datenblätter Viewguard und MB-Secure (04/2022), Katalogauszüge ohne Datum und Händlerangaben", ""),
+    "Honeywell": ("intrusion", "Katalog 2026-2027, Datenblätter Viewguard und MB-Secure (04/2022), Katalogauszüge ohne Datum und Händlerangaben", ""),
 }
-STAND = "27.12.2026"
+STAND = "02.01.2027"
 # Merkmale zum Filtern. Sie stehen nur in Modellname und Beschreibung, ein eigenes Datenfeld gibt es nicht.
 # Überschrift, dann Schlüssel, Beschriftung, Muster, Erklärung
 MARKS = [

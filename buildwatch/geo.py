@@ -153,6 +153,19 @@ def aerial_for(state: str) -> Source | None:
     return next((s for s in SOURCES if state in s.states), None)
 
 
+def is_aerial(attribution: str) -> bool:
+    """Stammt ein Planbild aus einem Luftbild? Eigene Quellen gelten als Karte."""
+    return any(s.states and attribution.startswith(s.attribution) for s in SOURCES)
+
+
+def fit_tiles(ref: GeoRef, w: int, h: int, s: Source) -> tuple[float, int]:
+    """Für einen Planausschnitt: Vergrößerung des Bildes gegenüber dem Plan und Zoomstufe der Kacheln."""
+    side = max(w, h, 1)
+    f = min(2, 5000 / side) if s.is_wms else min(1, 2400 / side)
+    z = math.ceil(math.log2(WORLD / (512 if s.is_wms else TILE) / (ref.per_px / f)) - 0.35)
+    return f, max(3, min(z, s.max_zoom))
+
+
 def custom_source(url: str) -> Source | None:
     """Eigene Quelle, z. B. mit eigenem Zugangsschlüssel."""
     url = url.strip()

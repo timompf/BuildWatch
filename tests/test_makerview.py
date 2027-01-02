@@ -175,7 +175,7 @@ def test_dialog_offers_only_the_same_type(win, qtbot):  # noqa: F811
     dlg = MakerDialog(win, "smoke", "Esser IQ8Quad O")
     qtbot.addWidget(dlg)
     dlg.show()
-    assert list(dlg.catalogs.views) == ["Hekatron", "Esser"] and dlg.product().name == "Esser IQ8Quad O" and dlg.ok.isEnabled()
+    assert list(dlg.catalogs.views) == ["Hekatron", "Esser", "Hertek", "Notifier"] and dlg.product().name == "Esser IQ8Quad O" and dlg.ok.isEnabled()
     assert all(m.type_key == "smoke" for v in dlg.catalogs.views.values() for m in listed(v))
     dlg.search.setText("gibtsnicht")
     assert dlg.product() is None and not dlg.ok.isEnabled()

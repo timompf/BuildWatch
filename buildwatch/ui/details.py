@@ -11,12 +11,12 @@ from PySide6.QtGui import QIcon, QImage, QImageReader, QPainter, QPalette, QPixm
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget,
                                QListWidgetItem, QMenu, QMessageBox, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from .. import alarm, calc, catalog, hardware, importer, notes, products, racks, signs
+from .. import alarm, calc, catalog, hardware, importer, notes, power, products, racks, signs
 from ..calc import _num, days_text
 from ..docs.engine import Book
 from ..docs.forms import LAENDER
 from ..model import Device, Photo, Revision
-from . import datasheet, icons
+from . import capacitydialog, datasheet, icons, powerdialog
 from .devices import MakerDialog
 from .widgets import Combo, Slot, button, cells, fixed_scroll, label
 
@@ -227,25 +227,30 @@ def accessories(i, sel):
     box = i._fold("Zubehör", lambda: "1 Teil" if len(d.accessories) == 1 else f"{len(d.accessories)} Teile" if d.accessories else "keins")
     lst = Slot(3, "")
     box.addWidget(lst)
-    i._refresh.append(lambda: lst.setText("\n".join(d.accessories) or "Kein Zubehör gewählt."))
+    i._refresh.append(lambda: lst.setText("\n".join(d.accessory_texts()) or "Kein Zubehör gewählt."))
 
     def choose():
         dlg = AccessoryDialog(i, d)
         if dlg.exec():
+            names, new, old = dlg.chosen(), dlg.notes(), dict(d.accessory_notes)
             for x in sel:
-                x.accessories = dlg.chosen()
+                x.accessories = list(names)
+                # Unveränderte Bemerkungen überschreiben bei mehreren Geräten nicht die der anderen
+                texts = {a: new.get(a, "") if new.get(a, "") != old.get(a, "") else x.accessory_notes.get(a, "") for a in names}
+                x.accessory_notes = {a: t for a, t in texts.items() if t}
             i.doc.touch()
             i.doc.commit()
     box.addWidget(button("Zubehör wählen …", choose))
 
 
 class AccessoryDialog(QDialog):
-    """Passendes Axis-Zubehör, dazu eigene Einträge."""
+    """Passendes Axis-Zubehör, dazu eigene Einträge. Bemerkungen stehen neben dem Teil."""
+    HINT = "Anklicken und schreiben, z. B. „RAL 7016“ oder „liegt beim Kunden“"
 
     def __init__(self, parent, d: Device):
         super().__init__(parent)
         self.setWindowTitle(f"Zubehör für {d.product or d.name}")
-        self.resize(560, 620)
+        self.resize(760, 620)
         box = QVBoxLayout(self)
         box.setContentsMargins(16, 16, 16, 16)
         box.setSpacing(8)
@@ -253,17 +258,28 @@ class AccessoryDialog(QDialog):
         self.search.setAccessibleName("Zubehör suchen")
         self.search.textChanged.connect(self._find)
         box.addWidget(self.search)
-        self.list = QListWidget()
+        self.list = QTableWidget(0, 2)
+        self.list.setAccessibleName("Zubehör mit Bemerkungen")
+        self.list.setHorizontalHeaderLabels(["Zubehör", "Bemerkung"])
+        self.list.verticalHeader().hide()
+        self.list.verticalHeader().setDefaultSectionSize(30)
+        self.list.setShowGrid(False)
+        self.list.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.list.setEditTriggers(QTableWidget.EditTrigger.AllEditTriggers)
+        self.list.horizontalHeader().setStretchLastSection(True)
+        self.list.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.list.setColumnWidth(0, 440)
+        self.list.itemChanged.connect(self._noted)
         box.addWidget(self.list, 1)
         items = hardware.accessories(d.product.removeprefix("Axis ")) if products.find(d.product) else []
         known = {a.name for a in items}
         for name in d.accessories:
             if name not in known:
-                self._add(name, name, True)
+                self._add(name, name, True, d.accessory_notes.get(name, ""))
         for a in items:
             fit = {"dabei": "liegt bei", "empfohlen": "empfohlen"}.get(a.fit, "")
             more = "braucht weiteres Zubehör" if a.needs_more else ""
-            self._add(a.name, f"{a.name}, " + ", ".join(t for t in (a.kind, fit, more) if t), a.name in d.accessories)
+            self._add(a.name, f"{a.name}, " + ", ".join(t for t in (a.kind, fit, more) if t), a.name in d.accessories, d.accessory_notes.get(a.name, ""))
         if not items:
             box.addWidget(label("Für dieses Modell liegt keine Zubehörliste vor. Eigene Teile lassen sich eintragen.", "muted", True))
         row = QHBoxLayout()
@@ -285,14 +301,27 @@ class AccessoryDialog(QDialog):
         bb.accepted.connect(self.accept), bb.rejected.connect(self.reject)
         box.addWidget(bb)
 
-    def _add(self, name, text, on):
-        it = QListWidgetItem(text)
+    def _add(self, name, text, on, note=""):
+        it = QTableWidgetItem(text)
         it.setData(Qt.ItemDataRole.UserRole, name)
-        it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+        it.setToolTip(text)
+        it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
         it.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
-        it.setSizeHint(QSize(0, 30))
-        self.list.addItem(it)
+        remark = QTableWidgetItem(note)
+        remark.setToolTip(note or self.HINT)
+        n = self.list.rowCount()
+        self.list.insertRow(n)
+        self.list.setItem(n, 0, it)
+        self.list.setItem(n, 1, remark)
         return it
+
+    def _noted(self, it):
+        """Wer eine Bemerkung schreibt, will das Teil."""
+        if it.column() != 1:
+            return
+        it.setToolTip(it.text() or self.HINT)
+        if it.text().strip():
+            self.list.item(it.row(), 0).setCheckState(Qt.CheckState.Checked)
 
     def _own(self):
         if t := self.own.text().strip():
@@ -302,13 +331,23 @@ class AccessoryDialog(QDialog):
 
     def _find(self, t):
         words = t.lower().split()
-        for n in range(self.list.count()):
-            it = self.list.item(n)
-            it.setHidden(not all(w in it.text().lower() for w in words))
+        for n in range(self.list.rowCount()):
+            text = f"{self.list.item(n, 0).text()} {self.list.item(n, 1).text()}".lower()
+            self.list.setRowHidden(n, not all(w in text for w in words))
+
+    def accept(self):
+        self.list.setCurrentCell(-1, -1)  # offene Eingabe übernehmen
+        super().accept()
+
+    def _checked(self) -> list[tuple[str, str]]:
+        rows = [(self.list.item(n, 0), self.list.item(n, 1).text().strip()) for n in range(self.list.rowCount())]
+        return [(it.data(Qt.ItemDataRole.UserRole), note) for it, note in rows if it.checkState() == Qt.CheckState.Checked]
 
     def chosen(self) -> list[str]:
-        items = [self.list.item(n) for n in range(self.list.count())]
-        return list(dict.fromkeys(x.data(Qt.ItemDataRole.UserRole) for x in items if x.checkState() == Qt.CheckState.Checked))
+        return list(dict.fromkeys(name for name, _ in self._checked()))
+
+    def notes(self) -> dict[str, str]:
+        return {name: note for name, note in self._checked() if note}
 
 
 def identity(i, sel):
@@ -556,6 +595,59 @@ def model_box(i, sel):
     i.box.addWidget(_result(i, lambda: (info(), True), 3))
 
 
+def power_box(i, sel):
+    """Brand, Einbruch und Zutritt: Strom laut Hersteller oder eigener Wert, darunter das Ergebnis des Strangs."""
+    d, p = sel[0], i.doc.project
+    if any(catalog.get(e.type).group not in ("fire", "intrusion", "access") or (e.type in power.SOURCES) != (d.type in power.SOURCES) for e in sel):
+        return
+    source = d.type in power.SOURCES
+    data = power.supply(d) if source else None
+
+    def hint():
+        if source:
+            f = power.analyse(p).feed(d.id)
+            return "offen" if f is None or f.fed_by else f"{_num(f.need_ah)} Ah nötig"
+        x = power.analyse(p).draws.get(d.id) or power.draw(d)
+        return "kein Eigenverbrauch" if x.rest == 0 == x.alarm else power.ma(x.rest if x.rest else x.alarm)
+    box = i._fold("Strom und Leitung", hint)
+    f = i._form(sel)
+    own = "laut Hersteller" if alarm.find(d.product) else "offen"
+    tip = "Leer gelassen gilt der Wert des Herstellers"
+    if not source:
+        keys = [x.system for x in power.draws(d.product)] or [k for k in power.systems() if k not in ("poe", "ohne")]
+        if d.bus and d.bus not in keys:
+            keys.append(d.bus)
+        f.choice("System", "bus", [("", "Nach der Zentrale")] + [(k, power.systems()[k].name) for k in keys])
+    f.number("Eigenverbrauch" if source else "Strom in Ruhe", "i_rest", -1, 100000, 1, 3, "mA", tip=tip, empty=own)
+    f.number("Eigen im Alarm" if source else "Strom im Alarm", "i_alarm", -1, 100000, 1, 3, "mA", tip=tip, empty=own)
+    if source:
+        f.number("Strom extern", "psu_ma", -1, 100000, 100, 0, "mA", tip="Dauernd für angeschlossene Geräte verfügbar. " + tip, empty=own)
+        f.number("Akku", "battery_ah", -1, 1000, 1, 1, "Ah", tip="Eingebaute Kapazität bei der Spannung der Zentrale", empty="größter möglicher" if data.ah else "offen")
+    box.addLayout(f)
+
+    def result():
+        x = power.analyse(p)
+        if source:
+            y = x.feed(d.id)
+            if not (y.circuits or y.children):
+                return "Noch keine Geräte mit Kabel verbunden.", True
+            row = power.feed_row(y)
+            return "\n".join([*y.problems, *y.hints, f"Ruhe {row[1]}, Alarm {row[2]}", f"{row[3]}: " + (f"Akku {row[4]}, geplant {row[5]}" if row[4] else f"versorgt {row[5]}"),
+                              *([f"Offen: {', '.join(y.open)}"] if y.open else [])]), not y.problems
+        y = x.draws.get(d.id) or power.draw(d)
+        name = power.systems()[y.system].name if y.system else "System offen, Modell wählen"
+        lines = [t for t, k in x.clashes if k == d.id]
+        bad = bool(lines)
+        for c in x.of(d.id):
+            bad = bad or bool(c.problems)
+            r = power.circuit_row(c)
+            lines += [*c.problems, f"{c.name}: {r[1]} Geräte, {r[2]}, {r[5]}"]
+        lines.append(f"{name}: Ruhe {power.ma(y.rest)}, Alarm {power.ma(y.alarm)}")
+        return "\n".join(lines), not bad
+    box.addWidget(_result(i, result, 5))
+    box.addWidget(button("Alle Stränge zeigen …", lambda: _later(lambda: powerdialog.show(i.window(), i.doc))))
+
+
 def hardware_box(i, sel):
     d, p = sel[0], i.doc.project
     if d.type in ("nvr", "switch"):
@@ -589,6 +681,7 @@ def hardware_box(i, sel):
             return "\n".join([*x.problems, t]), not x.problems
         i.box.addWidget(_result(i, load, 4))
         assign(i, d, "recorder", lambda x: catalog.is_camera(x))
+        i.box.addWidget(button("Mit Kameras abgleichen …", lambda: _later(lambda: capacitydialog.show(i.window(), i.doc, d.id))))
     if d.type in ("switch", "nvr"):
         i._section("Anschlüsse")
         f = i._form(sel)

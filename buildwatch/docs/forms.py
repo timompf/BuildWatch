@@ -255,6 +255,7 @@ DOCUMENTS: tuple[Document, ...] = (
         )),
         Section("speicher", "Rekorder und Speicher", (F("auto.speicher", "Rekorder und Speicher", "auto"),)),
         Section("kabel", "Kabel", (F("auto.kabel", "Kabelliste", "auto"),)),
+        Section("strom", "Strom und Leitungen", (F("auto.strom", "Ringe, Busse, Akkus und PoE", "auto"),)),
         Section("material", "Stückliste", (F("auto.stueckliste", "Stückliste", "auto"),)),
         Section("it", "IT-Sicherheit", (F("system.it", "IT-Sicherheit", "checks", options=IT),)),
     )),

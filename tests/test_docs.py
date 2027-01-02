@@ -85,7 +85,7 @@ def test_must_stays_with_a_line_and_optional_disappears():
 def test_hiding_works_for_optional_only():
     b = book(sample())
     d = forms.BY_KEY["system"]
-    for k in ("geraete", "kabel", "material"):
+    for k in ("geraete", "strom", "kabel", "material"):
         b.set_hidden(d, k, True)
     t = text(b.blocks(d))
     assert "Geräte" in t and "Kabelliste" not in t and "N01" not in t and "Artikel" not in t

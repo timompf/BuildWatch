@@ -77,16 +77,22 @@ def _key(text: str) -> list:
     return [(0, int(t), "") if t.isdigit() else (1, 0, t.lower()) for t in re.split(r"(\d+)", text) if t]
 
 
-def _edges(p: Project, dev: dict[str, Device]) -> tuple[list[Edge], list[str]]:
-    out, open_ends, inside = [], [], {}
+def rack_ends(p: Project, dev: dict[str, Device]):
+    """Inhalt der Schränke und resolve(ID, Kabelart): Ein Kabel am Schrank führt zum passenden Gerät darin."""
+    inside: dict[str, list[Device]] = {}
     for d in p.devices():
         if d.rack in dev:
             inside.setdefault(d.rack, []).append(d)
 
     def resolve(id_: str, kind: str) -> str:
-        """Ein Kabel am Schrank führt zum passenden Gerät darin."""
         want = ("switch", "nvr", "patch") if kind in ("cat7", "cat6a", "fiber") else ("panel",)
         return next((d.id for t in want for d in inside.get(id_, []) if d.type == t), id_)
+    return inside, resolve
+
+
+def _edges(p: Project, dev: dict[str, Device]) -> tuple[list[Edge], list[str]]:
+    out, open_ends = [], []
+    inside, resolve = rack_ends(p, dev)
     for s in p.sheets:
         for c in s.cables:
             a, b = (resolve(i, c.kind) for i in (c.start, c.end))
