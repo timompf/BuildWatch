@@ -98,6 +98,7 @@ Neue Fassungen meldet BuildWatch selbst und lädt nur signierte Pakete. Unter Wi
 - Kennzeichen: `buildwatch/naming.py` findet doppelte und nummeriert neu, `ui/numberdialog.py` ist das Fenster mit Vorschau. Verweise zwischen Geräten laufen über IDs, ein neues Kennzeichen bricht sie nicht. Neue Gerätearten zählen je Kürzel (`DeviceType.prefix`) von selbst mit.
 
 - Notizen: `buildwatch/notes.py` nummeriert und kennt die Ausgabearten. Eine `Note` mit `numbered` ist eine Notiz, sonst eine Beschriftung.
+- Bemerkungen zum Zubehör: `Device.accessory_notes`, Text über `accessory_texts()`. Sie stehen nur in internen Unterlagen (Montageliste), nicht in denen für Kunden.
 
 ## Gestaltung
 

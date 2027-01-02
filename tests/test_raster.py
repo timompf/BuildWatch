@@ -56,7 +56,8 @@ CHANGES = [
     dict(bearing=200), dict(hfov=12.0), dict(hfov=140.0), dict(height=0.2, tilt_auto=False, tilt=80), dict(height=55),
     dict(ir_m=None), dict(range_m=3), dict(goal=250.0, goal_dist=90), dict(goal=25.0, goal_dist=2),
     dict(lpr=True, lpr_dist=150, lpr_angle=80), dict(lpr=True, lpr_dist=3), dict(audio=True), dict(retention_days=90),
-    dict(bitrate=8), dict(accessories=[f"T91 Halter mit langem Namen {i}" for i in range(9)]), dict(price=99999, poe_w=200),
+    dict(bitrate=8), dict(accessories=[f"T91 Halter mit langem Namen {i}" for i in range(9)]),
+    dict(accessories=["Halter"], accessory_notes={"Halter": "RAL 7016 " * 40}), dict(price=99999, poe_w=200),
     dict(purpose="Schutz vor Einbruch " * 9, area="x" * 200, mount="Fassade " * 40),
 ]
 
