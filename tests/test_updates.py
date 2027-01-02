@@ -205,6 +205,13 @@ def test_quelle_einrichten(tmp_path):
     for text, want in ((one, "weiter"), (two, "passt nicht")):
         r = subprocess.run([build, "x.flatpak", "ziel"], env=dict(env, FLATPAK_GPG=block(text, "PRIVATE")), cwd=tmp_path, capture_output=True, text=True)
         assert r.returncode and want in r.stdout, r.stderr
+        r = subprocess.run([build, "pruefen"], env=dict(env, FLATPAK_GPG=block(text, "PRIVATE")), capture_output=True, text=True)
+        assert (r.returncode == 0) == (text is one), r.stdout
+
+
+def test_schluessel_der_quelle_ist_nur_der_oeffentliche_teil():
+    text = (Path(updates.__file__).parent / "data" / "flatpak.asc").read_text("utf-8")
+    assert text.startswith("-----BEGIN PGP PUBLIC KEY BLOCK-----") and "PRIVATE" not in text
 
 
 @pytest.mark.skipif(sys.platform == "win32" or not shutil.which("openssl"), reason="braucht openssl")

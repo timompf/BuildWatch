@@ -1,4 +1,4 @@
-# Prüft, ob der Schlüssel in der Umgebung „signatur“ zu KEYS im Programm passt. Veröffentlicht nichts.
+# Prüft, ob die Schlüssel in der Umgebung „signatur“ zu KEYS und buildwatch/data/flatpak.asc im Programm passen. Veröffentlicht nichts.
 name: Signatur prüfen
 on:
   workflow_dispatch:
@@ -17,3 +17,7 @@ jobs:
           echo Probe > /tmp/probe
           ./signieren.sh liste /tmp/probe
           echo "::notice::Der Schlüssel passt zum Programm"
+      - if: always()
+        env:
+          FLATPAK_GPG: ${{ secrets.FLATPAK_GPG }}
+        run: flatpak/quelle.sh pruefen && echo "::notice::Der Schlüssel der Update-Quelle passt zum Programm"
