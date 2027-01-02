@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from html import escape
 
-from .. import alarm, catalog
+from .. import alarm, catalog, power
 from .render import num
 
 OPEN = "nicht bekannt"
@@ -37,6 +37,8 @@ def html(m: alarm.Model, colors: dict) -> str:
     ("Reichweite", f"{num(m.range_m, 0 if m.range_m % 1 == 0 else 1)} m" if m.range_m else ""),
     ("Winkel", f"{num(m.hfov, 0)}°" if m.hfov else ""),
 ])}
+{head("Strom und Anschluss")}{table(power.device_facts(m.name))}
+{f'<p style="color:{muted}">{escape(electric)}</p>' if (electric := power.device_source(m.name)) else ""}
 {head("Bestellung und Anerkennung")}{table([
     ("Artikelnummer", m.article or OPEN),
     ("VdS-Anerkennung", m.vds or OPEN),

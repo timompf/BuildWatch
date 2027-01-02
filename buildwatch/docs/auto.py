@@ -1,7 +1,7 @@
 """Inhalte, die sich aus der Planung ergeben. Niemand trägt sie im Dokument noch einmal ein."""
 from __future__ import annotations
 
-from .. import calc, catalog, floors, hardware, heads, limits, notes, products, racks, signs
+from .. import calc, capacity, catalog, floors, hardware, heads, limits, notes, power, products, racks, signs
 from ..calc import _num, days_text
 from ..model import Device
 from .engine import BOX, Card, Context, Heading, Images, Pairs, Plan, Table, Text
@@ -262,6 +262,15 @@ def _ups(book, ctx):
             Text("Laufzeit gerechnet mit 90 % Wirkungsgrad und neuen Akkus.", muted=True)] if rows else []
 
 
+def _capacity(p, rec):
+    """Abgleich mit dem Rekorder: was in welcher Qualität geht."""
+    c = capacity.compare(p, rec)
+    rows = [[s.res, s.fps if s.fps != s.res else "", _num(s.mbit), f"{_num(s.tb, 2)} TB", "ja" if s.fits else "nein", "offen" if s.count is None else str(s.count), s.by] for s in c.steps]
+    return [Text(" ".join(t for t in (c.verdict, c.live) if t)),
+            Table(["Auflösung", "Bildrate", "Mbit/s", "Speicher", "Alle Kameras", "Möglich", "Grenze"], rows, [24, 18, 10, 12, 12, 10, 14], right=(2, 3, 5)),
+            Text("Möglich: Zahl der Kameras bei gleicher Mischung der Modelle. " + " ".join(c.notes), muted=True)]
+
+
 def _storage(book, ctx):
     p, out = book.p, []
     recs = [d for d in p.devices() if d.type == "nvr"]
@@ -277,6 +286,7 @@ def _storage(book, ctx):
                           *([("Kanäle", f"{sum(len(d.heads) for d in x.members)} von {r.channels}")] if r.channels else [])]))
         if x.members:
             out.append(table(x.members))
+            out += _capacity(p, r)
     rest = [d for d in cameras(book) if not d.recorder and d.rec_mode != "live"]
     if rest:
         if recs:
@@ -299,6 +309,25 @@ def _cables(book, ctx):
     keep = [i for i in range(6) if i < 5 or any(r[i] for r in rows)]
     return [Table([head[i] for i in keep], [[r[i] for i in keep] for r in rows], [widths[i] for i in keep]),
             Text(f"Längen mit {_num(p.settings.cable_reserve)} % Reserve.", muted=True)] if rows else []
+
+
+def _power(book, ctx):
+    x, out = power.analyse(book.p), []
+    feeds = [f for f in x.feeds if f.circuits or f.children]
+    if x.circuits:
+        out.append(Table([*power.CIRCUIT_HEAD[:-1], "Ergebnis"], [power.circuit_row(c) for c in x.circuits], [21, 9, 9, 11, 12, 17, 10, 11]))
+    if feeds:
+        out += [Heading("Zentralen und Netzteile", 3), Table([*power.FEED_HEAD[:-1], "Ergebnis"], [power.feed_row(f) for f in feeds], [18, 15, 16, 15, 14, 11, 11])]
+    if x.poe:
+        out += [Heading("PoE-Leitungen", 3), Table([*power.POE_HEAD[:-1], "Ergebnis"], [power.poe_row(w) for w in x.poe], [12, 12, 11, 9, 10, 25, 10, 11])]
+    missing = dict.fromkeys(n for y in (*(c.open_rest + c.open_alarm for c in x.circuits), *(f.open for f in feeds)) for n in y)
+    if missing:
+        out.append(Text(f"Ohne Herstellerwert: {', '.join(missing)}."))
+    if x.circuits or feeds:
+        out += [Text(t, muted=True) for t in (power.LAWS[0], power.LAWS[1], power.LAWS[3])]
+    elif out:
+        out.append(Text("PoE gerechnet nach IEEE 802.3 mit 12,5 Ω je 100 m Schleife.", muted=True))
+    return out
 
 
 def _qty(x) -> str:
@@ -591,7 +620,7 @@ def _mounting(book, ctx):
                 tilt = cov.tilt if cov and d.tilt_auto else d.tilt
                 rows.append([d.name, _title(d), f"{floors.height_text(s, d)}\n{d.mount}".strip(), "\n".join(_head_text(d, s, cov, i, v, True) for i, v in enumerate(heads.views(d))) if heads.mixed(d) else
                              f"{_num(d.bearing, 0)}°, Neigung {_num(tilt, 0)}°\nBildwinkel {_num(d.hfov, 0)}°",
-                             "\n".join(d.accessories), names.get(d.switch, "") + (f" / {d.port}" if d.port else ""), ""])
+                             "\n".join(d.accessory_texts()), names.get(d.switch, "") + (f" / {d.port}" if d.port else ""), ""])
     return [Table(["Kamera", "Produkt", "Montage", "Ausrichtung", "Zubehör", "Anschluss", "Fertig"], rows, [9, 17, 18, 19, 19, 10, 8])] if rows else []
 
 
@@ -602,7 +631,7 @@ def _racks(book, ctx):
             rows = [[d.name, _title(d), names.get(d.switch, "") + (f" / {d.port}" if d.switch and d.port else ""), names.get(d.ups, ""),
                      d.ip, ""] for d in sorted(racks.contents(s, r), key=lambda d: (racks.FITS.index(d.type) if racks.fits(d) else 99, d.name))]
             if rows:
-                out += [Heading(f"{r.name}, {_title(r)}", 3), Text(", ".join(t for t in (s.place(r), *r.accessories) if t)),
+                out += [Heading(f"{r.name}, {_title(r)}", 3), Text(", ".join(t for t in (s.place(r), *r.accessory_texts()) if t)),
                         Table(["Gerät", "Produkt", "Angeschlossen an", "USV", "IP-Adresse", "Fertig"], rows, [13, 29, 19, 12, 17, 10])]
     return out
 
@@ -662,7 +691,7 @@ def _open(book, ctx):
 
 _BLOCKS = {
     "revisionen": _revisions, "aufgaben": _tasks, "zonen": _zones, "aufzeichnung": _recording, "standorte": _sites, "fotos": _photos,
-    "plaene": _plans, "geraete": _devices, "kamerablaetter": _cards, "netz": _network, "usv": _ups, "speicher": _storage, "kabel": _cables,
+    "plaene": _plans, "geraete": _devices, "kamerablaetter": _cards, "netz": _network, "usv": _ups, "speicher": _storage, "strom": _power, "kabel": _cables,
     "stueckliste": _bom, "pruef_kameras": _tests("pruef_kameras"), "pruef_system": _tests("pruef_system"), "pruef_kabel": _tests("pruef_kabel"),
     "unterlagen": _papers, "wartung": _service, "interessen": _interests, "privat": _private, "zwecke": _purposes, "fristen": _terms,
     "dauer": _duration, "rechte": _rights, "dsfa": _dsfa, "vds": _vds, "montage": _mounting, "schraenke": _racks, "preise": _priced, "summe": _sum,

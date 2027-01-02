@@ -229,7 +229,7 @@ def test_arrows_move_the_plan_without_selection(win, qtbot):  # noqa: F811
 
 
 # --- Schmale Fenster ---
-@pytest.mark.parametrize("wide", [960, 1100, 1299, 1300, 1439, 1440])
+@pytest.mark.parametrize("wide", [960, 1039, 1040, 1399, 1400, 1479, 1480])
 def test_nothing_is_cut_off(win, qtbot, wide):  # noqa: F811
     theme.load_fonts()  # die Schrift des Programms, sonst misst der Test die des Rechners
     win._style()

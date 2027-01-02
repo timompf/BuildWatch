@@ -5,7 +5,7 @@ import json
 import math
 import time
 
-from PySide6.QtCore import QPointF, QRectF, QSettings, QStandardPaths, Qt, QTimer, QUrl, QUrlQuery, Signal
+from PySide6.QtCore import QObject, QPointF, QRectF, QSettings, QStandardPaths, Qt, QTimer, QUrl, QUrlQuery, Signal
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkDiskCache, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QInputDialog, QLineEdit, QListWidget, QListWidgetItem,
@@ -37,6 +37,98 @@ class Net(QNetworkAccessManager):
         r.setAttribute(QNetworkRequest.Attribute.Http2AllowedAttribute, False)
         r.setTransferTimeout(20000)
         return r
+
+
+class AltFetch(QObject):
+    """Holt dieselbe Fläche eines Plans aus der anderen Ansicht: Luftbild zur Karte, Karte zum Luftbild."""
+    done = Signal(object, str, str)  # Bild oder None, Quellenangabe, Fehler
+
+    def __init__(self, net: Net, ref: geo.GeoRef, w: int, h: int, aerial: bool, parent=None):
+        super().__init__(parent)
+        self.net, self.ref, self.w, self.h = net, ref, w, h
+        self.jobs: list = []
+        self.left = 0
+        self.over = False
+        if not aerial:
+            self.load(geo.source("osm"))
+            return
+        lat, lon = geo.unproject(ref.x + w / 2 * ref.per_px, ref.y - h / 2 * ref.per_px)
+        url = QUrl(geo.NOMINATIM.replace("/search", "/reverse"))
+        uq = QUrlQuery()
+        for k, v in dict(lat=f"{lat:.6f}", lon=f"{lon:.6f}", format="jsonv2", addressdetails="1", zoom="10").items():
+            uq.addQueryItem(k, v)
+        url.setQuery(uq)
+        reply = net.get(net.request(url))
+        reply.finished.connect(lambda: self._state(reply))
+
+    def _end(self, img: QImage | None, attribution: str = "", error: str = ""):
+        if not self.over:
+            self.over = True
+            self.done.emit(img, attribution, error)
+
+    def _state(self, reply: QNetworkReply):
+        reply.deleteLater()
+        if reply.error() != QNetworkReply.NetworkError.NoError:
+            self._end(None, error=reply.errorString())
+            return
+        try:
+            places = geo.parse_places(f"[{bytes(reply.readAll().data()).decode('utf-8', 'replace')}]")
+        except ValueError:
+            self._end(None, error="Der Suchdienst hat keine lesbare Antwort geliefert.")
+            return
+        s = geo.aerial_for(places[0].state) if places else None
+        if s:
+            self.load(s)
+        else:
+            self._end(None, error="Luftbilder gibt es nur für Orte in Deutschland.")
+
+    def load(self, s: geo.Source):
+        self.source = s
+        self.scale, self.z = geo.fit_tiles(self.ref, self.w, self.h, s)
+        r, k = self.ref, self.ref.per_px
+        self.image = QImage(round(self.w * self.scale), round(self.h * self.scale), QImage.Format.Format_RGB32)
+        self.image.fill(0xFFFFFFFF)
+        x0, y0 = geo.tile_at(r.x, r.y, self.z)
+        x1, y1 = geo.tile_at(r.x + self.w * k, r.y - self.h * k, self.z)
+        keys = [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
+        self.left = len(keys)
+        for key in keys:
+            self._get(key, True)
+
+    def _get(self, key, again: bool):
+        req = self.net.request(QUrl(self.source.tile_url(*key, self.z)))
+        reply = self.net.get(req)
+        reply.finished.connect(lambda: self._tile(key, reply, again))
+
+    def _tile(self, key, reply: QNetworkReply, again: bool):
+        reply.deleteLater()
+        if self.over:
+            return
+        img = QImage.fromData(reply.readAll())
+        if img.isNull():
+            if again:  # überlastete Dienste antworten oft beim zweiten Mal
+                self._get(key, False)
+            else:
+                self._end(None, error=reply.errorString() if reply.error() != QNetworkReply.NetworkError.NoError
+                          else "Der Dienst liefert hier kein Bild.")
+            return
+        self._draw(key, img)
+        self.left -= 1
+        if not self.left:
+            self._end(self.image, self.source.attribution)
+
+    def _draw(self, key, img: QImage):
+        x0, y0, x1, y1 = geo.tile_bbox(*key, self.z)
+        fx, fy = self.image.width() / self.w / self.ref.per_px, self.image.height() / self.h / self.ref.per_px
+        # gerundete Kanten, damit zwischen den Kacheln keine Fugen bleiben
+        left, right = round((x0 - self.ref.x) * fx), round((x1 - self.ref.x) * fx)
+        top, bottom = round((self.ref.y - y1) * fy), round((self.ref.y - y0) * fy)
+        p = QPainter(self.image)
+        try:
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            p.drawImage(QRectF(left, top, right - left, bottom - top), img)
+        finally:
+            p.end()
 
 
 class MapView(QWidget):

@@ -87,9 +87,10 @@ QToolBar#bar { background: %(bg)s; border: none; border-bottom: 1px solid %(line
 QToolBar#bar::separator { background: %(line)s; width: 1px; margin: 6px 8px; }
 QToolBar#rail { background: %(panel)s; border: none; border-right: 1px solid %(line)s; spacing: 1px; padding: 6px 5px; }
 QToolBar#rail::separator { background: %(line)s; height: 1px; margin: 5px 8px; }
-QToolBar#rail QToolButton { min-width: 54px; padding: 4px 1px; font-size: 9pt; }
+QToolBar#rail QToolButton { min-width: 78px; padding: 3px 4px; font-size: 9.5pt; }
+QToolBar#rail::separator { margin: 3px 8px; }
 QToolBar#rail[compact="true"] { padding: 2px 5px; spacing: 0; }
-QToolBar#rail[compact="true"] QToolButton { padding: 1px; }
+QToolBar#rail[compact="true"] QToolButton { min-width: 54px; padding: 1px; }
 QToolBar#rail[compact="true"]::separator { margin: 1px 8px; }
 QToolButton { padding: 5px 8px; border-radius: 5px; border: 1px solid transparent; }
 QToolButton:hover { background: %(hover)s; } QToolButton:pressed { background: %(soft)s; }
@@ -171,6 +172,9 @@ QPushButton[link="true"] { background: transparent; border: 1px solid transparen
 QPushButton[tag="ohne"] { background: transparent; color: %(bad)s; border: 1px solid %(line)s; padding: 1px 8px; min-height: 20px; font-size: 9.5pt; text-align: left; }
 QPushButton[tag="ohne"]:hover, QPushButton[tag="ohne"]:focus { border-color: %(bad)s; } QPushButton[small="true"] { padding: 3px 10px; }
 QComboBox[clearable="true"] { padding-right: 18px; }
+QToolButton[step="true"] { border-color: %(edge)s; padding: 0 0 3px 0; font-size: 12pt; } QToolButton[step="true"]:disabled { border-color: %(line)s; }
+QToolButton[step="true"]:focus { border: 2px solid %(accent)s; }
+QStatusBar QToolButton[alert="true"] { color: %(bad)s; border-color: %(bad)s; } QStatusBar QToolButton[alert="true"]:focus { border: 2px solid %(bad)s; }
 QToolButton[clear="true"] { background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 0; color: %(muted)s; font-weight: 600; }
 QToolButton[clear="true"]:hover { background: %(hover)s; color: %(text)s; } QToolButton[clear="true"]:focus { border-color: %(accent)s; }
 QPushButton[link="true"]:hover { text-decoration: underline; } QPushButton[link="true"]:focus { border-color: %(accent)s; }

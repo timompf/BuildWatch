@@ -12,6 +12,7 @@
   <launchable type="desktop-id">io.github.timompf.BuildWatch.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.6.0" date="2027-01-02"><description><p>Pläne aus der Karte wechseln zwischen Karte und Luftbild. Kameras und Rekorder abgleichen: wie viele Kameras in welcher Auflösung und Bildrate laufen. Bemerkungen zu jedem Zubehörteil.</p></description></release>
     <release version="1.5.0" date="2026-12-28"><description><p>BuildWatch meldet neue Fassungen selbst und lädt nur signierte Pakete. Kataloge für Hekatron, Esser, Telenot und Honeywell wie bei Axis. Sensoren von Mehrkopfkameras einzeln einstellbar. Punkte gezeichneter Formen bearbeiten, Geräte neu nummerieren, doppelte Kennzeichen im Plan. Maustaste zum Verschieben wählbar, Funktionssuche, Reiter „Projekt“, Zeichnen per Tastatur. Die Legende beschreibt die Kamerazonen.</p></description></release>
     <release version="1.4.2" date="2026-12-27"><description><p>Android-App BuildWatch Vor Ort 1.3.0: Standort in der Karte, Luftbild ohne Adresssuche, Versionshinweise, überarbeitete und barriereärmere Oberfläche. Das Programm ist gegenüber 1.4.0 unverändert.</p></description></release>
     <release version="1.4.1" date="2026-12-27"><description><p>Die Android-App BuildWatch Vor Ort liegt der Veröffentlichung bei. Das Programm ist gegenüber 1.4.0 unverändert.</p></description></release>

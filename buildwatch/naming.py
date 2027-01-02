@@ -143,3 +143,13 @@ def with_racks(p: Project, items: list) -> set[str]:
     """IDs der Geräte unter `items`, samt Inhalt der Schränke."""
     return {d.id for s in p.sheets for d in racks.with_contents(s, [e for e in items if isinstance(e, Device) and s.find(e.id) is e])
             if isinstance(d, Device)}
+
+
+def peers(p: Project, d: Device | None) -> list[Device]:
+    """Geräte gleicher Art im ganzen Projekt nach Kennzeichen. Ohne Gerät alle Kameras, sonst alles."""
+    all_ = list(p.devices())
+    if d is None:
+        got = [e for e in all_ if catalog.is_camera(e)] or all_
+    else:
+        got = [e for e in all_ if (catalog.is_camera(e) if catalog.is_camera(d) else e.type == d.type)]
+    return sorted(got, key=lambda e: natural(e.name))

@@ -5,12 +5,27 @@ from PySide6.QtCore import QEvent, QSettings, QSize, Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QHBoxLayout, QLineEdit, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from .. import alarm, catalog
+from .. import alarm, catalog, hardware, products
 from . import icons, theme
 from .catalogview import CatalogView, facts  # noqa: F401
 from .filterlist import ROLE, start_drag
 from .makerview import AXIS, side_catalogs, type_catalogs
 from .widgets import Grip, Slot, Tabs, button, fixed_scroll, keep_space, label
+
+
+def used_models(project) -> list[tuple[str, str, dict]]:
+    """Jedes Katalogmodell des Projekts einmal: Name, Geräteart und Werte für ein weiteres Gerät."""
+    out = {}
+    for d in project.devices():
+        if not d.product or (d.product, d.type) in out:
+            continue
+        if products.find(d.product):
+            out[d.product, d.type] = {"katalog": d.product}
+        elif m := alarm.find(d.product):
+            out[d.product, d.type] = m.template
+        elif h := hardware.find(d.product):
+            out[d.product, d.type] = hardware.template(h)
+    return [(name, key, tpl) for (name, key), tpl in sorted(out.items())]
 
 
 class Palette(QTreeWidget):
@@ -25,13 +40,18 @@ class Palette(QTreeWidget):
         self.setIconSize(QSize(24, 24))
         self.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.setAccessibleName("Allgemeine Geräte")
+        self._open: dict[str, bool] = {}  # auf- oder zugeklappte Gruppen, bleibt beim Neuaufbau
         self.itemClicked.connect(self._pick)
         self.itemActivated.connect(self._pick)
 
-    def fill(self, templates: list[dict], text: str = "") -> int:
-        """Baut die Liste neu und liefert die Zahl der Treffer."""
+    def fill(self, templates: list[dict], text: str = "", used: list[tuple] = ()) -> int:
+        """Baut die Liste neu und liefert die Zahl der Treffer. `used`: Modelle des Projekts als (Name, Art, Werte)."""
+        if not self._found:  # beim Suchen klappt alles auf, das zählt nicht
+            self._open |= {g.text(0): g.isExpanded() for g in map(self.topLevelItem, range(self.topLevelItemCount()))}
+        at = self.verticalScrollBar().value()
         self.clear()
         words = text.lower().split()
+        self._found = bool(words)
         count = 0
 
         def group(title, entries, open_):
@@ -55,11 +75,15 @@ class Palette(QTreeWidget):
                 it.setData(0, ROLE, (key, tpl))
                 it.setToolTip(0, name)
                 g.addChild(it)
-            g.setExpanded(open_ or bool(words))
+            g.setExpanded(self._open.get(title, open_) or bool(words))
+        group("Im Projekt verwendet", used, True)
         group("Eigene Vorlagen", [(t["name"], t["type"], t["werte"]) for t in templates], True)
         for key, title in catalog.GROUPS.items():
             group(title, [(t.label, t.key, {}) for t in catalog.TYPES.values() if t.group == key], key in ("video", "net"))
+        self.verticalScrollBar().setValue(at)
         return count
+
+    _found = False
 
     def _pick(self, item, _=0):
         v = item.data(0, ROLE)
@@ -85,6 +109,7 @@ class DevicePanel(QWidget):
         self.setObjectName("side")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.templates = templates
+        self.used: list[tuple[str, str, dict]] = []
         self.search = QLineEdit(placeholderText="Suchen, z. B. Dome 4K, BUS-1", clearButtonEnabled=True)
         self.search.setAccessibleName("Geräte und Kataloge durchsuchen")
         self.palette = Palette()
@@ -151,13 +176,21 @@ class DevicePanel(QWidget):
         self.catalogs.show_maker(maker)
 
     def find(self, text: str = "") -> None:
-        a = self.palette.fill(self.templates, text)
+        a = self.palette.fill(self.templates, text, self.used)
         b = self.catalogs.set_text(text)
         found = bool(text.strip())
         self.tabs.setTabText(0, f"Allgemein ({a})" if found else "Allgemein")
         self.tabs.setTabText(1, f"Kataloge ({b})" if found else "Kataloge")
         if found and bool(a) != bool(b):  # zeigen, wo es Treffer gibt
             self.tabs.setCurrentIndex(0 if a else 1)
+
+    def show_used(self, project) -> None:
+        """Modelle, die das Projekt schon verwendet, stehen oben griffbereit."""
+        if (now := used_models(project)) != self.used:
+            self.used = now
+            a = self.palette.fill(self.templates, self.search.text(), now)
+            if self.search.text().strip():
+                self.tabs.setTabText(0, f"Allgemein ({a})")
 
     def set_templates(self, templates: list[dict]) -> None:
         self.templates = templates

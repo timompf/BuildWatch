@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSettings, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette, QPen, QTextLayout, QTextOption
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette, QPen, QTextLayout, QTextOption, QValidator
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QLabel, QLineEdit, QMenu,
                                QPlainTextEdit, QPushButton, QScrollBar, QSizePolicy, QSpinBox, QTabBar, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
@@ -509,21 +509,64 @@ def _num(v: float) -> str:
 
 
 class _Quiet:
-    """Mausrad ändert keine Werte, wenn das Feld nicht aktiv ist."""
+    """Mausrad ändert keine Werte, wenn das Feld nicht aktiv ist oder „verschieden“ zeigt."""
 
     def wheelEvent(self, e):
-        super().wheelEvent(e) if self.hasFocus() else e.ignore()
+        unclear = getattr(self, "mixed", False) or isinstance(self, QComboBox) and self.currentIndex() < 0
+        super().wheelEvent(e) if self.hasFocus() and not unclear else e.ignore()
+
+
+MIXED = "verschieden"  # mehrere Elemente gewählt, die sich in diesem Feld unterscheiden
 
 
 class _Typing(_Quiet):
-    """Merkt sich, ob getippter Text noch nicht übernommen ist."""
+    """Merkt sich, ob getippter Text noch nicht übernommen ist. `mixed`: Die Werte unterscheiden sich, das Feld ist leer und nennt das als Platzhalter."""
+    mixed = False
+    settled = None  # läuft, wenn bei verschiedenen Werten genau der des ersten Elements eingetippt wurde
+
+    def set_mixed(self, on: bool):
+        if on == self.mixed:
+            return
+        if on:
+            self._plain = self.suffix(), self.specialValueText()
+            self.mixed = True
+            super().setSpecialValueText("")
+            self.setSuffix("")
+        else:
+            self.mixed = False
+            self.setSuffix(self._plain[0])
+            super().setSpecialValueText(self._plain[1])
+        self.lineEdit().setPlaceholderText(MIXED if on else "")
+
+    def setSpecialValueText(self, text: str):
+        if self.mixed:
+            self._plain = self._plain[0], text
+        else:
+            super().setSpecialValueText(text)
+
+    def textFromValue(self, v) -> str:
+        return "" if self.mixed else super().textFromValue(v)
+
+    def stepEnabled(self):
+        """Ohne gemeinsamen Wert gibt es nichts zum Hoch- und Runterzählen."""
+        return self.StepEnabledFlag.StepNone if self.mixed else super().stepEnabled()
+
+    def _edited(self, text: str):
+        self.typing = True
+        self._valid = self.validate(text, len(text))[0] == QValidator.State.Acceptable
+
+    def done(self):
+        """Eingabe beendet. Den Wert des ersten Elements meldet Qt nicht, er hat sich ja nicht geändert. Halbe Eingaben zählen nicht."""
+        typed, self.typing = self.typing, False
+        if typed and self._valid and self.mixed and self.settled:
+            self.settled()
 
     def __init__(self):
         super().__init__()
-        self.typing = False
-        self.lineEdit().textEdited.connect(lambda _: setattr(self, "typing", True))
+        self.typing = self._valid = False
+        self.lineEdit().textEdited.connect(self._edited)
         self.valueChanged.connect(lambda _: setattr(self, "typing", False))
-        self.editingFinished.connect(lambda: setattr(self, "typing", False))
+        self.editingFinished.connect(self.done)
 
 
 class Spin(_Typing, QDoubleSpinBox):
@@ -556,7 +599,7 @@ def commit_input() -> None:
     w = QApplication.focusWidget()
     if isinstance(w, _Typing) and w.typing:
         w.interpretText()
-        w.typing = False
+        w.done()
 
 
 class Combo(_Quiet, QComboBox):
@@ -600,7 +643,7 @@ class FieldReset(QToolButton):
 class Form(QFormLayout):
     """Formular, das Felder eines Objekts direkt bearbeitet.
 
-    `targets` sind die Objekte, die geändert werden, das erste liefert die Anzeige.
+    `targets` sind die Objekte, die geändert werden, das erste liefert die Anzeige. Weichen die anderen ab, steht dort „verschieden“.
     """
 
     def __init__(self, on_change):
@@ -627,11 +670,53 @@ class Form(QFormLayout):
         if changed:
             self.on_change()
 
+    def mixed(self, attr) -> bool:
+        """Unterscheiden sich die gewählten Elemente in diesem Feld?"""
+        if len(self.targets) < 2:
+            return False
+        first, *rest = [getattr(t, attr) for t in self.special.get(attr, self.targets)]
+        return any(v != first for v in rest)
+
     def _bind(self, w, attr, read, title, after, tip):
+        text = isinstance(w, (QLineEdit, QPlainTextEdit))
+        empty = None  # eigener Platzhalter des Felds
+        kept = []  # Texte vor der Eingabe, solange sie sich unterscheiden
+
+        def write(value):
+            """Ein wieder geleertes Textfeld gibt jedem Element seinen Text zurück."""
+            if kept and not value:
+                for t, old in kept:
+                    setattr(t, attr, old)
+                self.on_change()
+            else:
+                self._set(attr, value, after)
+        w.write = write
+
         def sync():
-            if self.targets and not (w.hasFocus() and (isinstance(w, (QLineEdit, QPlainTextEdit)) or getattr(w, "typing", False))):
+            nonlocal empty
+            if self.targets and not (w.hasFocus() and (text or getattr(w, "typing", False))):
+                mixed = self.mixed(attr)
+                kept[:] = [(t, getattr(t, attr)) for t in self.special.get(attr, self.targets)] if mixed and text else []
                 w.blockSignals(True)
-                read(getattr(self.special.get(attr, self.targets)[0], attr))
+                if text or isinstance(w, QComboBox):
+                    if mixed and w.placeholderText() != MIXED:
+                        empty = w.placeholderText()
+                        w.setPlaceholderText(MIXED)
+                    elif not mixed and empty is not None:
+                        w.setPlaceholderText(empty)
+                        empty = None
+                elif isinstance(w, QCheckBox):
+                    w.setTristate(mixed)
+                else:
+                    w.set_mixed(mixed)
+                if mixed and isinstance(w, QComboBox):
+                    w.setCurrentIndex(-1)
+                elif mixed and isinstance(w, QCheckBox):
+                    w.setCheckState(Qt.CheckState.PartiallyChecked)
+                elif mixed and text:
+                    w.setPlainText("") if isinstance(w, QPlainTextEdit) else w.setText("")
+                else:
+                    read(getattr(self.special.get(attr, self.targets)[0], attr))
                 w.blockSignals(False)
         self._sync.append(sync)
         if tip:
@@ -670,7 +755,9 @@ class Form(QFormLayout):
         if empty:
             w.setSpecialValueText(empty)
         self._bind(w, attr, lambda v: w.setValue(lo if v is None else v), title, after, tip)
-        w.valueChanged.connect(lambda v: self._set(attr, None if empty and v <= lo else round(v, 4), after))
+        put = lambda v: self._set(attr, None if empty and v <= lo else round(v, 4), after)
+        w.valueChanged.connect(put)
+        w.settled = lambda: put(w.value())
         return w
 
     def integer(self, title, attr, lo, hi, step=1, unit="", after=None, tip=""):
@@ -682,12 +769,13 @@ class Form(QFormLayout):
             w.setSuffix(" " + unit)
         self._bind(w, attr, w.setValue, title, after, tip)
         w.valueChanged.connect(lambda v: self._set(attr, v, after))
+        w.settled = lambda: self._set(attr, w.value(), after)
         return w
 
     def text(self, title, attr, tip=""):
         w = QLineEdit()
         self._bind(w, attr, lambda v: (w.setText(v), w.setCursorPosition(0)), title, None, tip)  # lange Texte zeigen den Anfang
-        w.textEdited.connect(lambda v: self._set(attr, v, None))
+        w.textEdited.connect(w.write)
         return w
 
     def long_text(self, title, attr):
@@ -697,7 +785,7 @@ class Form(QFormLayout):
         w.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)  # sonst zieht das Feld seine Zeile auseinander
         w.setTabChangesFocus(True)
         self._bind(w, attr, w.setPlainText, title, None, "")
-        w.textChanged.connect(lambda: self._set(attr, w.toPlainText(), None))
+        w.textChanged.connect(lambda: w.write(w.toPlainText()))
         return w
 
     def choice(self, title, attr, options: list[tuple], after=None, tip=""):
@@ -719,4 +807,5 @@ class Form(QFormLayout):
         w = QCheckBox(title)
         self._bind(w, attr, w.setChecked, title, after, tip)
         w.toggled.connect(lambda v: self._set(attr, v, after))
+        w.clicked.connect(lambda _: self._set(attr, w.isChecked(), after))  # vom Zwischenzustand zu „an“ meldet Qt kein Umschalten
         return w

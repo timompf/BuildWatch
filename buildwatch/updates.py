@@ -31,6 +31,11 @@ KEYS: tuple[str, ...] = (
 SUMS, SIGNATURE = "SHA256SUMS", "SHA256SUMS.sig"
 MAX_BYTES = 1 << 30
 FLATPAK_INFO = Path("/.flatpak-info")
+FLATPAK_REPLACED = Path("/app/.updated")  # legt Flatpak an, sobald eine neuere Fassung installiert ist als die laufende
+# Quelle, aus der Flatpak selbst aktualisiert, und ihr öffentlicher GPG-Schlüssel (./signieren.sh flatpak). Ohne Schlüssel gibt es sie nicht.
+FLATPAK_ID = "io.github.timompf.BuildWatch"
+SOURCE = "https://timompf.github.io/BuildWatch/flatpak/"
+SOURCE_KEY = Path(__file__).with_name("data") / "flatpak.asc"
 SUFFIX = {"flatpak": ".flatpak", "windows": ".msi"}
 
 
@@ -125,12 +130,31 @@ def scope(info: str) -> str:
 
 
 def flatpak_command(file: Path) -> str:
-    """Zum Kopieren. Selbst ausführen kann BuildWatch ihn nicht, dafür müsste es die Sandbox verlassen dürfen."""
+    """Zum Kopieren. Selbst ausführen kann BuildWatch ihn nicht, dafür müsste es die Sandbox verlassen dürfen.
+
+    Der zweite Teil trägt die Quelle für weitere Updates ein, immer zusammen mit dem Schlüssel. Deshalb steht die Adresse nicht
+    im Paket: Über eine ältere Installation gelegt, übernähme Flatpak sie, ohne die Signaturen zu prüfen.
+    """
     try:
-        info = FLATPAK_INFO.read_text("utf-8")
+        where = scope(FLATPAK_INFO.read_text("utf-8"))
     except OSError:
-        info = ""
-    return shlex.join(["flatpak", "install", scope(info), str(file)])
+        where = "--user"
+    line = shlex.join(["flatpak", "install", where, str(file)])
+    if not SOURCE_KEY.exists():
+        return line
+    key = file.with_name("flatpak.asc")  # das Paket selbst sieht nur die Sandbox
+    key.write_bytes(SOURCE_KEY.read_bytes())
+    change = shlex.join(["flatpak", "remote-modify", where, f"--url={SOURCE}", f"--gpg-import={key}", "--gpg-verify"])
+    return f'{line} && {change} "$(flatpak info {where} --show-origin {FLATPAK_ID})"'
+
+
+def restart_flatpak() -> None:
+    """Startet die neu installierte Fassung, in ihrer eigenen Sandbox. Nach dem Schließen aufrufen."""
+    p = subprocess.Popen(["flatpak-spawn", "--latest-version", "buildwatch"], stdin=subprocess.DEVNULL)
+    try:
+        p.wait(5)  # Der Auftrag muss beim System sein, bevor diese Sandbox endet
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def install_windows(file: Path) -> None:

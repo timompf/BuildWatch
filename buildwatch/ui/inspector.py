@@ -4,15 +4,15 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QMessageBox, QScrollArea, QSlider, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
-from .. import calc, catalog, coverage, floors, heads, layers, limits, naming, optics, products, racks, shapes, trees
+from .. import calc, catalog, coverage, floors, heads, layers, limits, naming, optics, power, products, racks, shapes, trees
 from ..model import Cable, Device, Floor, Note, Obstacle, Zone, floors_of
 from . import datasheet, details, floorbar, picking, theme, zonehelp
 from .devices import facts
 from .doc import Doc
 from .render import num
-from .widgets import Combo, Fold, Form, IntSpin, Levels, Slot, button, cells, fixed_scroll, label
+from .widgets import MIXED, Combo, Fold, Form, IntSpin, Levels, Slot, button, cells, fixed_scroll, label
 
 RESOLUTIONS = [(1920, 1080, "2 MP (1920 × 1080)"), (2560, 1440, "4 MP (2560 × 1440)"), (2688, 1520, "4 MP (2688 × 1520)"),
                (2880, 1620, "5 MP (2880 × 1620)"), (2960, 1668, "5 MP (2960 × 1668)"), (3200, 1800, "6 MP (3200 × 1800)"),
@@ -74,6 +74,7 @@ class ProjectPage(Page):
     """Reiter „Projekt“: alles, was für das ganze Projekt gilt, unabhängig von der Auswahl im Plan."""
     # Abschnitt: Stichwörter, unter denen ihn die Funktionssuche findet
     SECTIONS = {"Bewertung": "Norm Zielhöhe Nachtansicht", "Speicher und Kabel": "Speicherdauer Kabelreserve Aufzeichnung",
+                "Netzausfall": "Überbrückung Akku Batterie Notstrom Stunden Alarmdauer",
                 "Hinweisschild": "Nutzung Bundesland Datenschutz", "Notizen": "Ausgabe Anhang", "Änderungsstand": "Revision Version",
                 "Varianten": "Kopie Alternative", "Fotos der Begehung": "Bilder", "Preise für Material": "Kosten Zubehör"}
 
@@ -128,6 +129,13 @@ class ProjectPage(Page):
                  tip="Übliche Obergrenze der Datenschutzbehörden: 72 Stunden, in Niedersachsen 48 Stunden")
         f.number("Kabelreserve", "cable_reserve", 0, 100, 5, 0, "%")
         box.addLayout(f)
+        box = self._fold("Netzausfall", lambda: f"Brand {num(st.fire_hours, 0)} h, Einbruch {num(st.intrusion_hours, 0)} h")
+        f = self._form([st])
+        f.number("Brand", "fire_hours", 0, 240, 1, 0, "h", tip="Überbrückung der Brandmeldeanlage. DIN VDE 0833-2: 72 h, mit Störungsweiterleitung und Instandhaltung 30 h, mit Ersatzstrom 4 h")
+        f.number("Brand, Alarm", "fire_alarm_min", 0, 240, 5, 0, "min", tip="Danach muss der Akku die Alarmierung so lange versorgen")
+        f.number("Einbruch", "intrusion_hours", 0, 240, 1, 0, "h", tip="Überbrückung der Einbruchmeldeanlage, je nach VdS-Klasse und Auftrag")
+        f.number("Einbruch, Alarm", "intrusion_alarm_min", 0, 240, 1, 0, "min")
+        box.addLayout(f)
         details.sign(self)
         details.notes_fold(self)
         details.revisions(self)
@@ -145,6 +153,7 @@ class Inspector(Page):
     pick_product = Signal()
     project_asked = Signal()
     extend_line = Signal()
+    step_asked = Signal(int)  # zum nächsten (1) oder vorigen (-1) Gerät gleicher Art
 
     def __init__(self, doc: Doc):
         super().__init__(doc)
@@ -155,6 +164,38 @@ class Inspector(Page):
         doc.point_changed.connect(self.refresh)
         doc.changed.connect(self.refresh)
         self.rebuild()
+
+    def _fold(self, title, hint=None, open_=False):
+        # Eckwerte stammen vom ersten Gerät, für mehrere wären sie falsch
+        return super()._fold(title, hint if len(self.doc.selected()) < 2 else None, open_)
+
+    def _device_head(self, d):
+        """Überschrift mit Knöpfen zum vorigen und nächsten Gerät gleicher Art."""
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        row.addWidget(label(catalog.get(d.type).label, "heading"), 1)
+        at = label("", "muted")
+        row.addWidget(at)
+        buttons = []
+        for text, tip, by in (("‹", "Voriges Gerät (Umschalt+F8)", -1), ("›", "Nächstes Gerät (F8)", 1)):
+            b = QToolButton()
+            b.setText(text)
+            b.setToolTip(tip)
+            b.setAccessibleName(tip)
+            b.setFixedSize(28, 28)
+            b.setProperty("step", True)
+            # Erst nach dem Klick springen, der Wechsel baut diese Seite neu auf
+            b.clicked.connect(lambda _=0, by=by: QTimer.singleShot(0, self, lambda: self.step_asked.emit(by)))
+            row.addWidget(b)
+            buttons.append(b)
+        self.box.addLayout(row)
+
+        def show():
+            ids = [e.id for e in naming.peers(self.doc.project, d)]
+            at.setText(f"{ids.index(d.id) + 1} von {len(ids)}" if d.id in ids else "")
+            for b in buttons:
+                b.setEnabled(len(ids) > 1)
+        self._refresh.append(show)
 
     def rebuild(self):
         sel = self.doc.selected()
@@ -187,7 +228,8 @@ class Inspector(Page):
         w = Combo()
         for id_, name in [("", s.ground)] + [(f.id, f.name) for f in s.floors]:
             w.addItem(name, id_)
-        w.setCurrentIndex(w.findData(sel[0].floor))
+        w.setPlaceholderText(MIXED)
+        w.setCurrentIndex(w.findData(sel[0].floor) if len({e.floor for e in sel}) == 1 else -1)
         w.setAccessibleName("Geschoss")
         # Erst nach dem Klick umhängen, der Wechsel baut diese Seite neu auf
         w.activated.connect(lambda _: QTimer.singleShot(0, lambda id_=w.currentData(): self.doc.move_to_floor(sel, id_)))
@@ -383,8 +425,12 @@ class Inspector(Page):
     def _device(self, sel: list[Device]):
         d = sel[0]
         t = catalog.get(d.type)
-        same = all(catalog.get(e.type).coverage == t.coverage for e in sel)
-        self.box.addWidget(label(t.label if len(sel) == 1 else f"{len(sel)} Geräte", "heading"))
+        alike = all(catalog.get(e.type).coverage == t.coverage for e in sel)
+        same = alike and (t.coverage == "camera" or all(e.type == d.type for e in sel))  # Felder eines Rekorders gehören nicht an einen Switch
+        if len(sel) == 1:
+            self._device_head(d)
+        else:
+            self.box.addWidget(label(f"{len(sel)} Geräte", "heading"))
         f = self._form(sel)
         if len(sel) == 1:
             f.text("Kennzeichen", "name")
@@ -415,7 +461,7 @@ class Inspector(Page):
             height.setEnabled(not d.rack)
         if camera:
             self._camera(sel)
-        elif same and t.coverage == "sector":
+        elif alike and t.coverage == "sector":
             self._section("Erfassungsbereich")
             f = self._form(sel)
             f.number("Ausrichtung", "bearing", 0, 359.9, 5, 1, "°").setWrapping(True)
@@ -423,9 +469,12 @@ class Inspector(Page):
             f.number("Reichweite", "range_m", 0.5, 200, 1, 1, "m")
             f.check("Bereich anzeigen", "show_area")
             self.box.addLayout(f)
+        if not same:
+            self.box.addWidget(label("Verschiedene Gerätearten. Weitere Angaben gibt es für Geräte gleicher Art.", "muted", True))
         if same and not camera:
             details.model_box(self, sel)
             details.hardware_box(self, sel)
+            details.power_box(self, sel)
         if same:
             details.connection(self, sel, camera)
             if d.type != "sign":
@@ -477,7 +526,9 @@ class Inspector(Page):
 
         prod = products.find(d.product)
         spec = Slot(2)
-        spec.setText(facts(prod, True) if prod else "Noch kein Axis-Modell gewählt.")
+        models = list(dict.fromkeys(e.product for e in sel))
+        spec.setText("Verschiedene Modelle: " + ", ".join(m.removeprefix("Axis ") or "ohne Modell" for m in models) if len(models) > 1 else
+                     facts(prod, True) if prod else "Noch kein Axis-Modell gewählt.")
         self.box.addWidget(spec)
         sheet_btn = button("Datenblatt", lambda: (p := products.find(d.product)) and datasheet.show(self.window(), p, self.doc.project.settings.norm))
         sheet_btn.setToolTip("Was das Modell kann, was sich verstellen lässt und wie das den Sichtbereich ändert")
@@ -492,7 +543,7 @@ class Inspector(Page):
         def show_limits():
             """Sperrt, was das Modell nicht kann, und zieht die Bereiche nach. Gespeicherte Werte bleiben sichtbar, auch unmögliche."""
             p = products.find(d.product)
-            sheet_btn.setEnabled(p is not None)
+            sheet_btn.setEnabled(p is not None and len(models) == 1)
             bad = list(dict.fromkeys(t for e in sel for t in limits.deviations(e)))
             old = any(limits.outdated(e) for e in sel)
             fit.setText("Ohne Axis-Modell sind alle Werte frei einstellbar." if not p else
@@ -522,7 +573,7 @@ class Inspector(Page):
                 if head is not None and (way := limits.turn(d, head)):
                     a, b = ((d.bearing + way[0] + v) % 360 for v in way[1:])
                     fields["bearing"].setToolTip(fields["bearing"].toolTip() + f"\nMöglich im Uhrzeigersinn von {num(a, 0)}° bis {num(b, 0)}°")
-        self._section("Reichweite")
+        self._section("Reichweite" if len(sel) == 1 else f"Reichweite von {d.name or 'der ersten Kamera'}")
         bars = Levels()
         self.box.addWidget(bars)
         info = Slot(3)
@@ -859,16 +910,23 @@ class Inspector(Page):
         f.choice("Nach", "end", ends)
         f.text("Verlegung", "route", tip="z. B. „Kabelkanal, Brandschott Achse C“")
         f.number("Zuschlag", "extra_m", 0, 500, 1, 1, "m", tip="Senkrechte Wege und Anschlusslängen")
+        cores = f.integer("Adern je Pol", "cores", 1, 8, tip="So viele Adern tragen zusammen Plus und ebenso viele Minus. Mehr Adern senken den Spannungsabfall")
         self.box.addLayout(f)
-        res = Slot(3, "")
+        res = Slot(5, "")
         self.box.addWidget(res)
 
         def show():
             n = calc.cable_length(self.doc.sheet, c, self.doc.project.settings.cable_reserve)
             limit = catalog.CABLES.get(c.kind, ("", 0))[1]
             bad = n is not None and limit and n > limit
-            res.setText("Länge erst mit Maßstab" if n is None else
-                        f"Länge mit Reserve: {num(n)} m" + (f"\nÜber {limit:.0f} m. Switch dazwischen oder Glasfaser einplanen." if bad else ""))
+            lines = ["Länge erst mit Maßstab" if n is None else f"Länge mit Reserve: {num(n)} m"]
+            if bad:
+                lines.append(f"Über {limit:.0f} m. Switch dazwischen oder Glasfaser einplanen.")
+            more, ok = power.cable_text(self.doc.project, c)
+            lines += more
+            bad = bad or not ok
+            cores.setEnabled(c.kind in power.OHM_KM)
+            res.setText("\n".join(lines))
             res.setObjectName("bad" if bad else "")
             res.style().polish(res)
         self._refresh.append(show)

@@ -5,6 +5,7 @@ import { neueId, neuesProjekt, pruefe, bilder, notizen } from "./model.js";
 import * as zip from "./zip.js";
 import * as speicher from "./speicher.js";
 import { oeffnen, zurueckImPlan, jetztSichern, offenerSatz } from "./plan.js";
+import { updateSuchen, updateHinweis, updateAntwort, updateWahl } from "./update.js";
 import { $, h, icon, knopf, feld, fenster, frage, menue, meldung, waehlen, weitergeben, eingang } from "./teile.js";
 
 const zeit = t => { const d = new Date(t), heute = d.toDateString() === new Date().toDateString(); return heute ? `heute ${d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` : d.toLocaleDateString("de-DE"); };
@@ -25,7 +26,7 @@ async function start() {
   };
   $("#start").replaceChildren(
     h("header", {}, h("h1", {}, "BuildWatch Vor Ort"), knopf("info", "Über die App", ueber)),
-    h("div", { className: "liste" }, hinweis(alle.length), alle.length ? alle.map(zeile) : h("div", { className: "leer" }, h("h2", {}, "Noch kein Projekt"),
+    h("div", { className: "liste" }, hinweis(alle.length), updateHinweis(), alle.length ? alle.map(zeile) : h("div", { className: "leer" }, h("h2", {}, "Noch kein Projekt"),
       h("p", { className: "leise" }, "Öffne eine Projektdatei aus BuildWatch oder lege beim Kunden ein neues Projekt an."))),
     h("footer", {}, h("button", { type: "button", className: "neben", onclick: laden }, "Datei öffnen"), h("button", { type: "button", className: "haupt", onclick: neu }, "Neues Projekt")));
   $("#plan").hidden = true; $("#start").hidden = false;
@@ -43,6 +44,7 @@ function hinweis(benutzt) {
 function ueber() {
   const punkte = n => h("ul", {}, n.punkte.map(t => h("li", {}, t))), [n, ...alt] = NEU;
   fenster(f => [h("h2", {}, "BuildWatch Vor Ort"), h("p", { className: "leise" }, `Version ${n.version} vom ${n.datum}`), h("h3", {}, "Neu in dieser Version"), punkte(n),
+    updateWahl(f),
     h("details", {}, h("summary", {}, "Frühere Versionen"), alt.flatMap(a => [h("h3", {}, `${a.version} vom ${a.datum}`), punkte(a)])),
     h("div", { className: "unten" }, h("button", { type: "button", className: "haupt", autofocus: true, onclick: () => f() }, "Schließen"))]);
 }
@@ -117,6 +119,7 @@ async function vermerkt(id) {
 globalThis.vomGeraet = (was, text) => {
   if (was === "gesichert") { meldung("Datei gesichert"); if (offen) vermerkt(offen); offen = null; }
   if (was === "fehler") meldung(text);
+  if (was.startsWith("update")) updateAntwort(was, text);
   if (was === "eingang") eingegangen();
 };
 /** Zurück-Taste. false: Die App darf sich schließen. */
@@ -137,4 +140,4 @@ async function eingegangen() {
 navigator.storage?.persist?.();
 document.fonts.load("600 14px Barlow"); document.fonts.load("500 12px Barlow");
 try { new CompressionStream("deflate-raw"); } catch { fenster(f => [h("h2", {}, "System-WebView ist zu alt"), h("p", { className: "leise" }, "Aktualisiere „Android System WebView“ und Chrome im Play Store. Ohne das lassen sich keine Projektdateien schreiben."), h("div", { className: "unten" }, h("button", { className: "haupt", onclick: () => f() }, "Verstanden"))]); }
-start().then(eingegangen).catch(() => meldung("Der Speicher auf diesem Gerät ist nicht verfügbar."));
+start().then(eingegangen).then(() => updateSuchen()).catch(() => meldung("Der Speicher auf diesem Gerät ist nicht verfügbar."));
