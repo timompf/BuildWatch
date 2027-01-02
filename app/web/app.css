@@ -36,6 +36,7 @@ summary:focus-visible { outline: 2px solid var(--accent); }
 #start > header { padding: 12px 4px 4px 16px; }
 #start .liste { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
 #start > header { display: flex; justify-content: space-between; align-items: center; }
+.updatewahl { margin: 12px 0; } progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent); }
 .projekt.neues { border-color: var(--accent); background: var(--soft); }
 .projekt .offen { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 14px; font-weight: 600; margin-top: 4px; } .offen svg { width: 18px; height: 18px; }
 .projekt { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; align-items: center; }

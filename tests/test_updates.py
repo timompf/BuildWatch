@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -81,6 +82,15 @@ def github(monkeypatch):
     s.server_close()
 
 
+@pytest.fixture(autouse=True)
+def source(monkeypatch, tmp_path):
+    """Ohne Update-Quelle. `source()` legt ihren Schlüssel an."""
+    key = tmp_path / "quelle.asc"
+    monkeypatch.setattr(updates, "SOURCE_KEY", key)
+    monkeypatch.setattr(updates, "FLATPAK_REPLACED", tmp_path / "ersetzt")
+    return lambda: key.write_bytes(b"oeffentlich")
+
+
 @pytest.fixture
 def updater(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(updatedialog, "folder", lambda: tmp_path / "updates")
@@ -158,6 +168,42 @@ def test_flatpak_behaelt_den_ort_der_installation():
 def test_flatpak_bleibt_in_der_sandbox():
     meta = (Path(__file__).parents[1] / "flatpak" / "metadata").read_text("utf-8")
     assert "org.freedesktop.Flatpak" not in meta
+
+
+def test_adresse_der_quelle_nur_zusammen_mit_dem_schluessel(tmp_path, source):
+    """Stünde sie im Paket, holte eine ältere Installation Updates, ohne deren Signatur zu prüfen."""
+    for f in (Path(__file__).parents[1] / "flatpak").glob("*.sh"):
+        assert "--repo-url" not in f.read_text("utf-8")
+    file = tmp_path / "BuildWatch-99.0.0.flatpak"
+    assert updates.SOURCE not in updates.flatpak_command(file)
+    source()
+    line = updates.flatpak_command(file)
+    first, second = line.split(" && ")
+    assert first == f"flatpak install --user {file}" and f"--url={updates.SOURCE}" in second and " --gpg-verify " in second
+    assert (tmp_path / "flatpak.asc").read_bytes() == b"oeffentlich" and f"--gpg-import={tmp_path / 'flatpak.asc'}" in second
+
+
+@pytest.mark.skipif(sys.platform == "win32" or not shutil.which("gpg"), reason="braucht gpg")
+def test_quelle_einrichten(tmp_path):
+    """Ohne gh nennt signieren.sh beide Schlüssel. quelle.sh nimmt nur den, dessen Gegenstück im Programm steht."""
+    root = Path(__file__).parents[1]
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "gh").write_text("#!/bin/bash\nexit 1\n")
+    (tmp_path / "bin" / "gh").chmod(0o755)
+    for d in ("buildwatch/data", "flatpak"):
+        (tmp_path / d).mkdir(parents=True)
+    tool, build = shutil.copy(root / "signieren.sh", tmp_path), shutil.copy(root / "flatpak" / "quelle.sh", tmp_path / "flatpak")
+    env = dict(os.environ, PATH=f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    make = lambda: subprocess.run([tool, "flatpak"], env=env, capture_output=True, text=True)  # noqa: E731
+    block = lambda text, kind: re.search(rf"-----BEGIN PGP {kind} KEY BLOCK-----.*?-----END PGP {kind} KEY BLOCK-----", text, re.S)[0]  # noqa: E731
+    one, two = make().stdout, make().stdout
+    (tmp_path / "buildwatch/data/flatpak.asc").write_text(block(one, "PUBLIC"))
+    assert "PRIVATE" not in block(one, "PUBLIC") and make().returncode  # ein zweiter Schlüssel sperrte vorhandene Installationen aus
+    (tmp_path / "bin" / "ostree").write_text("#!/bin/bash\necho weiter; exit 7\n")
+    (tmp_path / "bin" / "ostree").chmod(0o755)
+    for text, want in ((one, "weiter"), (two, "passt nicht")):
+        r = subprocess.run([build, "x.flatpak", "ziel"], env=dict(env, FLATPAK_GPG=block(text, "PRIVATE")), cwd=tmp_path, capture_output=True, text=True)
+        assert r.returncode and want in r.stdout, r.stderr
 
 
 @pytest.mark.skipif(sys.platform == "win32" or not shutil.which("openssl"), reason="braucht openssl")
@@ -311,6 +357,52 @@ def test_flatpak_laden_und_befehl_kopieren(qtbot, github, window, monkeypatch):
     assert text.startswith("flatpak install --user ") and "BuildWatch-99.0.0.flatpak" in text
     d.page.click()
     assert [Path(o) for o in opened] == [d.file]
+
+
+@pytest.fixture
+def portal(monkeypatch, source):
+    """Stellvertreter für das Portal: `portal.now` ist die nächste Antwort."""
+    module = pytest.importorskip("buildwatch.ui.portal", exc_type=ImportError)
+
+    class Fake(module.Portal):
+        now, calls = "done", 0
+
+        def update(self):
+            Fake.calls += 1
+            self.progress.emit(40)
+            if Fake.now == "done":
+                updates.FLATPAK_REPLACED.touch()
+            getattr(self, Fake.now).emit(*(["nicht erlaubt"] if Fake.now == "failed" else []))
+    monkeypatch.setattr(module, "Portal", Fake)
+    source()
+    return Fake
+
+
+def test_flatpak_installiert_auf_klick_und_startet_neu(qtbot, github, window, portal, monkeypatch):
+    started = []
+    monkeypatch.setattr(updates, "restart_flatpak", lambda: started.append(1))
+    d = dialog(window, github, qtbot)
+    assert d.go.text() == "Jetzt installieren" and not portal.calls  # erst nach der Bestätigung
+    d.go.click()
+    assert portal.calls == 1 and d.go.text() == "Jetzt neu starten" and "Installiert" in d.state.text()
+    assert not any("99.0.0.flatpak" in a for a in github.asked)  # das Paket holt das System
+    d.go.click()
+    d.after()
+    assert started and d.result()
+
+
+@pytest.mark.parametrize("answer_", ["empty", "failed"])
+def test_ohne_eingerichtete_quelle_hilft_der_befehl(qtbot, github, window, portal, answer_):
+    portal.now = answer_
+    d = dialog(window, github, qtbot)
+    d.go.click()
+    assert d.go.text() == "Laden und prüfen" and d.after is None
+    d.go.click()
+    qtbot.waitUntil(lambda: d.go.text() == "Befehl kopieren", timeout=10_000)
+    d.go.click()
+    assert "remote-modify" in updatedialog.QGuiApplication.clipboard().text()
+    updates.FLATPAK_REPLACED.touch()  # im Terminal installiert
+    qtbot.waitUntil(lambda: d.go.text() == "Jetzt neu starten", timeout=5000)
 
 
 def test_nach_der_pruefung_veraendert(qtbot, github, window):

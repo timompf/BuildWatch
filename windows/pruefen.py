@@ -18,7 +18,7 @@ def bausteine(out: Path):
     from PySide6.QtWidgets import QApplication
     n = 0
     for m in pkgutil.walk_packages(buildwatch.__path__, "buildwatch."):
-        if not m.name.endswith("__main__"):
+        if not m.name.endswith(("__main__", ".portal")):  # portal.py ist für das Flatpak
             importlib.import_module(m.name)
             n += 1
     print(n, "Module geladen")
