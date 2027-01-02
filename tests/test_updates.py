@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -179,7 +180,7 @@ def test_adresse_der_quelle_nur_zusammen_mit_dem_schluessel(tmp_path, source):
     source()
     line = updates.flatpak_command(file)
     first, second = line.split(" && ")
-    assert first == f"flatpak install --user {file}" and f"--url={updates.SOURCE}" in second and " --gpg-verify " in second
+    assert shlex.split(first) == ["flatpak", "install", "--user", str(file)] and f"--url={updates.SOURCE}" in second and " --gpg-verify " in second
     assert (tmp_path / "flatpak.asc").read_bytes() == b"oeffentlich" and f"--gpg-import={tmp_path / 'flatpak.asc'}" in second
 
 
